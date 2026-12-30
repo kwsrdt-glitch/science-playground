@@ -68,7 +68,8 @@ export async function mount(root, ctx) {
     dpr = Math.min(devicePixelRatio || 1, 1400 / r.width); cv.width = r.width * dpr; cv.height = r.height * dpr;
     k = Math.min(r.width / W, r.height / H); ox = (r.width - W * k) / 2; oy = r.height - H * k; dirty = true;
     // 배경 땅과 물리 땅의 높이를 맞춘다
-    const bk = Math.max(r.width / W, r.height / H); bg.style.backgroundSize = `${W * bk}px ${H * bk}px`; bg.style.backgroundPosition = `center bottom ${(H - GY) * k - (H - GY) * bk}px`;
+    // 그림이 화면 맨 위까지 덮어야 한다. 모자라면 땅 그림이 위에 되풀이된다.
+    const bk = Math.max(r.width / W, (r.height - (H - GY) * k) / GY); bg.style.backgroundSize = `${W * bk}px ${H * bk}px`; bg.style.backgroundPosition = `center bottom ${(H - GY) * k - (H - GY) * bk}px`;
   }
   const ro = new ResizeObserver(size); ro.observe(box);
   function closeVeil() { veil?.remove(); veil = null; }
@@ -155,7 +156,7 @@ export async function mount(root, ctx) {
     if (e.pointerId !== pid) return;
     const dx = from[0] - e.clientX, dy = e.clientY - from[1], len = Math.hypot(dx, dy); dirty = true;
     if (len < 14) { aim = null; aimEl.textContent = ''; return; } // 제자리로 되돌리면 취소
-    let a = Math.round(Math.max(5, Math.min(85, Math.atan2(dy, Math.max(dx, .01)) * 180 / Math.PI)));
+    let a = Math.round(Math.atan2(dy, dx) * 180 / Math.PI); // 알까기처럼 당긴 반대쪽, 모든 방향
     let p = Math.max(20, Math.min(100, Math.round(len / (W * k * .24) * 20) * 5)); // 힘은 5씩 끊어 같은 힘으로 다시 쏘기 쉽게
     if (st.lock?.angle) a = st.lock.angle; if (st.lock?.power) p = st.lock.power;
     aim = [a, p]; place(`${a}° · 힘 ${p}`);
@@ -222,8 +223,9 @@ export async function mount(root, ctx) {
     if (aim) dots(path(...aim, type, st.wind, st.world || 'earth', (info(st.id).f >= 3 || (!st.no && shots.length >= 8) ? 95 : 45) * (dark ? 1.8 : 1), dark ? 10 : 7), dark ? '#ffffff' : '#24405c', 5.5, true);
     // 조준하는 동안 대포는 돌지 않는다. 놓는 순간의 방향으로 돌아가며 발사하고, 뒤로 밀렸다가 돌아온다.
     const rad = shotAngle * Math.PI / 180, back = recoil * 26, bx = -Math.cos(rad) * back, by = Math.sin(rad) * back * .3;
-    g.save(); g.translate(PIVOT.x + bx, PIVOT.y + by); g.rotate((20 - shotAngle) * Math.PI / 180); g.drawImage(img.barrel, -90, -61, 200, 101); g.restore();
-    g.drawImage(img.carriage, 96 + bx * .6, 700, 160, 88);
+    const flip = Math.cos(rad) < 0 ? -1 : 1, tilt = flip < 0 ? 180 - shotAngle : shotAngle; // 왼쪽으로 쏠 때는 대포를 뒤집는다
+    g.save(); g.translate(PIVOT.x + bx, PIVOT.y + by); g.scale(flip, 1); g.rotate((20 - tilt) * Math.PI / 180); g.drawImage(img.barrel, -90, -61, 200, 101); g.restore();
+    g.save(); g.translate(PIVOT.x + bx * .6, 0); g.scale(flip, 1); g.drawImage(img.carriage, -86, 700, 160, 88); g.restore();
     if (aim) band(aim);
     else if (snap) band([snap.a, snap.p * snap.t / 8]);
     else if (finger) { // 첫 판: 대포에서 뒤로 당기는 손가락을 반복해서 보여 줌

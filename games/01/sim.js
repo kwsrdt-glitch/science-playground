@@ -18,7 +18,7 @@ const KIND = {
 // 발사 순간의 위치와 속도
 export function launch(angle, power, type = 'n') {
   const r = angle * Math.PI / 180, v = VMAX * power / 100 * SHOTS[type].v;
-  return { x: PIVOT.x + MUZZLE * Math.cos(r), y: PIVOT.y - MUZZLE * Math.sin(r), vx: v * Math.cos(r), vy: -v * Math.sin(r) };
+  return { x: PIVOT.x + MUZZLE * Math.cos(r), y: Math.min(PIVOT.y - MUZZLE * Math.sin(r), GY - 22), vx: v * Math.cos(r), vy: -v * Math.sin(r) };
 }
 export const windAccel = (wind, type = 'n') => (wind || 0) * .02 * (type === 'h' ? 1 / 3 : 1);
 // 부딪히지 않는다고 볼 때의 경로 (조준 점선, 지구와 비교하는 선)
