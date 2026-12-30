@@ -70,19 +70,28 @@ export async function mount(root, ctx) {
     abandon(); stopStage(); const v = openVeil('map'), h = el('header');
     bg.style.backgroundImage = `url(${here('img/bg-earth.webp')})`; box.classList.remove('dark');
     const total = Object.values(data.stages).reduce((a, x) => a + x.sc, 0), sum = Object.values(data.stages).reduce((a, x) => a + x.b, 0);
-    h.append(btn('나가기', () => ctx.exit()), el('b', '', '성 무너뜨리기'), el('span', '', `★ ${sum} / 69`), el('span', '', `${Math.min(1000, total)}점`)); v.append(h);
-    const next = ALL.find(s => !info(s.id).ok);
-    const row = (name, list) => {
-      const s = el('section'); s.append(el('h3', '', name));
+    h.append(btn('← 나가기', () => ctx.exit()), el('b', '', '성 무너뜨리기'), el('span', '', `★ ${sum} / 69 · 총 ${Math.min(1000, total)}점`)); v.append(h);
+    const next = ALL.find(s => !info(s.id).ok), grid = el('div', 'cards');
+    const card = (name, about, list) => {
+      const c = el('article'), tiles = el('div', 'tiles'), got = list.reduce((a, t) => a + info(t.id).b, 0), done = list.filter(t => info(t.id).ok).length;
+      const head = el('div', 'head'); head.append(el('h3', '', name), el('em', '', list[0].no ? `★ ${got}/${list.length * 3}` : list[0] === BONUS ? (info('bonus').c ? `최고 ${info('bonus').sc}점` : '') : `${done}/${list.length}`));
+      c.append(head, el('small', '', about), tiles);
       for (const t of list) {
-        const i = info(t.id), b = btn(t === BONUS ? '포탄 3발' : t.no ? String(t.no) : t.title, () => play(t)), sm = el('small');
-        if (t.no && i.ok) { sm.append(el('i', '', '★'.repeat(i.b)), '☆'.repeat(3 - i.b)); } else sm.textContent = t === BONUS ? (i.c ? `최고 ${i.sc}점` : '반 순위 도전') : i.ok ? '완료' : ' ';
-        b.append(sm); b.disabled = !unlocked(t); if (b.disabled) sm.textContent = '잠김'; if (t === next) b.className = 'next'; s.append(b);
+        const i = info(t.id), lock = !unlocked(t), b = btn('', () => play(t), lock ? 'lock' : t === next ? 'next' : i.ok ? 'done' : '');
+        b.append(el('b', '', t === BONUS ? '큰 성 도전' : t.no ? String(t.no) : t.title));
+        if (lock) b.append(el('i', 'key'));
+        else if (t.no && i.ok) { const s = el('small'); s.append(el('u', '', '★'.repeat(i.b)), '★'.repeat(3 - i.b)); b.append(s); }
+        else b.append(el('small', '', t === BONUS ? '포탄 3발' : t === next ? '시작' : i.ok ? '완료' : ''));
+        b.disabled = lock; b.setAttribute('aria-label', (t.no ? t.no + '단계' : t.title) + (lock ? ' 잠김' : '')); tiles.append(b);
       }
-      v.append(s);
+      if (list.includes(next)) c.className = 'now';
+      if (list[0] === BONUS) tiles.classList.add('one');
+      grid.append(c);
     };
-    v.append(el('p', 'how', '빨간 단계를 눌러 이어서 해요. 깨면 다음 단계가 열려요.'));
-    row('연습', PRACTICE); for (let c = 1; c <= 4; c++) row(CHAPTERS[c], STAGES.filter(s => s.ch === c)); row('보너스', [BONUS]);
+    card('연습', '조작 익히기', PRACTICE);
+    const ABOUT = [, '방향과 당기는 세기', '바람, 돌과 얼음', '무거운·갈라지는 포탄', '중력이 다른 곳'];
+    for (let c = 1; c <= 4; c++) card(`${c}장 ${CHAPTERS[c]}`, ABOUT[c], STAGES.filter(s => s.ch === c));
+    card('보너스', '반 순위 겨루기', [BONUS]); v.append(grid);
   }
 
   function stopStage() { sim?.destroy(); sim = null; st = null; aim = ghost = snap = null; recoil = 0; shotAngle = 45; finger?.remove(); finger = null; top.replaceChildren(); ammoEl.replaceChildren(); tip.textContent = aimEl.textContent = ''; dirty = true; }
