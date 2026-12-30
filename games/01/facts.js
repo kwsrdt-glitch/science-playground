@@ -50,8 +50,8 @@ export function sentences(s, stages) {
   if (mass) out.push(`${no(mass)}에서 질량이 다른 포탄을 모두 발사하여 충돌 결과의 차이를 확인하고 ${st[mass].win[2] === 'h' ? '질량이 큰 포탄' : '질량이 작은 포탄'}으로 통과함.`);
   const e = avg(s.earth), m = avg(s.moon), j = avg(s.jupiter);
   if (m && m < e) out.push(`중력이 지구의 약 6분의 1인 달에서 평균 발사 힘을 ${e}에서 ${ro(m)} 낮춰 통과함.`);
-  if (j) out.push(`중력이 지구의 약 2.5배인 목성에서 평균 발사 힘 ${ro(j)} 표적을 맞혀 통과함.`);
-  if (s.boom >= 3) out.push(`폭발로 받침 구조를 무너뜨리는 방법을 ${s.boom}회 사용함.`);
+  if (j) out.push(`중력이 지구의 약 2.5배인 목성에서 평균 발사 힘 ${ro(j)} 성을 무너뜨려 통과함.`);
+  if (s.boom >= 3) out.push(`폭탄을 터뜨려 성을 무너뜨리는 방법을 ${s.boom}회 사용함.`);
   const hard = won.filter(k => st[k].at >= 4).sort((a, b) => st[b].at - st[a].at)[0];
   if (hard) out.push(`${no(hard)}를 ${st[hard].at}번째 도전에서 통과하였으며, 첫 발의 각도 ${st[hard].first[0]}°·힘 ${eul(st[hard].first[1])} ${st[hard].win[0]}°·${ro(st[hard].win[1])} 조정함.`);
   const up = won.filter(k => st[k].up).length;
