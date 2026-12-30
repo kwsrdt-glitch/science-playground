@@ -242,7 +242,7 @@ export async function mount(root, ctx) {
     for (const b of sim.blocks) if (!b.gone) spr(img[b.kind], b.b.position.x, b.b.position.y, b.w, b.h, b.b.angle);
     if (sim.flag) { const f = sim.flag; g.save(); g.translate(f.b.position.x, f.b.position.y); g.rotate(f.b.angle); g.drawImage(img.flag, f.dx - f.w / 2, -f.h / 2, f.w, f.h); g.restore(); }
     for (const b of sim.balls) spr(img[b.type], b.body.position.x, b.body.position.y, b.r * 2, b.r * 2, b.body.angle);
-    if (aim) guide(path(...aim, type, st.wind, st.world || 'earth', (info(st.id).f >= 3 || (!st.no && shots.length >= 8) ? 95 : 45) * (dark ? 1.8 : 1), dark ? 10 : 7));
+    if (aim) guide(path(...aim, type, st.wind, st.world || 'earth', (info(st.id).f >= 3 || (!st.no && shots.length >= 8) ? 40 : 16) * (dark ? 1.8 : 1), dark ? 9 : 5));
     // 조준하는 동안 대포는 돌지 않는다. 놓는 순간의 방향으로 돌아가며 발사하고, 뒤로 밀렸다가 돌아온다.
     const rad = shotAngle * Math.PI / 180, back = recoil * 26, bx = -Math.cos(rad) * back, by = Math.sin(rad) * back * .3;
     const flip = Math.cos(rad) < 0 ? -1 : 1, tilt = flip < 0 ? 180 - shotAngle : shotAngle; // 왼쪽으로 쏠 때는 대포를 뒤집는다
