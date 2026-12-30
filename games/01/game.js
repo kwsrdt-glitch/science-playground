@@ -1,8 +1,8 @@
 import { W, H, LEVELS } from './levels.js';
-import { createSim, step, cut, STEP } from './sim.js';
+import { createSim, step, cut, pop, STEP } from './sim.js';
 
 const here = p => new URL(p, import.meta.url).href;
-const NAMES = ['mon-idle', 'mon-open', 'mon-eat', 'mon-happy', 'mon-sad', 'candy', 'pin', 'rope'];
+const NAMES = ['mon-idle', 'mon-open', 'mon-eat', 'mon-happy', 'mon-sad', 'candy', 'pin', 'rope', 'balloon', 'spikes', 'stone'];
 const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z';
 const starSvg = () => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg>`;
 const starRow = cls => { const r = el('div', cls); for (let i = 0; i < 3; i++) { const x = el('i'); x.innerHTML = starSvg(); r.append(x); } return r; };
@@ -34,7 +34,7 @@ export async function mount(root, ctx) {
     cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px'; cv.width = W * scale * ratio; cv.height = H * scale * ratio; };
   addEventListener('resize', fit); fit();
 
-  let sim, sparks, trail, endAt, end, saved, spent, leaves, last = 0, acc = 0, raf, dead = false;
+  let idle = 0, sim, sparks, trail, endAt, end, saved, spent, leaves, last = 0, acc = 0, raf, dead = false;
   const tried = () => ctx.data.stages[level.id]?.c || 0;
 
   // 단계 고르기. 수업에서는 앞 단계를 깨야 다음이 열린다(체험판은 모두 열림)
@@ -84,9 +84,10 @@ export async function mount(root, ctx) {
   // 손가락으로 긋기
   const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; };
   let finger = null;
-  cv.onpointerdown = e => { finger = { id: e.pointerId, p: at(e) }; cv.setPointerCapture(e.pointerId); };
+  cv.onpointerdown = e => { finger = { id: e.pointerId, p: at(e), from: at(e) }; cv.setPointerCapture(e.pointerId); };
   cv.onpointermove = e => { if (finger?.id !== e.pointerId) return; const p = at(e); trail.push([...finger.p, ...p, performance.now()]); if (cut(sim, ...finger.p, ...p)) hint.hidden = true; finger.p = p; };
-  cv.onpointerup = cv.onpointercancel = () => finger = null;
+  cv.onpointerup = e => { if (finger?.id === e.pointerId && !map) { const p = at(e); if (Math.hypot(p[0] - finger.from[0], p[1] - finger.from[1]) < 24) pop(sim, ...p); } finger = null; };
+  cv.onpointercancel = () => finger = null;
 
   const hidden = () => { if (document.hidden) { finger = null; if (sim.state === 'play') leaves++; } else last = 0; };
   document.addEventListener('visibilitychange', hidden);
@@ -97,10 +98,20 @@ export async function mount(root, ctx) {
     const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#dff1f7'); sky.addColorStop(1, '#fdf3e3'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
     g.fillStyle = '#cfe8bd'; g.beginPath(); g.ellipse(W * .2, H + 120, 620, 190, 0, 0, 7); g.ellipse(W * .85, H + 140, 640, 210, 0, 0, 7); g.fill();
     const c = sim.candy, [mx, my] = level.monster;
+    for (const [x, y, w, h] of level.walls || []) { const n = Math.max(1, Math.round(h / w)); for (let i = 0; i < n; i++) g.drawImage(img.stone, x, y + h / n * i, w, h / n); }
+    for (const [x, y, w, down] of level.spikes || []) { const n = Math.max(1, Math.round(w / 100)); g.save(); g.translate(x, y); if (down) g.scale(1, -1); for (let i = 0; i < n; i++) g.drawImage(img.spikes, w / n * i, -34, w / n, 42); g.restore(); }
+    if (my < 660) { g.fillStyle = '#c9a57a'; g.beginPath(); g.roundRect(mx - 70, my + 72, 140, 18, 9); g.fill(); }
     const near = Math.hypot(c.x - mx, c.y - my) < 250;
     const face = sim.state === 'win' ? (sim.time - endAt < .7 ? 'mon-eat' : 'mon-happy') : sim.state === 'fail' ? 'mon-sad' : near ? 'mon-open' : 'mon-idle';
     const breath = 1 + Math.sin(t / 420) * (face === 'mon-eat' ? .06 : .015);
     draw(face, mx, my - (breath - 1) * 80, 170, 0, breath);
+    // 고무줄
+    g.strokeStyle = '#e0668c'; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round';
+    for (const b of sim.bands) {
+      g.beginPath(); g.moveTo(...b.a); if (b.on) g.lineTo(c.x, c.y + 20);
+      else if (sim.time - b.hit < .2) g.lineTo((b.a[0] + b.b[0]) / 2, (b.a[1] + b.b[1]) / 2 + 22);
+      g.lineTo(...b.b); g.stroke(); draw('pin', ...b.a, 36); draw('pin', ...b.b, 36);
+    }
     // 줄
     for (const l of sim.links) {
       const a = l.fade === undefined ? 1 : 1 - (sim.time - l.fade - .5) * 2;
@@ -111,6 +122,8 @@ export async function mount(root, ctx) {
     for (const r of level.ropes) draw('pin', ...r.pin, 40);
     for (const s of sim.stars) if (!s.got) { g.save(); g.translate(s.x, s.y + Math.sin(t / 380 + s.y) * 3); g.scale(.56, .56); g.translate(-50, -50); g.fillStyle = '#f5a623'; g.fill(star); g.restore(); }
     if (sim.state !== 'win') draw('candy', c.x, c.y, 66, Math.max(-.5, Math.min(.5, (c.x - c.px) * .08)));
+    for (const b of sim.bubbles) if (!b.used) draw('balloon', b.x, b.y + Math.sin(t / 500 + b.x) * 3, 104);
+    if (sim.balloon && sim.state !== 'win') draw('balloon', c.x, c.y - 66, 112);
     for (const p of sparks) { g.globalAlpha = Math.max(0, p.life); g.fillStyle = p.color; g.beginPath(); g.arc(p.x, p.y, 7 * p.life + 2, 0, 7); g.fill(); }
     g.globalAlpha = 1;
     [...hud.children].forEach((x, i) => x.classList.toggle('on', i < sim.got));
@@ -126,11 +139,16 @@ export async function mount(root, ctx) {
     for (acc += dt; acc >= STEP; acc -= STEP) step(sim);
     if (sim.state === 'play' && !map) spent += dt;
     for (const e of sim.events.splice(0)) {
+      if (e.t === 'pop') { burst(e.x, e.y, '#e5484d', 8); tone(520, 0, .07, 'square', .1); }
+      if (e.t === 'boing') tone(300, 0, .18, 'sine', .2);
+      if (e.t === 'ride') tone(600, 0, .15);
       if (e.t === 'star') { burst(e.x, e.y, '#f5a623', 6); tone(880 + sim.got * 180, 0, .2); }
       if (e.t === 'cut') { burst(e.x, e.y, '#c9945a', 4); tone(240, 0, .08, 'square', .08); }
       if (e.t === 'eat') { tone(392, 0, .12); tone(330, .12, .12); endAt = sim.time; burst(...level.monster, '#ff8fab', 8); save('win'); }
       if (e.t === 'miss') { endAt = sim.time; save('fail'); }
     }
+    // 더 할 수 있는 것이 없는 채 오래 멈춰 있으면 처음부터
+    if (sim.state === 'play' && !map && !sim.balloon && sim.ropes.every(r => r.cutAt !== undefined)) { idle += dt; if (idle > 6) restart(); } else idle = 0;
     for (const p of sparks) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; p.life -= dt * 1.8; }
     sparks = sparks.filter(p => p.life > 0);
     if (sim.state === 'win' && sim.time - endAt > 1.5 && !end) finish();
