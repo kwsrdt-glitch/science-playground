@@ -37,10 +37,12 @@ function drawHome(note = '') {
   $('who').textContent = `${me.id} ${me.name} · 총점 ${sum}점`;
   $('grid').replaceChildren(...GAMES.map(g => {
     const b = document.createElement('button'), on = home.open[g.no] && g.ready, sc = s[g.no];
-    const add = (t, x) => { const n = document.createElement(t); n.textContent = x; b.append(n); };
-    add('small', g.no + '차시'); add('b', g.title); add('small', g.about);
-    add('em', on ? (sc ? `★ ${sc.stars} · ${sc.total}점 · 이어하기` : '시작하기') : sc ? `★ ${sc.stars} · ${sc.total}점` : home.open[g.no] ? '준비 중' : '잠김');
-    b.className = on ? 'open' : ''; b.disabled = !on; b.onclick = () => enter(g); return b;
+    const add = (t, x, c) => { const n = document.createElement(t); n.textContent = x; if (c) n.className = c; b.append(n); return n; };
+    add('span', g.no, 'no').dataset.unit = '차시'; add('b', g.title); add('small', g.about);
+    if (sc) add('span', `★ ${sc.stars} · ${sc.total}점`, 'sc');
+    const st = add('em', on ? (sc ? '이어하기' : '시작하기') : home.open[g.no] ? '준비 중' : '');
+    if (!on && !home.open[g.no]) { st.className = 'key'; st.setAttribute('aria-label', '잠김'); }
+    b.className = `${g.area}${on ? ' open' : ''}`; b.disabled = !on; b.onclick = () => enter(g); return b;
   }));
   $('note').textContent = note || (DEMO ? '체험판 · 기록은 이 기기에만 남아요' : ''); show('home');
 }
@@ -52,7 +54,7 @@ setInterval(() => { if (me && !$('home').hidden && !document.hidden && Date.now(
 
 async function enter(g) {
   if (game) return; game = g; $('note').textContent = '여는 중…';
-  try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch {}
+  try { if (matchMedia('(pointer: coarse)').matches) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch {}
   try {
     const u = user(), old = new Box(u, g.no, () => {});
     if (old.q.ev.length) await old.send(true); // 지난번에 못 보낸 기록부터

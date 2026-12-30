@@ -5,4 +5,5 @@ export const GAMES = [
   ['물길 그리기', '물의 순환'], ['별 속 핵융합', '원소'], ['실험실 액션', '물질의 반응'], ['회로 연결', '전기 회로'],
   ['백혈구 디펜스', '면역'], ['세대 진화 생존', '자연선택'], ['감염병 막기', '전파·백신'], ['내진 탑 쌓기', '지진·구조'],
   ['행성 궤도 새총', '만유인력'], ['과학수사대', '증거 분석'],
-].map(([title, about, ready], i) => ({ no: i + 1, title, about, ready: !!ready, path: `games/${String(i + 1).padStart(2, '0')}/game.js` }));
+// 칸 색: p 물리(파랑), e 지구(주황), c 화학(보라), b 생물(초록), m 융합(빨강)
+].map(([title, about, ready], i) => ({ no: i + 1, area: 'ppppeppcecccbbbppm'[i], title, about, ready: !!ready, path: `games/${String(i + 1).padStart(2, '0')}/game.js` }));
