@@ -9,8 +9,8 @@ const run = (sim, a, p, t, splitAt) => {
   sim.fire(a, p, t); let n = 0;
   do { sim.step(); if (++n === splitAt) sim.split(); } while (!sim.won && !sim.settled() && n < 1000);
 };
-// 가만히 두었을 때 저절로 무너지지 않는지: 깨워서 5초 돌린다
-const stable = s => { const m = createSim(Matter, s); m.blocks.forEach(k => Matter.Sleeping.set(k.b, false)); m.flag && Matter.Sleeping.set(m.flag.b, false); for (let i = 0; i < 300; i++) m.step(); return !m.won && m.ruin() === 0; };
+// 가만히 두었을 때 저절로 무너지지 않는지: 10초 돌린다
+const stable = s => { const m = createSim(Matter, s); for (let i = 0; i < 600; i++) m.step(); return !m.won && m.ruin() === 0; };
 let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 for (const s of [...PRACTICE, ...STAGES, BONUS]) {
   if (only.length && !only.includes(s.id)) continue;

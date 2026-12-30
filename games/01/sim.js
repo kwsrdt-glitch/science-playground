@@ -21,7 +21,7 @@ export function launch(angle, power, type = 'n') {
   return { x: PIVOT.x + MUZZLE * Math.cos(r), y: Math.min(PIVOT.y - MUZZLE * Math.sin(r), GY - 22), vx: v * Math.cos(r), vy: -v * Math.sin(r) };
 }
 export const windAccel = (wind, type = 'n') => (wind || 0) * .02 * (type === 'h' ? 1 / 3 : 1);
-// 부딪히지 않는다고 볼 때의 경로 (조준 점선, 지구와 비교하는 선)
+// 부딪히지 않는다고 볼 때의 경로 (지구와 비교하는 선)
 export function path(angle, power, type, wind, world, steps, every = 1) {
   const p = launch(angle, power, type), out = [], g = G0 * GRAVITY[world], w = windAccel(wind, type);
   for (let i = 1; i <= steps; i++) {
@@ -33,9 +33,9 @@ export function path(angle, power, type, wind, world, steps, every = 1) {
 }
 
 export function createSim(Matter, stage) {
-  const { Engine, Bodies, Body, Composite, Events, Sleeping } = Matter;
+  const { Engine, Bodies, Body, Composite, Events } = Matter;
   const world = stage.world || 'earth';
-  const engine = Engine.create({ enableSleeping: true, positionIterations: 10, velocityIterations: 6 });
+  const engine = Engine.create({ positionIterations: 10, velocityIterations: 6 });
   engine.gravity.y = GRAVITY[world];
   const sim = { engine, blocks: [], statics: [], balls: [], flag: null, events: [], won: false, time: 0, hits: 0, boomed: 0 };
   const bombs = [];
@@ -72,20 +72,19 @@ export function createSim(Matter, stage) {
     }
   }
   const bodies = () => [...sim.blocks.filter(k => !k.gone).map(k => k.b), ...(sim.flag ? [sim.flag.b] : [])];
-  bodies().forEach(b => Sleeping.set(b, true)); // 맞기 전에는 멈춰 있음
-  const wake = () => bodies().forEach(b => Sleeping.set(b, false));
+  // 블록은 재우지 않는다. 재우면 받침이 빠져도 공중에 멈춰 있다.
+  let calm = 0;
 
   function smash(it) {
     if (it.gone) return;
     it.gone = true; Composite.remove(engine.world, it.b);
     sim.events.push({ t: 'break', kind: it.kind, x: it.b.position.x, y: it.b.position.y });
-    wake();
   }
   function boom(it) {
     if (it.gone) return;
     const { x, y } = it.b.position;
     it.gone = true; Composite.remove(engine.world, it.b); sim.boomed++;
-    sim.events.push({ t: 'boom', x, y }); wake();
+    sim.events.push({ t: 'boom', x, y });
     for (const o of [...sim.blocks, sim.flag].filter(Boolean)) {
       if (o.gone) continue;
       const p = o.b.position, dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
@@ -158,10 +157,11 @@ export function createSim(Matter, stage) {
       if (out) Composite.remove(engine.world, s.body);
       return !out;
     });
+    calm = !sim.balls.length && !bombs.length && bodies().every(b => b.speed < .25 && b.angularSpeed < .005) ? calm + 1 : 0;
     const f = sim.flag;
     if (f && !sim.won && (Math.hypot(f.b.position.x - f.home.x, f.b.position.y - f.home.y) > 80 || Math.abs(f.b.angle) > 1)) sim.won = true;
   };
-  sim.settled = () => !sim.balls.length && !bombs.length && (sim.sinceShot > 60 * 9 || bodies().every(b => b.isSleeping || b.speed < .25));
+  sim.settled = () => !sim.balls.length && !bombs.length && (calm > 45 || sim.sinceShot > 60 * 12); // 잠깐 멈춘 것처럼 보여도 45스텝은 지켜본다
   // 무너진 정도(%): 부서졌거나 제자리에서 벗어난 블록의 비율
   sim.ruin = () => Math.round(100 * sim.blocks.filter(k => k.gone || Math.hypot(k.b.position.x - k.home.x, k.b.position.y - k.home.y) > S * .5 || Math.abs(k.b.angle) > .5).length / sim.blocks.length);
   sim.destroy = () => { Events.off(engine); Composite.clear(engine.world, false); Engine.clear(engine); };

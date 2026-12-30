@@ -136,7 +136,7 @@ export async function mount(root, ctx) {
       const r = el('div', 'row'); if (s.no) r.append(btn('단계 고르기', map), btn('다시', () => play(s))); r.append(btn('다음', next, 'main')); v.append(r);
     } else {
       commit(s.id, 'fail', shots, 0, 0, extra); v = openVeil(); const f = info(s.id).f;
-      v.append(el('h2', '', '포탄을 다 썼어요'), el('p', '', f === 3 ? '이제부터 점선이 더 길게 보여요' : '지난번 포탄 길을 떠올려 조금만 바꿔 보세요'));
+      v.append(el('h2', '', '포탄을 다 썼어요'), el('p', '', '지난번 포탄 길을 떠올려 조금만 바꿔 보세요'));
       const r = el('div', 'row'); r.append(btn('단계 고르기', map)); if (f >= 5 && !info(s.id).ok) r.append(btn('건너뛰기 (별 0개)', () => { commit(s.id, 'skip', [], 0, 0); next(); }));
       r.append(btn('다시 도전', () => play(s), 'main')); v.append(r);
     }
@@ -200,7 +200,7 @@ export async function mount(root, ctx) {
   }
   function spr(i, x, y, w, h, a) { g.save(); g.translate(x, y); if (a) g.rotate(a); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); }
   // 알까기식 조준: 대포의 손잡이를 잡고 당긴다. 원은 세기만큼 차오르고, 손가락까지 빛줄기가 이어진다
-  const RING = 58, HD = 58, MAXPULL = 170; // 화면 왼쪽·아래 여백 안에서 끝까지 당길 수 있는 길이
+  const RING = 38, HD = 58, MAXPULL = 170; // 화면 왼쪽·아래 여백 안에서 끝까지 당길 수 있는 길이
   const GRAB = 140; // 손잡이에서 이 거리 안을 눌러야 잡힌다
   // 손잡이는 포신 위에 있다. 마지막으로 쏜 방향을 따라 포신과 함께 움직인다
   const hub = () => [PIVOT.x + HD * Math.cos(shotAngle * Math.PI / 180), PIVOT.y - HD * Math.sin(shotAngle * Math.PI / 180)];
@@ -211,11 +211,11 @@ export async function mount(root, ctx) {
     const rgb = p > 75 ? '226,82,44' : p > 45 ? '244,136,44' : '250,180,48', top = -Math.PI / 2, end = top + Math.PI * 2 * p / 100;
     g.save(); g.lineCap = 'round';
     // 원 둘레의 번지는 빛
-    const halo = g.createRadialGradient(hx, hy, RING - 18, hx, hy, RING + 18);
+    const halo = g.createRadialGradient(hx, hy, RING - 12, hx, hy, RING + 12);
     halo.addColorStop(0, `rgba(${rgb},0)`); halo.addColorStop(.5, `rgba(${rgb},.28)`); halo.addColorStop(1, `rgba(${rgb},0)`);
-    g.fillStyle = halo; g.beginPath(); g.arc(hx, hy, RING + 18, 0, 7); g.arc(hx, hy, RING - 18, 0, 7, true); g.fill();
+    g.fillStyle = halo; g.beginPath(); g.arc(hx, hy, RING + 12, 0, 7); g.arc(hx, hy, RING - 12, 0, 7, true); g.fill();
     g.lineWidth = 4; g.strokeStyle = '#ffffffb0'; g.beginPath(); g.arc(hx, hy, RING, 0, 7); g.stroke();
-    g.shadowColor = `rgb(${rgb})`; g.shadowBlur = 12; g.lineWidth = 8; g.strokeStyle = `rgb(${rgb})`; g.beginPath(); g.arc(hx, hy, RING, top, end); g.stroke();
+    g.shadowColor = `rgb(${rgb})`; g.shadowBlur = 12; g.lineWidth = 6; g.strokeStyle = `rgb(${rgb})`; g.beginPath(); g.arc(hx, hy, RING, top, end); g.stroke();
     g.shadowBlur = 0;
     glow(hx + Math.cos(end) * RING, hy + Math.sin(end) * RING, 12, '255,255,255', 1);
     // 당긴 곳으로 모이는 가는 빛줄기
@@ -226,8 +226,6 @@ export async function mount(root, ctx) {
     handle(x, y);
     g.restore();
   }
-  // 예상 경로: 크기가 같은 빛나는 점
-  function guide(pts) { for (const [x, y] of pts) { glow(x, y, 17, '255,150,90', .75); glow(x, y, 8, '255,255,255', 1); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); } }
   function dots(pts, color, r, fade) { g.fillStyle = color; pts.forEach(([x, y], i) => { g.globalAlpha = fade ? 1 - i / pts.length * .7 : .55; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }); g.globalAlpha = 1; }
   function draw() {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); if (!sim) return;
@@ -245,7 +243,6 @@ export async function mount(root, ctx) {
     for (const b of sim.blocks) if (!b.gone) spr(img[b.kind], b.b.position.x, b.b.position.y, b.w, b.h, b.b.angle);
     if (sim.flag) { const f = sim.flag; g.save(); g.translate(f.b.position.x, f.b.position.y); g.rotate(f.b.angle); g.drawImage(img.flag, f.dx - f.w / 2, -f.h / 2, f.w, f.h); g.restore(); }
     for (const b of sim.balls) spr(img[b.type], b.body.position.x, b.body.position.y, b.r * 2, b.r * 2, b.body.angle);
-    if (aim) guide(path(...aim, type, st.wind, st.world || 'earth', (info(st.id).f >= 3 || (!st.no && shots.length >= 8) ? 40 : 16) * (dark ? 1.8 : 1), dark ? 9 : 5));
     // 조준하는 동안 대포는 돌지 않는다. 놓는 순간의 방향으로 돌아가며 발사하고, 뒤로 밀렸다가 돌아온다.
     const rad = shotAngle * Math.PI / 180, back = recoil * 26, bx = -Math.cos(rad) * back, by = Math.sin(rad) * back * .3;
     const flip = Math.cos(rad) < 0 ? -1 : 1, tilt = flip < 0 ? 180 - shotAngle : shotAngle; // 왼쪽으로 쏠 때는 대포를 뒤집는다
