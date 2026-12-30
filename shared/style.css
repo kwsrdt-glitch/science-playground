@@ -18,13 +18,13 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 #home header strong{font-size:24px;margin-right:auto;color:#2f6fb0}
 #grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template:repeat(3,minmax(min-content,1fr))/repeat(6,minmax(0,1fr));gap:10px}
 #grid button>*{flex-shrink:0}
-#grid button{position:relative;--c:#2f6fb0;--soft:#e6f0fa;background:#fff;border-radius:18px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(2px,.8vh,12px);text-align:center;border:3px solid var(--soft);word-break:keep-all}
+#grid button{position:relative;--c:#2f6fb0;--soft:#e6f0fa;background:#fff;border-radius:18px;padding:8px 8px 14px;display:flex;flex-direction:column;align-items:center;gap:clamp(2px,.8vh,10px);text-align:center;border:3px solid var(--soft);word-break:keep-all}
 #grid .e{--c:#a5600f;--soft:#fbefdc}#grid .c{--c:#7048ab;--soft:#f0eafa}#grid .b{--c:#27784f;--soft:#e3f3ea}#grid .m{--c:#b8472a;--soft:#fbe9e4}
-#grid .head{display:flex;align-items:center;justify-content:center;gap:clamp(5px,.6vw,10px);max-width:100%;margin-bottom:clamp(2px,.6vh,6px)}
+#grid .head{align-self:stretch;display:flex;align-items:center;gap:clamp(5px,.6vw,10px);text-align:left}
 #grid .no{flex:none;width:clamp(22px,3.6vh,32px);aspect-ratio:1;border-radius:50%;background:var(--soft);color:var(--c);display:grid;place-items:center;font-weight:800;font-size:clamp(12px,1.9vh,16px)}
 #grid b{min-width:0;font-size:clamp(14px,1.35vw,23px);line-height:1.25;color:var(--ink)}
-#grid small{font-size:clamp(12px,1vw,16px);font-weight:700;color:var(--c);background:var(--soft);border-radius:99px;padding:2px 10px}
-#grid .sc{margin-top:clamp(10px,3vh,28px);font-size:clamp(13px,1vw,17px);font-weight:700;color:#8f5b00}
+#grid small{font-size:clamp(12px,1vw,16px);font-weight:700;color:var(--c);background:var(--soft);border-radius:99px;padding:2px 10px;margin:auto 0}
+#grid .sc{font-size:clamp(13px,1vw,17px);font-weight:700;color:#8f5b00}
 #grid em{font-style:normal;font-weight:700;font-size:clamp(14px,1.1vw,18px);min-height:14px}
 #grid .open{border-color:var(--c);box-shadow:0 6px 18px #1d2d4033}#grid .open .no{background:var(--c);color:#fff}
 #grid .open em{background:var(--c);color:#fff;border-radius:99px;padding:4px 22px;line-height:1.4;white-space:nowrap}
