@@ -1,6 +1,6 @@
 // 1차시 '성 무너뜨리기' 화면과 조작. 물리는 sim.js, 단계는 stages.js, 기록 문장은 facts.js
 import { createSim, path, W, H, GY, S, PIVOT, SHOTS } from './sim.js';
-import { PRACTICE, STAGES, BONUS, CHAPTERS } from './stages.js';
+import { PRACTICE, STAGES, BONUS } from './stages.js';
 import { digest, sentences } from './facts.js';
 const here = f => new URL(f, import.meta.url).href;
 const ALL = [...PRACTICE, ...STAGES], ID = Object.fromEntries([...ALL, BONUS].map(s => [s.id, s]));
@@ -72,26 +72,19 @@ export async function mount(root, ctx) {
     const total = Object.values(data.stages).reduce((a, x) => a + x.sc, 0), sum = Object.values(data.stages).reduce((a, x) => a + x.b, 0);
     h.append(btn('← 나가기', () => ctx.exit()), el('b', '', '성 무너뜨리기'), el('span', '', `★ ${sum} / 69 · 총 ${Math.min(1000, total)}점`)); v.append(h);
     const next = ALL.find(s => !info(s.id).ok), grid = el('div', 'cards');
-    const card = (name, about, list) => {
-      const c = el('article'), tiles = el('div', 'tiles'), got = list.reduce((a, t) => a + info(t.id).b, 0), done = list.filter(t => info(t.id).ok).length;
-      const head = el('div', 'head'); head.append(el('h3', '', name), el('em', '', list[0].no ? `★ ${got}/${list.length * 3}` : list[0] === BONUS ? (info('bonus').c ? `최고 ${info('bonus').sc}점` : '') : `${done}/${list.length}`));
-      c.append(head, el('small', '', about), tiles);
-      for (const t of list) {
-        const i = info(t.id), lock = !unlocked(t), b = btn('', () => play(t), lock ? 'lock' : t === next ? 'next' : i.ok ? 'done' : '');
-        b.append(el('b', '', t === BONUS ? '큰 성 도전' : t.no ? String(t.no) : t.title));
-        if (lock) b.append(el('i', 'key'));
-        else if (t.no && i.ok) { const s = el('small'); s.append(el('u', '', '★'.repeat(i.b)), '★'.repeat(3 - i.b)); b.append(s); }
-        else b.append(el('small', '', t === BONUS ? '포탄 3발' : t === next ? '시작' : i.ok ? '완료' : ''));
-        b.disabled = lock; b.setAttribute('aria-label', (t.no ? t.no + '단계' : t.title) + (lock ? ' 잠김' : '')); tiles.append(b);
+    for (const t of [...ALL, BONUS]) {
+      const i = info(t.id), lock = !unlocked(t), name = t === BONUS ? '보너스' : t.no ? String(t.no) : '연습 ' + t.id.slice(1);
+      const b = btn('', () => play(t), lock ? 'lock' : t === next ? 'next' : i.ok || i.c ? 'done' : '');
+      b.append(el('b', '', name));
+      if (lock) b.append(el('i', 'key'));
+      else {
+        if (t.no) { const s = el('span', 'st'); s.append(el('u', '', '★'.repeat(i.b)), '★'.repeat(3 - i.b)); b.append(s); }
+        if (t.no || t === BONUS) if (i.c) b.append(el('strong', '', `${i.sc}점`), el('small', '', `${i.c}번 도전`)); else b.append(el('small', '', t === next ? '시작' : '도전 전'));
+        else b.append(el('small', '', i.ok ? '완료' : '시작'));
       }
-      if (list.includes(next)) c.className = 'now';
-      if (list[0] === BONUS) tiles.classList.add('one');
-      grid.append(c);
-    };
-    card('연습', '조작 익히기', PRACTICE);
-    const ABOUT = [, '방향과 당기는 세기', '바람, 돌과 얼음', '무거운·갈라지는 포탄', '중력이 다른 곳'];
-    for (let c = 1; c <= 4; c++) card(`${c}장 ${CHAPTERS[c]}`, ABOUT[c], STAGES.filter(s => s.ch === c));
-    card('보너스', '반 순위 겨루기', [BONUS]); v.append(grid);
+      b.disabled = lock; b.setAttribute('aria-label', name + (lock ? ' 잠김' : '')); grid.append(b);
+    }
+    v.append(grid);
   }
 
   function stopStage() { sim?.destroy(); sim = null; st = null; aim = ghost = snap = null; recoil = 0; shotAngle = 45; finger?.remove(); finger = null; top.replaceChildren(); ammoEl.replaceChildren(); tip.textContent = aimEl.textContent = ''; dirty = true; }
@@ -106,7 +99,7 @@ export async function mount(root, ctx) {
   const left = () => Object.values(ammo).reduce((a, b) => a + b, 0);
   function hud() {
     const w = st.wind || 0, soundB = btn(sound ? '소리 켬' : '소리 끔', () => { sound = !sound; ctx.store.set('sound', sound); soundB.textContent = sound ? '소리 켬' : '소리 끔'; noise(.2, 900, .3); });
-    top.replaceChildren(btn('단계', map), el('span', '', st === BONUS ? '보너스' : st.no ? `${st.no}단계` : `연습 · ${st.title}`),
+    top.replaceChildren(btn('단계', map), el('span', '', st === BONUS ? '보너스' : st.no ? `${st.no}단계` : `연습 ${st.id.slice(1)}`),
       ...(st.world ? [el('span', '', WORLD[st.world])] : []), ...(w ? [el('span', '', `바람 ${w > 0 ? '→' : '←'} ${Math.abs(w)}`)] : []), el('span', 'sp'), soundB,
       ...(st.no ? [btn('처음부터', () => { abandon(); play(st); })] : []));
     const skip = st.no ? info(st.id).f >= 5 && !info(st.id).ok : !info(st.id).ok && st !== BONUS && shots.length >= 12;
