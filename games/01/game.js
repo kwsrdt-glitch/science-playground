@@ -8,7 +8,7 @@ const WORLD = { earth: '지구', moon: '달', jupiter: '목성' }, SCORE = [0, 2
 const IMG = { barrel: 'barrel', carriage: 'carriage', W: 'wood', A: 'wall', N: 'window', D: 'door', H: 'stone', P: 'pillar', M: 'battlement', R: 'roof-red', U: 'roof-blue', I: 'ice', B: 'bomb', '=': 'beam', rock: 'rock', n: 'ball-n', h: 'ball-h', s: 'ball-s',
   rope: 'rope', iron: 'iron', balloon: 'balloon', pad: 'trampoline', blades: 'mill-blades', tower: 'mill-tower', base: 'seesaw-base', plank: 'plank', pin: 'portal-in', pout: 'portal-out' };
 // 새 장치가 처음 나올 때 한 줄 안내
-const GEAR = { '폭탄': '폭탄 상자: 맞히면 폭발', '밧줄': '밧줄을 맞히면 끊어짐', '얼음 바닥': '미끄러운 얼음 바닥', '시소': '시소의 들린 쪽 맞히기', '바람': '바람 방향: 날리는 나뭇잎', '풍선': '풍선 터뜨리기', '트램펄린': '트램펄린: 닿으면 튕김', '풍차': '도는 날개 사이로', '갈라지는 포탄': '초록 포탄: 날아갈 때 화면 톡 → 3개', '순간이동 문': '파란 문으로 들어가면 주황 문으로' };
+const GEAR = { '폭탄': '폭탄 상자: 맞히면 폭발', '밧줄': '밧줄을 맞히면 끊어짐', '앞턱': '앞턱 너머로 높이 쏘기', '얼음 바닥': '미끄러운 얼음 선반', '진자': '쇠공을 묶은 줄 끊기', '시소': '시소의 들린 쪽 맞히기', '바람': '바람 방향: 날리는 나뭇잎', '풍선': '풍선 터뜨리기', '트램펄린': '트램펄린: 닿으면 튕김', '풍차': '도는 날개 사이로', '갈라지는 포탄': '초록 포탄: 날아갈 때 화면 톡 → 3개', '순간이동 문': '파란 문으로 들어가면 주황 문으로' };
 const DUST = { W: ['#d9a86c', '#a9744a'], S: ['#b8bfcb', '#8b93a3'], I: ['#dff3fc', '#9fd3ee'], '=': ['#d9a86c', '#a9744a'] };
 let assets;
 function loadAssets() {
@@ -118,7 +118,7 @@ export async function mount(root, ctx) {
     if (skip) top.append(btn('건너뛰기', () => { abandon(); commit(st.id, 'skip', [], 0, 0); next(); }));
     meter = null;
     if (st !== BONUS && st.no) {
-      const m = el('div', 'meter'), bar = el('i'), text = el('b'); m.append(el('span', '', '무너뜨림'), bar, text);
+      const m = el('div', 'meter'), bar = el('i'), text = el('b'); m.append(el('span', '', st.shelves ? '떨어뜨림' : '무너뜨림'), bar, text);
       const fill = el('u'); bar.append(fill); const ticks = st.goal.map((g, i) => { const t = el('s', '', '★'); t.style.left = g + '%'; t.title = `별 ${i + 1}개 ${g}%`; bar.append(t); return t; });
       top.append(m); meter = { fill, text, ticks }; gauge();
     }
@@ -261,14 +261,18 @@ export async function mount(root, ctx) {
   }
   // 장치 그리기. 뒤에 있는 것(받침·탑·문·줄)부터
   function gears() {
+    for (const d of sim.shelves) { // 돌기둥 위의 선반. 매달린 선반은 기울어질 수 있다
+      for (const p of d.posts) { const n = Math.max(1, Math.round((GY - p.top) / 120)), h = (GY - p.top) / n; for (let i = 0; i < n; i++) g.drawImage(img.P, p.x - 32, p.top + i * h, 64, h + 1); }
+      if (d.ice) { const n = Math.max(1, Math.round(d.w / S)), w = d.w / n; for (let i = 0; i < n; i++) g.drawImage(img.I, d.x - d.w / 2 + i * w, d.y, w + 1, d.h); } else spr(img.plank, d.b.position.x, d.b.position.y, d.w, d.h + 2, d.b.angle);
+    }
     for (const m of sim.mills) { g.globalAlpha = .6; g.drawImage(img.tower, m.x - 56, m.y - 34, 112, GY - m.y + 34); g.globalAlpha = 1; }
     for (const q of sim.portals) { g.drawImage(img.pin, q.x - 43, q.y - 62, 86, 124); g.drawImage(img.pout, q.to[0] - 43, q.to[1] - 62, 86, 124); }
     for (const o of sim.pads) { const p = o.b.position, h = o.w * .38; if (p.y < GY - 40) { g.save(); g.translate(p.x + 26, (p.y + GY) / 2); g.rotate(Math.PI / 2); g.drawImage(img.plank, -(GY - p.y) / 2, -11, GY - p.y, 22); g.restore(); } g.save(); g.translate(p.x, p.y); g.rotate(o.b.angle); g.scale(1, 1 - (o.t / 12) * .12); g.drawImage(img.pad, -o.w * .52, -h * .2, o.w * 1.04, h); g.restore(); }
     for (const w of sim.seesaws) { g.drawImage(img.base, w.x - 46, w.y - 8, 92, GY - w.y + 8); spr(img.plank, w.b.position.x, w.b.position.y, w.len, 28, w.b.angle); }
     for (const r of sim.ropes) { const seg = (ax, ay, bx, by) => { const l = Math.hypot(bx - ax, by - ay); g.save(); g.translate(ax, ay); g.rotate(-Math.atan2(bx - ax, by - ay)); g.drawImage(img.rope, -6, 0, 12, l); g.restore(); };
-      seg(r.x, -40, r.x, r.y); if (r.cut) seg(r.x, r.y, r.x, r.y + 26); else { const k = sim.knot(r); seg(r.x, r.y, k.x, k.y); } }
+      if (!r.tie) seg(r.x, -40, r.x, r.y); if (r.cut) seg(r.x, r.y, r.x, r.y + 26); else { const k = sim.knot(r); seg(r.x, r.y, k.x, k.y); } }
     for (const b of sim.balloons) if (!b.popped) { const q = sim.balloonAt(b), p = b.d.b.position, a = b.d.b.angle; g.strokeStyle = '#6b5436'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(p.x + Math.cos(a) * b.off + Math.sin(a) * 12, p.y + Math.sin(a) * b.off - Math.cos(a) * 12); g.lineTo(q.x, q.y + b.r * 1.3); g.stroke(); g.drawImage(img.balloon, q.x - b.r, q.y - b.r * 1.1, b.r * 2, b.r * 2.65); }
-    for (const d of sim.decks || []) spr(img.plank, d.b.position.x, d.b.position.y, d.w, 26, d.b.angle);
+    for (const d of sim.decks) spr(img.plank, d.b.position.x, d.b.position.y, d.w, 26, d.b.angle);
     for (const o of sim.props) if (!o.gone) { const p = o.b.position; if (o.kind === 'B') spr(img.B, p.x, p.y, 60, 60, o.b.angle); else { const h = o.r * 2 * 170 / 130, a = o.b.angle, dy = -(h / 2 - o.r); spr(img.iron, p.x - Math.sin(a) * dy, p.y + Math.cos(a) * dy, o.r * 2, h, a); } }
   }
   function draw() {
