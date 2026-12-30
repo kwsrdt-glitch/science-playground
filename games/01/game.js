@@ -1,5 +1,5 @@
 // 1차시 '성 무너뜨리기' 화면과 조작. 물리는 sim.js, 단계는 stages.js, 기록 문장은 facts.js
-import { createSim, path, W, H, GY, S, PIVOT, SHOTS } from './sim.js';
+import { createSim, W, H, GY, S, PIVOT, SHOTS } from './sim.js';
 import { PRACTICE, STAGES, BONUS } from './stages.js';
 import { digest, sentences } from './facts.js';
 const here = f => new URL(f, import.meta.url).href;
@@ -32,7 +32,7 @@ export async function mount(root, ctx) {
   box.append(bg, cv, top, ammoEl, tip, aimEl); root.append(box);
   const g = cv.getContext('2d');
   let k = 1, ox = 0, oy = 0, dpr = 1, dead = false;
-  let st = null, sim = null, ammo = {}, type = 'n', shots = [], aim = null, ghost = null, parts = [], booms = [], shake = 0, over = 0, dirty = true;
+  let st = null, sim = null, ammo = {}, type = 'n', shots = [], aim = null, parts = [], booms = [], shake = 0, over = 0, dirty = true;
   let active = 0, leaves = 0, veil = null, finger = false, sound = ctx.store.get('sound', false), ac;
 
   const info = id => data.stages[id] || { b: 0, sc: 0, c: 0, f: 0, ok: 0 };
@@ -96,7 +96,7 @@ export async function mount(root, ctx) {
     v.append(grid);
   }
 
-  function stopStage() { sim?.destroy(); sim = null; st = null; aim = ghost = snap = null; recoil = 0; shotAngle = 45; finger = false; top.replaceChildren(); ammoEl.replaceChildren(); tip.textContent = aimEl.textContent = ''; dirty = true; }
+  function stopStage() { sim?.destroy(); sim = null; st = null; aim = snap = null; recoil = 0; shotAngle = 45; finger = false; top.replaceChildren(); ammoEl.replaceChildren(); tip.textContent = aimEl.textContent = ''; dirty = true; }
   function play(s) {
     closeVeil(); stopStage(); st = s; sim = createSim(M, s); over = 0; shots = []; parts = []; booms = []; active = leaves = 0;
     ammo = { ...(s.ammo || { n: Infinity }) }; type = Object.keys(ammo)[0];
@@ -181,7 +181,6 @@ export async function mount(root, ctx) {
   function fire(a, p) {
     shots.push([a, p, type]); ammo[type]--; keep();
     shotAngle = a; recoil = 1; snap = { a, p, t: 8 };
-    ghost = st.world ? { pts: path(a, p, type, 0, 'earth', 400, 4), t: 0 } : null;
     sim.fire(a, p, type);
     if (!ammo[type]) type = Object.keys(ammo).find(t => ammo[t]) || type;
     if (!st.hint) say(''); hud(); noise(.35, 500, .7);
@@ -203,7 +202,7 @@ export async function mount(root, ctx) {
   function step() {
     active++; sim.step(); effects();
     for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += .3; p.a += .15; p.t--; } parts = parts.filter(p => p.t > 0);
-    for (const b of booms) b.t++; booms = booms.filter(b => b.t < 26); shake *= .86; recoil *= .85; if (snap && --snap.t <= 0) snap = null; if (ghost) ghost.t++;
+    for (const b of booms) b.t++; booms = booms.filter(b => b.t < 26); shake *= .86; recoil *= .85; if (snap && --snap.t <= 0) snap = null;
     if (over || !shots.length) return;
     // 성공하면 무너지는 모습을 잠깐 보여 주고, 실패는 모두 멈춘 뒤에 정한다
     if (sim.won) { if (!sim.wonAt) sim.wonAt = sim.time; if (sim.time - sim.wonAt > 85) { over = 1; finish(); } }
@@ -237,7 +236,6 @@ export async function mount(root, ctx) {
     handle(x, y);
     g.restore();
   }
-  function dots(pts, color, r, fade) { g.fillStyle = color; pts.forEach(([x, y], i) => { g.globalAlpha = fade ? 1 - i / pts.length * .7 : .55; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }); g.globalAlpha = 1; }
   // 바람은 글자 대신 날리는 나뭇잎으로 보여 준다. 셀수록 많고 빠르다
   function breeze(w) {
     const t = performance.now() / 1000, n = 4 + Math.abs(w) * 5, speed = Math.abs(w) * 75, wrap = (v, m) => ((v % m) + m) % m;
@@ -250,8 +248,6 @@ export async function mount(root, ctx) {
   function draw() {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); if (!sim) return;
     const q = shake > .5 ? shake : 0, d = dpr * k; g.setTransform(d, 0, 0, d, ox * dpr + (Math.random() - .5) * q * d, oy * dpr + (Math.random() - .5) * q * d);
-    const dark = st.world === 'moon';
-    if (ghost) { const p = ghost.pts.slice(0, Math.ceil(ghost.t / 4)); dots(p, dark ? '#9fd8ff' : '#2f7fb8', 4); const e = ghost.pts[ghost.pts.length - 1]; if (e && p.length === ghost.pts.length) { g.font = '700 22px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#1f4f7c'; g.fillText('지구였다면', Math.min(1500, e[0]), GY + 38); } }
     // 땅에 닿은 것 아래에 그림자
     g.fillStyle = '#1d2d4026';
     const shade = (x, w) => { g.beginPath(); g.ellipse(x, GY + 2, w, 9, 0, 0, 7); g.fill(); };

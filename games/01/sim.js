@@ -21,17 +21,6 @@ export function launch(angle, power, type = 'n') {
   return { x: PIVOT.x + MUZZLE * Math.cos(r), y: Math.min(PIVOT.y - MUZZLE * Math.sin(r), GY - 22), vx: v * Math.cos(r), vy: -v * Math.sin(r) };
 }
 export const windAccel = (wind, type = 'n') => (wind || 0) * .02 * (type === 'h' ? 1 / 3 : 1);
-// 부딪히지 않는다고 볼 때의 경로 (지구와 비교하는 선)
-export function path(angle, power, type, wind, world, steps, every = 1) {
-  const p = launch(angle, power, type), out = [], g = G0 * GRAVITY[world], w = windAccel(wind, type);
-  for (let i = 1; i <= steps; i++) {
-    p.vx += w; p.vy += g; p.x += p.vx; p.y += p.vy;
-    if (p.y > GY) break;
-    if (i % every === 0) out.push([p.x, p.y]);
-  }
-  return out;
-}
-
 export function createSim(Matter, stage) {
   const { Engine, Bodies, Body, Composite, Events } = Matter;
   const world = stage.world || 'earth';
@@ -122,7 +111,7 @@ export function createSim(Matter, stage) {
     const body = add(Bodies.circle(p.x, p.y, r, { frictionAir: 0, restitution: .3, friction: .5, label: 'ball' }));
     Body.setMass(body, mass);
     Body.setVelocity(body, { x: p.vx, y: p.vy });
-    const shot = { body, type, r, age: 0, touched: false, trail: [], split: false };
+    const shot = { body, type, r, age: 0, touched: false, split: false };
     body.shot = shot; sim.balls.push(shot); return shot;
   }
   sim.fire = (angle, power, type) => {
@@ -148,7 +137,6 @@ export function createSim(Matter, stage) {
     for (const s of sim.balls) {
       s.age++;
       if (!s.touched) { const v = s.body.velocity; Body.setVelocity(s.body, { x: v.x + windAccel(stage.wind, s.type), y: v.y }); }
-      if (!s.touched && s.age % 3 === 0) s.trail.push([s.body.position.x, s.body.position.y]);
     }
     Engine.update(engine, 1000 / 60);
     for (let i = bombs.length - 1; i >= 0; i--) if (bombs[i][1]-- <= 0) { const [it] = bombs.splice(i, 1)[0]; it.kind === 'B' ? boom(it) : smash(it); }
