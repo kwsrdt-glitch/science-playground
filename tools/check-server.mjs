@@ -30,7 +30,7 @@ ok('주인 계정이 아니면 관리자 기능 거부', () => { for (const who 
 const s = {}, S = id => [...PRACTICE, ...STAGES].find(x => x.id === id);
 ok('안 한 조작은 문장에 나오지 않음', () => { digest(s, S('s1'), [[45, 70, 'n']], 'win', 0, 3, 0); assert.deepEqual(sentences(s, STAGES), []); });
 digest(s, S('s2'), [[40, 80, 'n'], [45, 80, 'n'], [50, 80, 'n'], [55, 80, 'n']], 'fail', 0, 0, 0); for (let i = 0; i < 3; i++) digest(s, S('s2'), [[60, 80, 'n']], 'win', i ? 1 : 0, 3, 0);
-digest(s, S('s10'), [[45, 75, 'n'], [45, 60, 'n']], 'win', 0, 2, 0); digest(s, S('s23'), [[30, 80, 'n'], [35, 95, 'h']], 'win', 0, 2, 0);
+digest(s, S('s10'), [[45, 75, 'n'], [45, 60, 'n']], 'win', 0, 2, 0); digest(s, S('s12'), [[30, 80, 'n'], [35, 95, 'h']], 'win', 0, 2, 0);
 digest(s, S('s19'), [[30, 40, 'n']], 'win', 0, 3, 0); digest(s, S('s21'), [[50, 35, 'n']], 'win', 0, 3, 3);
 ok('조작에 맞는 문장', () => { const x = sentences(s, STAGES); console.log(x.map(l => '   ' + l).join('\n')); assert.ok(x.length >= 6); });
 console.log(t + '개 모두 통과'); process.exit(0);

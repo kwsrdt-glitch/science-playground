@@ -3,8 +3,7 @@
 // M- 톱니 성벽, R- 빨간 지붕, U- 파란 지붕 (두 칸 너비), [--] 들보, . 빈칸
 // walls: [x, 높이] 부서지지 않는 바위 담, roofs: [x, 칸수, 높이] 바위 지붕, base: 성 아래 바위 언덕 높이
 // ammo: 포탄 수 (n 보통, h 무거운, s 갈라지는)
-// goal: 별 1·2·3개를 받는 '무너뜨린 비율(%)'. tools/check-stages.mjs 로 자동 발사해 정한다.
-const c = (x, map, base) => ({ x, map, base });
+// goal: 별 1·2·3개를 받는 '선반에서 떨어뜨린 비율(%)'. tools/check-stages.mjs 로 자동 발사해 정한다.
 export const PRACTICE = [
   { id: 'p1', title: '쏴 보기', note: '중력 때문에 휘는 길', shelves: [{ x: 640, y: 670, pad: [0, 0], map: ['M-', 'AA'] }], hint: '성을 선반에서 떨어뜨리기' },
   { id: 'p2', title: '방향', note: '45° 근처에서 가장 멀리', shelves: [{ x: 1150, y: 680, pad: [0, 0], map: ['R-', 'NA'] }] },
@@ -12,8 +11,8 @@ export const PRACTICE = [
   { id: 'p4', title: '달에서', world: 'moon', note: '달의 중력: 지구의 1/6', shelves: [{ x: 1150, y: 640, pad: [0, 0], map: ['U-', 'NN', 'AA'] }], hint: '여기는 달' },
 ];
 // shelves 선반: 떨어진 블록만 센다. pad 옆 빈자리, lip 앞턱, ice 얼음, hang 줄에 매달기. swings 진자 쇠공
+// move [거리, 걸리는 스텝] 오가는 선반, pivot 가운데만 받친 선반, fuse 폭발에 부서지는 나무 기둥
 // 장치: ropes 밧줄에 매단 쇠구슬·폭탄, seesaws 시소, balloons 풍선 성, pads 트램펄린, mills 풍차, portals 순간이동 문, 성의 ice 얼음 바닥
-const ice = (x, map, base) => ({ x, map, base, ice: true });
 export const STAGES = [
   // 1 선반
   { shelves: [{ x: 760, y: 650, pad: [-10, -10], map: ['R-', 'NN', 'AA', 'DA'] }], hint: '성을 선반에서 떨어뜨리기', note: '방향과 힘이 정하는 길' },
@@ -27,44 +26,45 @@ export const STAGES = [
   { gear: '얼음 바닥', walls: [[610, 2]], shelves: [{ x: 920, y: 670, ice: 1, pad: [40, 10], map: ['R-', 'NN', 'DA'] }], note: '마찰이 작으면 멈추기 어려움' },
   // 6 진자 쇠공 + 담 + 먼 선반
   { gear: '진자', goal: [60, 75, 100], walls: [[770, 3]], swings: [{ x: 910, y: 150, len: 360, a: 55, mass: 120, tie: [457, 233] }], shelves: [{ x: 890, y: 620, pad: [0, 0], map: ['U-', 'HH', 'HD'] }, { x: 1270, y: 570, pad: [0, 0], map: ['U-', 'NN'] }], note: '높은 곳의 쇠공: 위치 에너지가 운동 에너지로' },
-  // 7 시소 + 폭탄
-  { walls: [[810, 3]], seesaws: [{x: 590, len: 320, to: [8.5, 15], kind: 'B'}], castles: [{x: 980, map: ['.R-.', '.NN.', '[--]', 'PBBP']}], note: '지레로 던진 폭탄' },
-  // 8 바람 + 얼음
-  { gear: '바람', wind: -2, walls: [[620, 1]], castles: [{x: 870, map: ['R-', 'NN', 'M-', 'AA'], base: 1, ice: true}], note: '맞바람과 미끄러운 바닥' },
-  // 9 풍선
-  { gear: '풍선', balloons: [{x: 830, y: 590, n: 2, r: 54, up: 310, map: ['.R-.', 'ANNA', 'ADAA']}], note: '뜨는 힘을 잃으면 낙하' },
-  // 10 풍선 + 바람
-  { wind: 4, balloons: [{x: 950, y: 500, n: 2, sway: 50, r: 50, up: 280, map: ['U-R-', 'NNNN', 'AADA']}], note: '바람이 바꾸는 포탄의 길' },
-  // 11 트램펄린
-  { gear: '트램펄린', walls: [[890, 2]], pads: [{x: 1450, y: 610, a: -82, w: 320}], castles: [{x: 1160, map: ['M-', 'NN', 'DA']}], note: '튕겨도 줄지 않는 빠르기' },
-  // 12 트램펄린 + 밧줄
-  { walls: [[780, 4]], ropes: [{x: 1146, y: 220, len: 90, r: 44}], pads: [{x: 1460, y: 650, a: -82, w: 320}], castles: [{x: 1080, map: ['M-', 'AA']}], note: '반사된 길로 숨은 줄 끊기' },
-  // 13 풍차
-  { gear: '풍차', walls: [[1440, 6]], roofs: [[912, 9, 6]], mills: [{x: 620, y: 410, len: 180}], castles: [{x: 1050, map: ['R-', 'NN', 'AA']}], note: '도는 날개, 때를 맞춘 발사' },
-  // 14 풍차 + 시소
-  { walls: [[780, 3]], mills: [{x: 730, y: 320, len: 130}], seesaws: [{x: 580, len: 380, to: [7, 16]}], castles: [{x: 1000, map: ['M-', 'NN', 'DA']}], note: '때와 지레를 함께' },
-  // 15 갈라지는 포탄 + 풍선
-  { gear: '갈라지는 포탄', ammo: {s: 2, n: 1}, balloons: [{x: 680, y: 590, n: 1, r: 46, up: 290, map: ['M-', 'NA']}, {x: 1000, y: 480, n: 1, r: 44, up: 290, map: ['R-', 'NN']}, {x: 1280, y: 590, n: 1, r: 44, up: 290, map: ['M-', 'AN']}], note: '한 발로 여러 곳' },
-  // 16 순간이동 문
-  { gear: '순간이동 문', walls: [[900, 5], [1428, 5]], roofs: [[900, 9, 5]], portals: [{ x: 700, y: 360, to: [985, 560], dir: 0 }], castles: [c(1130, ['M-', 'NN', 'AA', 'DA'])], note: '빠르기는 그대로, 방향만 바뀜' },
-  // 17 문 + 폭탄 + 얼음
-  { walls: [[840, 7], [1500, 7]], roofs: [[840, 11, 7]], portals: [{x: 630, y: 320, to: [930, 460], dir: 5}], castles: [{x: 1120, map: ['M-', 'NN', 'BB'], base: 2, ice: true}], ammo: {n: 2}, note: '안쪽에서 터뜨려 밀어내기' },
-  // 18 시소 + 풍선 + 바람
-  { wind: 3, walls: [[820, 3]], seesaws: [{x: 540, len: 340, to: [9, 16]}], balloons: [{x: 1270, y: 450, n: 2, r: 50, sway: 30, up: 230, map: ['R-', 'NN', 'AA']}], castles: [{x: 930, map: ['M-', 'NN', 'DA']}], note: '두 가지 힘의 차례' },
-  // 19 달 + 트램펄린
-  { goal: [40, 60, 80], world: 'moon', walls: [[760, 5]], roofs: [[650, 4, 9]], pads: [{x: 1510, y: 590, a: -73, w: 300}], castles: [{x: 900, map: ['NN', 'AA']}, {x: 1150, map: ['R-', 'NN', 'DA']}], note: '달: 약한 중력, 길게 이어지는 튕김' },
-  // 20 풍차 + 문 + 바람
-  { wind: -2, walls: [[930, 6], [1480, 6]], roofs: [[930, 9, 6]], mills: [{x: 480, y: 350, len: 120, v: 0.02}], portals: [{x: 740, y: 420, to: [1010, 550], dir: 10}], castles: [{x: 1160, map: ['R-', 'NN', 'AA', 'AA']}], note: '때와 길을 함께 계산' },
-  // 21 목성 + 시소 + 폭탄
-  { world: 'jupiter', walls: [[700, 3]], seesaws: [{x: 480, len: 260, to: [9, 24], kind: 'B'}], castles: [{x: 830, map: ['.R-.', '.NN.', '[--]', 'ABBA']}], ammo: {n: 2}, note: '강한 중력에서는 지레로 멀리' },
-  // 22 달 + 풍선 + 문
-  { world: 'moon', walls: [[900, 9]], portals: [{x: 650, y: 260, to: [990, 680], dir: 55}], balloons: [{x: 1170, y: 530, n: 3, r: 32, sway: 40, up: 360, map: ['U-R-', 'NNNN', 'AHHA']}], ammo: {n: 2}, note: '긴 길도 같은 법칙' },
-  // 23 최종 보스
-  { wind: -1, walls: [[1540, 9]], roofs: [[1210, 5, 9]], mills: [{x: 500, y: 320, len: 110, v: 0.018}], ropes: [{x: 1260, y: 196, len: 120, kind: 'B'}], balloons: [{x: 700, y: 410, n: 2, r: 48, sway: 25, up: 210, map: ['R-', 'NN']}], castles: [{x: 760, map: ['M-M-', '[--]', 'P..P']}, {x: 1130, map: ['..U-..', '..NN..', '[----]', 'PBBBBP']}], ammo: {n: 2, h: 1, s: 1}, goal: [40, 60, 80], note: '배운 것 모두' },
-].map((s, i) => ({ id: 's' + (i + 1), no: i + 1, ch: Math.min(4, 1 + Math.floor(i / 6)), castles: [], ammo: { n: 3 }, goal: [50, 70, s.shelves ? 100 : 90], ...s }));
+  // 7 시소로 쇠공 날려 선반 비우기
+  {gear: '시소', goal: [30, 65, 100], walls: [[780, 5]], seesaws: [{x: 570, len: 360, to: [10.5, 14.5]}], shelves: [{x: 1020, y: 630, pad: [0, 0], map: ['M-', 'HH', 'DA']}, {x: 1340, y: 580, pad: [0, 0], map: ['U-']}], note: '지레로 던진 쇠공'},
+  // 8 얼음 선반 + 맞바람
+  {gear: '바람', goal: [40, 70, 100], wind: -3, walls: [[720, 3]], shelves: [{x: 810, y: 630, ice: 1, pad: [20, 10], map: ['U-', 'NN', 'AA']}, {x: 1170, y: 650, ice: 1, pad: [0, 0], map: ['NN']}], note: '맞바람과 미끄러운 바닥'},
+  // 9 풍선 선반 둘
+  {gear: '풍선', goal: [55, 75, 100], balloons: [{x: 750, y: 580, n: 2, r: 44, up: 280, map: ['.U-.', 'HNNH', 'HDAH']}, {x: 1230, y: 480, n: 2, r: 44, up: 260, map: ['M-', 'HH']}], note: '뜨는 힘을 잃으면 낙하'},
+  // 10 바람에 흔들리는 풍선 선반 + 가까운 선반
+  {gear: '바람', goal: [55, 80, 100], wind: 4, shelves: [{x: 580, y: 670, pad: [0, 0], map: ['M-', 'NN']}], balloons: [{x: 970, y: 540, n: 3, r: 44, sway: 30, up: 270, map: ['.U-.', 'HNNH', 'HDAH']}], note: '바람이 바꾸는 포탄의 길'},
+  // 11 담에 가린 선반: 트램펄린에 튕겨 뒤에서
+  {gear: '트램펄린', goal: [30, 65, 100], walls: [[860, 5]], pads: [{x: 1450, y: 580, a: -72, w: 320}], shelves: [{x: 580, y: 640, pad: [0, 0], map: ['M-']}, {x: 1060, y: 630, pad: [0, 0], map: ['M-', 'NN']}], note: '튕겨도 줄지 않는 빠르기'},
+  // 12 폭탄을 떨어뜨려 기둥 부수기, 무거운 포탄
+  {gear: '기둥', goal: [50, 75, 100], ammo: {n: 2, h: 1}, walls: [[870, 3]], ropes: [{x: 940, y: 196, len: 220, kind: 'B'}], shelves: [{x: 1000, y: 590, fuse: 1, pad: [0, 0], map: ['R-', 'NN', 'HH']}, {x: 1370, y: 650, pad: [0, 0], map: ['M-', 'NN']}], note: '받치던 힘이 사라지면 낙하'},
+  // 13 풍차가 막은 동굴 안 선반
+  { gear: '풍차', goal: [25, 65, 100], walls: [[760, 2]], roofs: [[760, 1, 5], [760, 1, 6], [760, 1, 7], [826, 5, 5]], mills: [{ x: 670, y: 639, len: 110, v: 0.018 }], shelves: [{ x: 890, y: 630, pad: [0, 0], map: ['R-', 'NN', 'DA'] }, { x: 1140, y: 700, pad: [0, 0], map: ['NN'] }], note: '도는 날개, 때를 맞춘 발사' },
+  // 14 담 뒤에서 오가는 선반 + 풍차
+  { gear: '움직이는 선반', goal: [50, 75, 100], walls: [[720, 3]], mills: [{ x: 690, y: 540, len: 160, v: 0.01 }], shelves: [{ x: 890, y: 640, pad: [0, 0], move: [330, 300], map: ['M-', 'NN', 'DA'] }, { x: 1410, y: 600, pad: [0, 0], map: ['U-'] }], note: '움직이는 곳은 도착할 때를 계산' },
+  // 15 선반 셋, 가운데는 풍선
+  {gear: '갈라지는 포탄', goal: [75, 85, 100], ammo: {s: 2, n: 1}, walls: [[590, 2]], balloons: [{x: 1030, y: 560, n: 2, r: 40, sway: 30, up: 270, map: ['U-R-', 'HNNH']}], shelves: [{x: 740, y: 640, pad: [0, 0], map: ['U-']}, {x: 1340, y: 630, pad: [0, 0], map: ['NN']}], note: '한 발로 여러 곳'},
+  // 16 턱 있는 선반 + 문으로만 닿는 선반
+  {gear: '순간이동 문', goal: [50, 75, 100], walls: [[880, 7], [1408, 7]], portals: [{x: 690, y: 420, to: [1000, 460], dir: 10}], shelves: [{x: 580, y: 680, lip: 1, pad: [0, 0], map: ['U-']}, {x: 1130, y: 660, pad: [-10, -10], map: ['R-', 'NN']}], roofs: [[880, 9, 7]], note: '빠르기는 그대로, 방향만 바뀜'},
+  // 17 문 안쪽 얼음 선반의 폭탄
+  {gear: '순간이동 문', goal: [70, 85, 100], walls: [[920, 7], [1448, 7]], portals: [{x: 660, y: 410, to: [1020, 398], dir: 10}], shelves: [{x: 540, y: 690, pad: [0, 0], map: ['M-']}, {x: 1150, y: 660, ice: 1, pad: [10, 10], map: ['U-', 'HH', 'BB']}], roofs: [[920, 9, 7]], note: '안쪽에서 터뜨려 밀어내기'},
+  // 18 가운데만 받친 선반 + 바람에 흔들리는 풍선
+  {gear: '기우뚱', goal: [75, 85, 100], ammo: {n: 2, h: 1}, wind: 3, shelves: [{x: 680, y: 630, pivot: 1, pad: [66, 66], map: ['M-.M-', 'HH.HH']}], balloons: [{x: 1150, y: 580, n: 2, r: 54, sway: 40, up: 240, map: ['U-R-', 'HNNH']}], note: '한쪽이 무거워지면 기움'},
+  // 19 달의 2층 선반: 위는 줄, 아래는 트램펄린
+  {gear: '트램펄린', goal: [50, 75, 100], ammo: {n: 2}, world: 'moon', walls: [[830, 5]], pads: [{x: 1470, y: 560, a: -64, w: 320}], shelves: [{x: 1090, y: 660, pad: [0, 0], map: ['U-', 'NN']}, {x: 960, y: 370, hang: 60, pad: [0, 0], map: ['U-']}], roofs: [[830, 5, 5]], note: '달: 약한 중력, 길게 이어지는 튕김'},
+  // 20 풍차 사이로 문에 넣어 움직이는 선반 맞히기
+  {gear: '움직이는 선반', goal: [60, 80, 100], ammo: {n: 2}, walls: [[920, 6], [1514, 6]], roofs: [[920, 10, 6]], portals: [{x: 700, y: 420, to: [1030, 524], dir: 10}], mills: [{x: 640, y: 440, len: 110, v: 0.02}], shelves: [{x: 1120, y: 660, pad: [0, 0], move: [130, 300], map: ['U-', 'NN', 'DA']}], note: '때와 길을 함께 계산'},
+  // 21 목성: 풍차를 피해 시소로 폭탄을 던져 기둥 부수기 + 가까운 선반
+  {gear: '기둥', goal: [50, 75, 100], ammo: {n: 2}, world: 'jupiter', walls: [[710, 3]], mills: [{x: 400, y: 400, len: 80, v: 0.014}], seesaws: [{x: 480, len: 280, to: [9.5, 22.5], kind: 'B'}], shelves: [{x: 900, y: 660, fuse: 1, pad: [20, 20], map: ['M-', 'NN']}, {x: 560, y: 520, hang: 60, pad: [0, 0], map: ['U-']}], note: '강한 중력에서는 지레로 멀리'},
+  // 22 달: 풍차를 피해 문으로 들어가 풍선 터뜨리기 + 가까운 선반
+  {gear: '순간이동 문', goal: [70, 85, 100], ammo: {n: 2}, world: 'moon', walls: [[910, 9]], roofs: [[910, 1, 9], [910, 1, 10], [910, 1, 11], [910, 1, 12]], mills: [{x: 710, y: 400, len: 110, v: 0.02}], portals: [{x: 730, y: 400, to: [1030, 500], dir: 20}], balloons: [{x: 1240, y: 570, n: 2, r: 32, sway: 40, up: 300, map: ['.R-.', 'NNNN']}], shelves: [{x: 510, y: 690, pad: [0, 0], map: ['NN']}], note: '긴 길도 같은 법칙'},
+  // 23 선반 셋: 갈라지는 포탄, 폭탄과 기둥, 풍선, 얼음
+  {gear: '갈라지는 포탄', goal: [75, 90, 100], ammo: {s: 1, n: 1}, shelves: [{x: 650, y: 660, fuse: 1, pad: [0, 0], map: ['M-', 'BN']}, {x: 1300, y: 640, ice: 1, pad: [0, 0], map: ['M-']}], balloons: [{x: 920, y: 570, n: 2, r: 48, sway: 25, up: 270, map: ['R-R-', 'NBBN']}], note: '배운 힘과 운동을 모두'},
+].map((s, i) => ({ id: 's' + (i + 1), no: i + 1, ch: Math.min(4, 1 + Math.floor(i / 6)), castles: [], ammo: { n: 3 }, goal: [50, 70, 100], ...s }));
 for (const p of PRACTICE) p.goal = [50, 50, 50];
-export const BONUS = { id: 'bonus', title: '보너스', castles: [
-  c(600, ['R-', 'NN', 'HH', 'HH']),
-  c(780, ['....U-....', '...M-M-...', '[--------]', 'PNB.NN.BNP', '[--------]', 'AAHHDDHHAA']),
-  c(1452, ['R-', 'PP'])], ammo: { n: 1, h: 1, s: 1 }, note: '' };
+export const BONUS = { id: 'bonus', title: '보너스', castles: [], shelves: [
+  { x: 600, y: 660, pad: [0, 0], map: ['R-', 'NN', 'HH'] },
+  { x: 860, y: 620, fuse: 1, pad: [0, 0], map: ['.U-.', 'M-M-', 'NNNN', 'HBBH'] },
+  { x: 1350, y: 600, ice: 1, pad: [10, 10], map: ['R-', 'NN'] }],
+  balloons: [{ x: 1150, y: 500, n: 2, r: 44, up: 260, map: ['M-', 'NN'] }], ammo: { n: 1, h: 1, s: 1 }, note: '' };
 export const CHAPTERS = [, '각도와 힘', '바람과 재료', '질량과 충돌', '달과 목성'];

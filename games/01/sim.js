@@ -50,7 +50,7 @@ export function createSim(Matter, stage) {
   for (const [x, n, level] of stage.roofs || []) for (let i = 0; i < n; i++) rock(x + i * S, GY - S / 2 - level * S);
 
   // 조각을 위에서 떨어뜨리듯 아래에 있는 것 위에 얹는다. 높이가 서로 달라도 빈틈이 생기지 않는다.
-  let placed = [], shelfY = null; // [왼쪽, 오른쪽, 윗면], 지금 쌓는 성이 놓인 받침의 윗면
+  let placed = [], shelfY = null, shelfD = null; // [왼쪽, 오른쪽, 윗면], 지금 쌓는 성이 놓인 받침의 윗면
   function block(kind, left, w, floor) {
     const o = KIND[kind], h = o.h, x = left + w / 2;
     const bottom = Math.min(floor, ...placed.filter(p => p[0] < left + w - 2 && p[1] > left + 2).map(p => p[2]));
@@ -60,7 +60,7 @@ export function createSim(Matter, stage) {
       b = Bodies.fromVertices(x, bottom - h / 3, [[{ x: -w / 2, y: h / 3 }, { x: w / 2, y: h / 3 }, { x: 0, y: -h * 2 / 3 }]], opt); oy = -h / 6;
     } else b = Bodies.rectangle(x, bottom - h / 2, w - .5, h, opt);
     add(b);
-    const it = { b, kind, w, h, oy, home: { x: b.position.x, y: b.position.y }, floor: shelfY, gone: false };
+    const it = { b, kind, w, h, oy, home: { x: b.position.x, y: b.position.y }, floor: shelfY, deck: shelfD, gone: false };
     b.item = it; sim.blocks.push(it); placed.push([left, left + w, bottom - h]);
   }
   function castle(c, floor = GY) {
@@ -77,15 +77,17 @@ export function createSim(Matter, stage) {
   for (const c of stage.castles || []) castle(c);
   // 선반: 윗면이 y인 받침 위에 성을 올린다. 여기서 떨어진 블록만 센다.
   // pad [왼쪽, 오른쪽] 성 옆 빈자리, lip 앞턱 높이(칸), back 뒤턱 높이, ice 얼음 선반, hang 줄에 매달린 높이(천장 y)
+  // move [거리, 걸리는 스텝] 좌우로 오감, pivot 가운데만 받쳐 건드리면 기우뚱, fuse 폭발에 부서지는 나무 기둥
   for (const q of stage.shelves || []) {
     const cols = Math.max(...q.map.map(r => r.length)), [pl, pr] = q.pad || [14, 14], x0 = q.x - pl - (q.lip ? S : 0), x1 = q.x + cols * S + pr + (q.back ? S : 0), w = x1 - x0, x = (x0 + x1) / 2, h = q.ice ? S : 26;
-    const b = add(Bodies.rectangle(x, q.y + h / 2, w, h, { density: .002, friction: q.ice ? .004 : .8, label: 'shelf' })), d = { b, w, h, x, y: q.y, ice: !!q.ice, posts: [], left: 0 };
+    const b = add(Bodies.rectangle(x, q.y + h / 2, w, h, { density: .002, friction: q.ice ? .004 : .8, label: 'shelf' })), d = { b, w, h, x, y: q.y, ice: !!q.ice, posts: [], left: 0, move: q.move, pivot: q.pivot, fuse: q.fuse, legs: [] };
     Body.setStatic(b, true); // 만든 뒤에 고정해야 줄이 끊겼을 때 무게가 되살아난다
     for (let j = 0; j < (q.lip || 0); j++) rock(x0 + S / 2, q.y - S / 2 - j * S);
     for (let j = 0; j < (q.back || 0); j++) rock(x1 - S / 2, q.y - S / 2 - j * S);
     if (q.hang != null) { d.left = 2; for (const s of [-1, 1]) sim.ropes.push({ d, off: s * (w / 2 - 12), x: x + s * (w / 2 - 12), y: q.hang, cut: false }); }
-    else for (const px of w < 300 ? [x] : [x0 + 48, x1 - 48]) { const top = q.y + h; add(Bodies.rectangle(px, (top + GY) / 2, 56, GY - top, { isStatic: true, friction: .8, label: 'post' })); d.posts.push({ x: px, top }); }
-    shelfY = q.y; castle(q, q.y); shelfY = null; sim.shelves.push(d);
+    else if (q.move) d.posts.push({ x: x0 + 40, top: q.y + h + 24 }, { x: x1 + q.move[0] - 40, top: q.y + h + 24 }); // 레일 기둥은 그림만
+    else for (const px of w < 300 || q.pivot ? [x] : [x0 + 48, x1 - 48]) { const top = q.y + h + (q.pivot ? 46 : 0); d.legs.push(add(Bodies.rectangle(px, (top + GY) / 2, 56, GY - top, { isStatic: true, friction: .8, label: 'post' }))); d.posts.push({ x: px, top }); }
+    shelfY = q.y; shelfD = d; castle(q, q.y); shelfY = shelfD = null; b.deck = d; sim.shelves.push(d);
   }
 
   // ── 장치 ──
@@ -100,6 +102,15 @@ export function createSim(Matter, stage) {
     const o = prop(r.kind || 'ball', r.x, r.y + r.len + (r.kind === 'B' ? 29 : r.r || 36), r.r);
     const c = Matter.Constraint.create({ pointA: { x: r.x, y: r.y }, bodyB: o.b, pointB: { x: 0, y: -o.r }, length: r.len, stiffness: .9, damping: .05 });
     Composite.add(engine.world, c); sim.ropes.push({ c, o, x: r.x, y: r.y, cut: false });
+  }
+  // 기우뚱 선반: 건드리는 순간부터 가운데 점을 중심으로 돈다
+  function tip(d) { if (!d.b.isStatic) return; Body.setStatic(d.b, false); Composite.add(engine.world, Matter.Constraint.create({ pointA: { x: d.x, y: d.y + d.h / 2 }, bodyB: d.b, pointB: { x: 0, y: 0 }, length: 0, stiffness: 1 })); sim.used.add('기우뚱'); }
+  // 폭발에 부서지는 기둥: 받침을 잃은 선반이 떨어진다
+  function blast(x, y) {
+    for (const d of sim.shelves) if (d.fuse && d.posts.length && d.posts.some(p => Math.hypot(p.x - x, Math.max(p.top, Math.min(GY, y)) - y) < 150)) {
+      for (const p of d.posts) for (let yy = p.top + 30; yy < GY; yy += 60) sim.events.push({ t: 'break', kind: 'W', x: p.x, y: yy });
+      for (const l of d.legs) Composite.remove(engine.world, l); d.posts = []; d.legs = []; Body.setStatic(d.b, false); sim.used.add('기둥');
+    }
   }
   // 진자: 천장 [x, y]에 길이 len 으로 매단 쇠구슬을 각도 a 만큼 당겨 줄로 묶어 둔 것. 묶은 줄을 끊으면 내려와 부딪힌다
   for (const q of stage.swings || []) {
@@ -129,7 +140,7 @@ export function createSim(Matter, stage) {
   // 풍선 성: 풍선이 하나만 남으면 기울고, 모두 터지면 떨어진다
   for (const q of stage.balloons || []) {
     const cols = Math.max(...q.map.map(r => r.length)), w = cols * S + 30, x = q.x + cols * S / 2, b = add(Bodies.rectangle(x, q.y + 12, w, 24, { density: .002, friction: .8, label: 'deck' }));
-    Body.setStatic(b, true); castle(q, q.y);
+    Body.setStatic(b, true); shelfY = q.y; castle(q, q.y); shelfY = null;
     const n = q.n || 2, d = { b, w, left: n };
     for (let i = 0; i < n; i++) { const off = n === 1 ? 0 : (i / (n - 1) - .5) * (w - 24); sim.balloons.push({ d, off, x: x + off, y: q.y - (q.up || 330), r: q.r || 46, sway: q.sway || 0, i, popped: false, c: i }); }
     sim.decks.push(d);
@@ -150,9 +161,10 @@ export function createSim(Matter, stage) {
   for (const q of stage.mills || []) { const len = q.len || 150, bs = [0, 1].map(() => add(Bodies.rectangle(q.x, q.y, len * 2, 26, { isStatic: true, label: 'mill' }))); sim.mills.push({ bs, x: q.x, y: q.y, len, v: q.v || .016 }); }
   // 순간이동 문: 들어간 빠르기 그대로 to 에서 dir 방향으로 나온다
   for (const q of stage.portals || []) sim.portals.push({ ...q });
-  sim.live = !!(sim.mills.length || sim.balloons.some(b => b.sway));
+  sim.live = !!(sim.mills.length || sim.balloons.some(b => b.sway) || sim.shelves.some(d => d.move));
   function machines() {
     for (const m of sim.mills) m.bs.forEach((b, i) => Body.setAngle(b, sim.time * m.v + i * Math.PI / 2));
+    for (const d of sim.shelves) if (d.move) Body.setPosition(d.b, { x: d.x + d.move[0] * (1 - Math.cos(sim.time * 2 * Math.PI / d.move[1])) / 2, y: d.b.position.y }, true); // 속도도 함께 넘겨 위의 성이 같이 움직인다
     for (const o of sim.pads) if (o.t) o.t--;
     for (const w of sim.seesaws) if (w.t >= 0 && w.t < 8) { w.t++; Body.setAngle(w.b, -TILT + 2 * TILT * w.t / 8); }
     for (const s of sim.balls) {
@@ -168,7 +180,7 @@ export function createSim(Matter, stage) {
   }
   const near = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t); };
   const later = []; // 충돌 계산이 끝난 뒤에 할 일
-  const bodies = () => sim.blocks.filter(k => !k.gone).map(k => k.b);
+  const still = k => { const v = k.b.velocity, w = k.deck?.move ? k.deck.b.velocity : null; return k.b.angularSpeed < .005 && (k.b.speed < .25 || !!w && Math.hypot(v.x - w.x, v.y) < .3); };
   // 블록은 재우지 않는다. 재우면 받침이 빠져도 공중에 멈춰 있다.
   let calm = 0;
 
@@ -182,7 +194,7 @@ export function createSim(Matter, stage) {
     sim.used.add('폭탄');
     const { x, y } = it.b.position;
     it.gone = true; Composite.remove(engine.world, it.b); sim.boomed++;
-    sim.events.push({ t: 'boom', x, y });
+    sim.events.push({ t: 'boom', x, y }); blast(x, y);
     for (const b of sim.balloons) { const p = balloonAt(b); if (Math.hypot(p.x - x, p.y - y) < 170) pop(b); }
     for (const o of sim.props) if (!o.gone && o.kind === 'B' && Math.hypot(o.b.position.x - x, o.b.position.y - y) < 200) bombs.push([o, 9]);
     for (const o of sim.blocks) {
@@ -204,6 +216,7 @@ export function createSim(Matter, stage) {
       const shot = a.shot || b.shot, pr = a.prop || b.prop, other = shot && (a.shot ? b : a), ball = shot || (pr && !pr.b.isStatic ? { body: pr.b } : null);
       if (shot && other.pad) { later.push(() => bounce(shot, other.pad)); continue; }
       if (shot && other.seesaw && shot.body.position.x > other.seesaw.x && other.seesaw.t < 0 && shot.pv?.y > 1) { const w = other.seesaw; w.t = 0; later.push(() => fling(w, v)); }
+      const tilt = (shot || pr) && ((a.item || b.item)?.deck || a.deck || b.deck); if (tilt?.pivot) later.push(() => tip(tilt));
       if (shot && other.label === 'mill') sim.used.add('풍차');
       if (pr?.kind === 'B' && v > (shot ? 2 : 3)) bombs.push([pr, 0]);
       if (ball) {
@@ -271,7 +284,7 @@ export function createSim(Matter, stage) {
       if (out) Composite.remove(engine.world, s.body);
       return !out;
     });
-    calm = !sim.balls.length && !bombs.length && bodies().every(b => b.speed < .25 && b.angularSpeed < .005) && (sim.sinceShot > 420 || !sim.props.some(o => !o.gone && !o.b.isStatic && !sim.ropes.some(r => r.o === o && !r.cut) && o.b.speed > .5 && o.b.position.x < W + 100)) ? calm + 1 : 0;
+    calm = !sim.balls.length && !bombs.length && sim.blocks.every(k => k.gone || still(k)) && (sim.sinceShot > 420 || !sim.props.some(o => !o.gone && !o.b.isStatic && !sim.ropes.some(r => r.o === o && !r.cut) && o.b.speed > .5 && o.b.position.x < W + 100)) ? calm + 1 : 0;
   };
   sim.settled = () => !sim.balls.length && !bombs.length && (calm > 45 || sim.sinceShot > 60 * 12); // 잠깐 멈춘 것처럼 보여도 45스텝은 지켜본다
   // 무너진 정도(%): 부서졌거나 제자리에서 벗어난 블록의 비율

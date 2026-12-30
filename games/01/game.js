@@ -8,7 +8,7 @@ const WORLD = { earth: '지구', moon: '달', jupiter: '목성' }, SCORE = [0, 2
 const IMG = { barrel: 'barrel', carriage: 'carriage', W: 'wood', A: 'wall', N: 'window', D: 'door', H: 'stone', P: 'pillar', M: 'battlement', R: 'roof-red', U: 'roof-blue', I: 'ice', B: 'bomb', '=': 'beam', rock: 'rock', n: 'ball-n', h: 'ball-h', s: 'ball-s',
   rope: 'rope', iron: 'iron', balloon: 'balloon', pad: 'trampoline', blades: 'mill-blades', tower: 'mill-tower', base: 'seesaw-base', plank: 'plank', pin: 'portal-in', pout: 'portal-out' };
 // 새 장치가 처음 나올 때 한 줄 안내
-const GEAR = { '폭탄': '폭탄 상자: 맞히면 폭발', '밧줄': '밧줄을 맞히면 끊어짐', '앞턱': '앞턱 너머로 높이 쏘기', '얼음 바닥': '미끄러운 얼음 선반', '진자': '쇠공을 묶은 줄 끊기', '시소': '시소의 들린 쪽 맞히기', '바람': '바람 방향: 날리는 나뭇잎', '풍선': '풍선 터뜨리기', '트램펄린': '트램펄린: 닿으면 튕김', '풍차': '도는 날개 사이로', '갈라지는 포탄': '초록 포탄: 날아갈 때 화면 톡 → 3개', '순간이동 문': '파란 문으로 들어가면 주황 문으로' };
+const GEAR = { '폭탄': '폭탄 상자: 맞히면 폭발', '밧줄': '밧줄을 맞히면 끊어짐', '앞턱': '앞턱 너머로 높이 쏘기', '얼음 바닥': '미끄러운 얼음 선반', '진자': '쇠공을 묶은 줄 끊기', '시소': '시소의 들린 쪽 맞히기', '바람': '바람 방향: 날리는 나뭇잎', '풍선': '풍선 터뜨리기', '트램펄린': '트램펄린: 닿으면 튕김', '풍차': '도는 날개 사이로', '갈라지는 포탄': '초록 포탄: 날아갈 때 화면 톡 → 3개', '움직이는 선반': '선반이 오가는 때 맞추기', '기우뚱': '가운데만 받친 선반: 한쪽을 치면 기움', '기둥': '나무 기둥은 폭탄에 부서짐', '순간이동 문': '파란 문으로 들어가면 주황 문으로' };
 const DUST = { W: ['#d9a86c', '#a9744a'], S: ['#b8bfcb', '#8b93a3'], I: ['#dff3fc', '#9fd3ee'], '=': ['#d9a86c', '#a9744a'] };
 let assets;
 function loadAssets() {
@@ -103,7 +103,7 @@ export async function mount(root, ctx) {
     closeVeil(); stopStage(); st = s; sim = createSim(M, s); over = 0; shots = []; parts = []; booms = []; active = leaves = 0;
     ammo = { ...(s.ammo || { n: Infinity }) }; type = Object.keys(ammo)[0];
     bg.style.backgroundImage = `url(${here(`img/bg-${s.world || 'earth'}.webp`)})`; box.classList.toggle('dark', s.world === 'moon');
-    hud(); say(s.hint || (s === BONUS ? '최대한 무너뜨리기' : GEAR[s.gear] || (s.no === 1 ? `${s.goal[0]}% 이상 무너뜨리기` : '')));
+    hud(); say(s.hint || (s === BONUS ? '최대한 떨어뜨리기' : GEAR[s.gear] || (s.no === 1 ? `${s.goal[0]}% 이상 떨어뜨리기` : '')));
     if (s.id === 'p1' && !info('p1').ok) { finger = true; place('당겨서 놓기'); }
   }
   let sayT; function say(t) { clearTimeout(sayT); if (t) tip.replaceChildren(el('span', '', t)); tip.style.opacity = t ? 1 : 0; if (t && !st?.hint) sayT = setTimeout(() => tip.style.opacity = 0, 3500); }
@@ -119,7 +119,7 @@ export async function mount(root, ctx) {
     if (st !== BONUS && st.no) {
       const m = el('div', 'meter'), fill = el('u'); m.append(fill);
       const ticks = st.goal.map((g, i) => { const t = el('s'); t.innerHTML = STAR; t.style.left = g + '%'; t.title = `별 ${i + 1}개 ${g}%`; m.append(t); return t; });
-      m.setAttribute('role', 'progressbar'); m.setAttribute('aria-label', st.shelves ? '떨어뜨림' : '무너뜨림'); top.append(m); meter = { el: m, fill, ticks }; gauge();
+      m.setAttribute('role', 'progressbar'); m.setAttribute('aria-label', '떨어뜨림'); top.append(m); meter = { el: m, fill, ticks }; gauge();
     }
     // 남은 포탄: 대포 아래 작은 점. 쓴 것은 흐리게
     ammoEl.replaceChildren(...(st.ammo ? Object.entries(ammo).map(([t, n]) => { const b = btn('', () => { if (ammo[t]) { type = t; hud(); } }, t === type ? 'on' : ''), many = Object.keys(ammo).length > 1;
@@ -130,13 +130,13 @@ export async function mount(root, ctx) {
   }
   function next() { const i = ALL.indexOf(st), n = ALL[i + 1]; st = null; n ? play(n) : map(); }
 
-  // 별 기준표: 무너뜨린 비율. 이번 결과 칸을 강조
+  // 별 기준표: 떨어뜨린 비율. 이번 결과 칸을 강조
   function starTable(s, star) {
     const t = el('div', 'rule');
     for (const x of [3, 2, 1]) { const c = el('div', x === star ? 'on' : ''); c.append(el('span', '', '★'.repeat(x)), el('b', '', `${s.goal[x - 1]}%`), el('small', '', `${SCORE[x]}점`)); t.append(c); }
     return t;
   }
-  // 위쪽의 '무너뜨림' 막대. 세 눈금이 별 기준
+  // 위쪽의 '떨어뜨림' 막대. 세 눈금이 별 기준
   function gauge() {
     if (!meter || !sim) return; const r = sim.ruin(); meter.fill.style.width = r + '%'; meter.el.setAttribute('aria-valuenow', r);
     meter.ticks.forEach((t, i) => t.classList.toggle('on', r >= st.goal[i]));
@@ -146,7 +146,7 @@ export async function mount(root, ctx) {
     if (s === BONUS) {
       const ruin = sim.ruin(), score = Math.min(80, Math.round(ruin * 1.6)), best = info('bonus').sc, first = !info('bonus').c;
       commit(s.id, 'win', shots, 0, score, extra); v = openVeil();
-      const list = el('ol'); v.append(el('h2', '', `${ruin}% 무너뜨림`), el('p', '', `${score}점` + (first ? '' : score > best ? ' · 새 기록!' : ` · 내 최고 ${best}점`)), list);
+      const list = el('ol'); v.append(el('h2', '', `${ruin}% 떨어뜨림`), el('p', '', `${score}점` + (first ? '' : score > best ? ' · 새 기록!' : ` · 내 최고 ${best}점`)), list);
       list.append(el('li', '', '순위 불러오는 중…'));
       ctx.rank('bonus').then(r => { if (r.err) throw 0; list.replaceChildren(...r.top.map(x => { const li = el('li'); li.append(el('span', '', x.place + '위'), el('span', '', x.name), el('span', '', x.v + '점')); return li; })); if (r.me > 5) list.append(el('li', '', `나는 ${r.me}위`)); }).catch(() => list.replaceChildren(el('li', '', '순위 불러오기 실패')));
       const r = el('div', 'row'); r.append(btn('단계 고르기', map), btn('다시 도전', () => play(s), 'main')); v.append(r); return;
@@ -266,7 +266,9 @@ export async function mount(root, ctx) {
   // 장치 그리기. 뒤에 있는 것(받침·탑·문·줄)부터
   function gears() {
     for (const d of sim.shelves) { // 돌기둥 위의 선반. 매달린 선반은 기울어질 수 있다
-      for (const p of d.posts) { const n = Math.max(1, Math.round((GY - p.top) / 120)), h = (GY - p.top) / n; for (let i = 0; i < n; i++) g.drawImage(img.P, p.x - 32, p.top + i * h, 64, h + 1); }
+      if (d.move) g.drawImage(img.plank, d.x - d.w / 2, d.y + d.h + 8, d.w + d.move[0], 18); // 레일
+      if (d.pivot) g.drawImage(img.base, d.x - 42, d.y + d.h - 6, 84, 54);
+      for (const p of d.posts) if (d.fuse) { const n = Math.max(1, Math.round((GY - p.top) / 62)), h = (GY - p.top) / n; for (let i = 0; i < n; i++) g.drawImage(img.W, p.x - 31, p.top + i * h, 62, h + 1); } else { const n = Math.max(1, Math.round((GY - p.top) / 120)), h = (GY - p.top) / n; for (let i = 0; i < n; i++) g.drawImage(img.P, p.x - 32, p.top + i * h, 64, h + 1); }
       if (d.ice) { const n = Math.max(1, Math.round(d.w / S)), w = d.w / n; for (let i = 0; i < n; i++) g.drawImage(img.I, d.x - d.w / 2 + i * w, d.y, w + 1, d.h); } else spr(img.plank, d.b.position.x, d.b.position.y, d.w, d.h + 2, d.b.angle);
     }
     for (const m of sim.mills) { g.globalAlpha = .6; g.drawImage(img.tower, m.x - 56, m.y - 34, 112, GY - m.y + 34); g.globalAlpha = 1; }
