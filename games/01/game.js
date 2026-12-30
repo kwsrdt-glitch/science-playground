@@ -2,7 +2,7 @@ import { W, H, LEVELS } from './levels.js';
 import { createSim, step, cut, STEP } from './sim.js';
 
 const here = p => new URL(p, import.meta.url).href;
-const NAMES = ['mon-idle', 'mon-open', 'mon-eat', 'mon-happy', 'mon-sad', 'candy', 'pin', 'rope'];
+const NAMES = ['mon-idle', 'mon-open', 'mon-eat', 'mon-happy', 'mon-sad'];
 const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z';
 const starSvg = () => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg>`;
 const starRow = cls => { const r = el('div', cls); for (let i = 0; i < 3; i++) { const x = el('i'); x.innerHTML = starSvg(); r.append(x); } return r; };
@@ -62,23 +62,24 @@ export async function mount(root, ctx) {
   const draw = (name, x, y, h, turn = 0, sy = 1) => { const i = img[name], w = h * i.width / i.height; g.save(); g.translate(x, y); g.rotate(turn); g.scale(1, sy); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); };
   function paint(t) {
     g.setTransform(scale * ratio, 0, 0, scale * ratio, 0, 0);
-    const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#dff1f7'); sky.addColorStop(1, '#fdf3e3'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#cfe8bd'; g.beginPath(); g.ellipse(W * .2, H + 120, 620, 190, 0, 0, 7); g.ellipse(W * .85, H + 140, 640, 210, 0, 0, 7); g.fill();
+    g.fillStyle = '#eef6fa'; g.fillRect(0, 0, W, H);
     const c = sim.candy, [mx, my] = level.monster;
     const near = Math.hypot(c.x - mx, c.y - my) < 250;
     const face = sim.state === 'win' ? (sim.time - endAt < .7 ? 'mon-eat' : 'mon-happy') : sim.state === 'fail' ? 'mon-sad' : near ? 'mon-open' : 'mon-idle';
     const breath = 1 + Math.sin(t / 420) * (face === 'mon-eat' ? .06 : .015);
     draw(face, mx, my - (breath - 1) * 80, 170, 0, breath);
     // 줄
+    g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#a9805a'; g.lineWidth = 6;
     for (const l of sim.links) {
       const a = l.fade === undefined ? 1 : 1 - (sim.time - l.fade - .5) * 2;
       if (l.cut || a <= 0) continue;
-      const dx = l.b.x - l.a.x, dy = l.b.y - l.a.y, len = Math.hypot(dx, dy), i = img.rope;
-      g.save(); g.globalAlpha = Math.min(1, a); g.translate(l.a.x, l.a.y); g.rotate(Math.atan2(dy, dx)); g.drawImage(i, 40, 0, 40, i.height, -2, -6, len + 4, 12); g.restore();
+      g.globalAlpha = Math.min(1, a); g.beginPath(); g.moveTo(l.a.x, l.a.y); g.lineTo(l.b.x, l.b.y); g.stroke();
     }
-    for (const r of level.ropes) draw('pin', ...r.pin, 40);
+    g.globalAlpha = 1;
+    const dot = (x, y, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    for (const r of level.ropes) dot(...r.pin, 11, '#5b6b82');
     for (const s of sim.stars) if (!s.got) { g.save(); g.translate(s.x, s.y + Math.sin(t / 380 + s.y) * 3); g.scale(.56, .56); g.translate(-50, -50); g.fillStyle = '#f5a623'; g.fill(star); g.restore(); }
-    if (sim.state !== 'win') draw('candy', c.x, c.y, 66, Math.max(-.5, Math.min(.5, (c.x - c.px) * .08)));
+    if (sim.state !== 'win') dot(c.x, c.y, 27, '#f0716c');
     for (const p of sparks) { g.globalAlpha = Math.max(0, p.life); g.fillStyle = p.color; g.beginPath(); g.arc(p.x, p.y, 7 * p.life + 2, 0, 7); g.fill(); }
     g.globalAlpha = 1;
     [...hud.children].forEach((x, i) => x.classList.toggle('on', i < sim.got));

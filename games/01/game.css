@@ -13,7 +13,7 @@
 .g1 i.on svg { fill: #f5a623; }
 .g1 .got { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: none; }
 .g1 .got i { width: 28px; height: 28px; }
-.g1 .hint { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; pointer-events: none; }
+.g1 .hint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; pointer-events: none; }
 .g1 .hint[hidden] { display: none; }
 .g1 .hint span { display: inline-block; background: #ffffffd8; border-radius: 24px; padding: 9px 22px 9px 18px; font-size: 19px; }
 .g1 .hint span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #f5a623; margin-right: 10px; vertical-align: 2px; }
