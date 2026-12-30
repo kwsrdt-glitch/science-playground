@@ -38,7 +38,8 @@ function drawHome(note = '') {
   $('grid').replaceChildren(...GAMES.map(g => {
     const b = document.createElement('button'), on = home.open[g.no] && g.ready, sc = s[g.no];
     const add = (t, x, c) => { const n = document.createElement(t); n.textContent = x; if (c) n.className = c; b.append(n); return n; };
-    add('span', g.no, 'no').dataset.unit = '차시'; add('b', g.title); add('small', g.about);
+    const head = add('span', '', 'head'), no = document.createElement('span'), title = document.createElement('b');
+    no.className = 'no'; no.dataset.unit = '차시'; no.textContent = g.no; title.textContent = g.title; head.append(no, title); add('small', g.about);
     if (sc) add('span', `★ ${sc.stars} · ${sc.total}점`, 'sc');
     const st = add('em', on ? (sc ? '이어하기' : '시작하기') : home.open[g.no] ? '준비 중' : '');
     if (!on && !home.open[g.no]) { st.className = 'key'; st.setAttribute('aria-label', '잠김'); }
