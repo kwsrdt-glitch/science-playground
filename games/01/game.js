@@ -11,7 +11,7 @@ const IMG = { barrel: 'barrel', carriage: 'carriage', W: 'wood', A: 'wall', N: '
   rope: 'rope', iron: 'iron', balloon: 'balloon', pad: 'trampoline', blades: 'mill-blades', tower: 'mill-tower', base: 'seesaw-base', plank: 'plank', pin: 'portal-in', pout: 'portal-out',
   ...Object.fromEntries('mon00 mon01 mon02 mon10 mon11 mon12 mon20 mon21 mon22 cat00 cat01 cat02 cat10 cat11 cat12 cat20 cat21 cat22 crown gem icicle snow boulder cart basket cushion ship ball-r ball-k ball-x'.split(' ').map(n => [n, n])) };
 // 새 장치가 처음 나올 때 한 줄 안내
-const GEAR = { '화약 성': '약점을 찾아 한 방에', '도미노': '첫 기둥을 넘기면 줄줄이', '도개교': '줄을 끊으면 다리가 내려옴', '고드름': '천장의 고드름 떨어뜨리기', '돌공': '돌공을 굴려 왕관을 바구니로', '열기구': '풍선을 조금만 터뜨려 살살 내리기', '눈덩이': '구를수록 커지는 눈덩이', '고무': '도둑만 쫓고 보석은 남기기', '광차': '광차를 밀어 들이받기', '얼음 호수': '얇은 얼음판을 깨서 빠뜨리기', '저울': '기울여서 왕관을 바구니로', '해적선': '높은 뱃전 안쪽의 몬스터', '눈더미': '고양이를 눈더미 위로', '왕의 성': '지금까지 배운 것 모두 쓰기', '몬스터': '몬스터 모두 떨어뜨리기', '돌벽': '두꺼운 벽: 포탄 골라 쏘기', '얼음 궁전': '꽁꽁 언 성: 쏘는 순서 정하기', '폭탄': '폭탄 상자: 맞히면 폭발', '밧줄': '밧줄을 맞히면 끊어짐', '앞턱': '앞턱 너머로 높이 쏘기', '얼음 바닥': '미끄러운 얼음 선반', '진자': '쇠공을 묶은 줄 끊기', '시소': '시소의 들린 쪽 맞히기', '바람': '바람 방향: 날리는 나뭇잎', '풍선': '풍선 터뜨리기', '트램펄린': '트램펄린: 닿으면 튕김', '풍차': '도는 날개 사이로', '갈라지는 포탄': '초록 포탄: 날아갈 때 화면 톡 → 3개', '움직이는 선반': '선반이 오가는 때 맞추기', '기우뚱': '가운데만 받친 선반: 한쪽을 치면 기움', '기둥': '나무 기둥은 폭탄에 부서짐', '순간이동 문': '문으로 들어가 도둑만 쫓기' };
+const GEAR = { '화약 성': '약점을 찾아 한 방에', '받침': '받치는 것을 노리기', '큰 바위': '줄을 끊어 바위 떨어뜨리기', '구르는 바위': '바위를 굴려 보내기', '공중 폭발': '빨간 공: 날아갈 때 화면 톡', '세 방': '어느 방부터 터뜨릴까', '낮은 동굴': '낮고 세게 뚫기', '뒷문': '뒤로 튕겨 넣기', '지렛대': '지렛대로 화약 날리기', '매달린 화약': '줄을 끊어 화약 떨어뜨리기', '나무다리': '다리를 노리기', '두 성': '공을 나눠 쓰기', '바위와 화약': '굴려서 터뜨리기', '두 줄': '바위 두 개, 순서 정하기', '도미노': '첫 기둥을 넘기면 줄줄이', '도개교': '줄을 끊으면 다리가 내려옴', '고드름': '천장의 고드름 떨어뜨리기', '돌공': '돌공을 굴려 왕관을 바구니로', '열기구': '풍선을 조금만 터뜨려 살살 내리기', '눈덩이': '구를수록 커지는 눈덩이', '고무': '도둑만 쫓고 보석은 남기기', '광차': '광차를 밀어 들이받기', '얼음 호수': '얇은 얼음판을 깨서 빠뜨리기', '저울': '기울여서 왕관을 바구니로', '해적선': '높은 뱃전 안쪽의 몬스터', '눈더미': '고양이를 눈더미 위로', '왕의 성': '배운 것 모두 쓰기', '몬스터': '몬스터 모두 떨어뜨리기', '돌벽': '두꺼운 벽: 포탄 골라 쏘기', '얼음 궁전': '꽁꽁 언 성: 쏘는 순서 정하기', '폭탄': '폭탄 상자: 맞히면 폭발', '밧줄': '밧줄을 맞히면 끊어짐', '앞턱': '앞턱 너머로 높이 쏘기', '얼음 바닥': '미끄러운 얼음 선반', '진자': '쇠공을 묶은 줄 끊기', '시소': '시소의 들린 쪽 맞히기', '바람': '바람 방향: 날리는 나뭇잎', '풍선': '풍선 터뜨리기', '트램펄린': '트램펄린: 닿으면 튕김', '풍차': '도는 날개 사이로', '갈라지는 포탄': '초록 포탄: 날아갈 때 화면 톡 → 3개', '움직이는 선반': '선반이 오가는 때 맞추기', '기우뚱': '가운데만 받친 선반: 한쪽을 치면 기움', '기둥': '나무 기둥은 폭탄에 부서짐', '순간이동 문': '문으로 들어가 도둑만 쫓기' };
 const DUST = { w: ['#d9a86c', '#a9744a'], W: ['#d9a86c', '#a9744a'], S: ['#b8bfcb', '#8b93a3'], I: ['#dff3fc', '#9fd3ee'], '=': ['#d9a86c', '#a9744a'] };
 let assets;
 function loadAssets() {
@@ -30,7 +30,7 @@ async function skins(img) {
   img.d = tint(img.P, '#e8963c70'); img.r = img['ball-r']; img.k = img['ball-k']; img.x = img['ball-x'];
   // 색만 다른 단순한 공: 흰(보통)·검은(관통)·빨간(폭발)
   const ball = async (k, color) => { const i = new Image(); i.src = tint(img.n, color).toDataURL(); await i.decode(); img[k] = i; };
-  await ball('e', '#e02a1fd9'); await ball('p', '#15161cd9'); await ball('white', '#f4f6fbe0');
+  await ball('e', '#e02a1fd9'); await ball('p', '#15161cd9'); await ball('white', '#f4f6fbe0'); img.n = img.white; // 연습도 같은 흰 공
   const small = i => { const c = document.createElement('canvas'); c.width = c.height = 48; c.getContext('2d').drawImage(i, 0, 0, 48, 48); return c; };
   img.a = small(img.A); img.q = small(img.N); img.w = small(img.W);
   useMonsters(img); T.useThings(img);
@@ -58,7 +58,7 @@ export async function mount(root, ctx) {
 
   const info = id => data.stages[id] || { b: 0, sc: 0, c: 0, f: 0, ok: 0 };
   const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
-  const unlocked = s => { if (ctx.demo) return true; if (s === BONUS) return !!info('s14').ok; const i = ALL.indexOf(s); return i === 0 || !!info(ALL[i - 1].id).ok || !!info(s.id).ok; };
+  const unlocked = s => { if (ctx.demo) return true; if (s === BONUS) return !!info('m14').ok; const i = ALL.indexOf(s); return i === 0 || !!info(ALL[i - 1].id).ok || !!info(s.id).ok; };
 
   // ── 소리 (기본 꺼짐) ──
   const sounds = new Map();
@@ -113,8 +113,8 @@ export async function mount(root, ctx) {
   function map() {
     abandon(); stopStage(); const v = openVeil('map'), h = el('header');
     bg.style.backgroundImage = `url(${here('img/bg-earth.webp')})`; box.classList.remove('dark');
-    const total = Object.values(data.stages).reduce((a, x) => a + x.sc, 0), sum = Object.values(data.stages).reduce((a, x) => a + x.b, 0);
-    h.append(btn('← 나가기', () => ctx.exit()), el('b', '', '성 무너뜨리기'), el('span', '', `★ ${sum} / 69 · 총 ${Math.min(1000, total)}점`)); v.append(h);
+    const mine = [...ALL, BONUS].map(t => info(t.id)), total = mine.reduce((a, x) => a + x.sc, 0), sum = mine.reduce((a, x) => a + x.b, 0);
+    h.append(btn('← 나가기', () => ctx.exit()), el('b', '', '성 무너뜨리기'), el('span', '', `★ ${sum} / ${STAGES.length * 3} · 총 ${Math.min(1000, total)}점`)); v.append(h);
     const next = ALL.find(s => !info(s.id).ok), grid = el('div', 'cards');
     for (const t of [...ALL, BONUS]) {
       const i = info(t.id), lock = !unlocked(t), name = t === BONUS ? '보너스' : t.no ? String(t.no) : '연습 ' + t.id.slice(1);
@@ -136,7 +136,7 @@ export async function mount(root, ctx) {
     closeVeil(); stopStage(); st = s; size(); sim = createSim(M, s); over = 0; shots = []; parts = []; booms = []; active = leaves = 0; gustDue = false; sim.wind = gust(0);
     ammo = { ...(s.ammo || { n: Infinity }) }; type = Object.keys(ammo)[0];
     bg.style.backgroundImage = `url(${here(`img/bg-${s.world || 'earth'}.webp`)})`; box.classList.toggle('dark', s.world === 'moon');
-    hud(); say(s.hint || (s === BONUS ? '최대한 떨어뜨리기' : GEAR[s.gear] || (s.no === 1 ? `${s.goal[0]}% 이상 떨어뜨리기` : '')));
+    hud(); say(s.hint || (s === BONUS ? '최대한 떨어뜨리기' : GEAR[s.gear] || (s.no === 0 ? `${s.goal[0]}% 이상 떨어뜨리기` : '')));
     if (s.id === 'p1' && !info('p1').ok) { finger = true; place('당겨서 놓기'); }
   }
   let sayT; function say(t) { clearTimeout(sayT); if (t) tip.replaceChildren(el('span', '', t)); tip.style.opacity = t ? 1 : 0; if (t && !st?.hint) sayT = setTimeout(() => tip.style.opacity = 0, 3500); }

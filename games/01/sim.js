@@ -138,7 +138,7 @@ export function createSim(Matter, stage) {
   // 기다리는 것(고드름·돌공·눈덩이·광차): 맞거나 가까이서 터지면 풀려난다
   function wait(o, extra) { Object.assign(o, { wait: true }, extra); o.mass = o.b.mass; Body.setStatic(o.b, true); return o; }
   function release(o, vx = 0) {
-    if (!o.wait || o.gone) return; o.wait = false; Body.setStatic(o.b, false); Body.setMass(o.b, o.mass); sim.used.add(o.tag);
+    if (!o.wait || o.gone) return; wake(); o.wait = false; Body.setStatic(o.b, false); Body.setMass(o.b, o.mass); sim.used.add(o.tag);
     if (o.kind === 'T') Body.setVelocity(o.b, { x: o.dir * Math.max(o.v || 8, Math.abs(vx) * .75), y: 0 });
     else if (o.kind !== 'C') Body.setVelocity(o.b, { x: vx * (o.kind === 'S' ? .5 : .4), y: 0 });
     sim.events.push({ t: o.kind === 'C' ? 'crack' : 'boing', x: o.b.position.x, y: o.b.position.y });
@@ -189,7 +189,7 @@ export function createSim(Matter, stage) {
     sim.ropes.push({ c, o, x: q.x, y: q.y, cut: false, main: true }, { tie: true, o, x: q.tie[0], y: q.tie[1], cut: false });
   }
   function cut(r) {
-    r.cut = true; if (r.c) Composite.remove(engine.world, r.c); sim.used.add(r.br ? '도개교' : '밧줄');
+    wake(); r.cut = true; if (r.c) Composite.remove(engine.world, r.c); sim.used.add(r.br ? '도개교' : '밧줄');
     if (r.br) { const o = r.br; o.down = true; Body.setStatic(o.b, false); Composite.add(engine.world, Matter.Constraint.create({ pointA: { x: o.x, y: o.y }, bodyB: o.b, pointB: { x: 0, y: o.len / 2 }, length: 0, stiffness: .95 })); Body.setAngularVelocity(o.b, o.dir * .035); sim.used.add('도개교'); return; }
     if (r.d) { // 매달린 선반: 한 줄이 끊기면 남은 줄에 기울어 매달린다
       const d = r.d, rest = sim.ropes.find(o => o.d === d && !o.cut); d.left--;

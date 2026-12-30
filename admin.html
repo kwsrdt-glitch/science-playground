@@ -95,7 +95,7 @@ function book(g,log){
   return xlsx([
     {name:'학생별 요약',w:[9,10,8,7,9,9,9,9,9,60,44,44],rows:[['학번','이름','점수','별','통과 단계','도전 횟수','시간(분)','보너스','화면이탈','다룬 힘과 개념','가장 여러 번 시도해 해결한 문제','비교하며 바꾼 것'],...S.students.map(s=>{const p=by(s,g);return p?[s.id,s.name,num(p.total),num(p.stars),Object.keys(p.stages).filter(k=>k[0]==='s'&&p.stages[k].b).length,num(p.tries),Math.round(num(p.sec)/60),(p.stages.bonus||{}).sc||0,num(p.leave),brief(p)[1],...most(p)]:[s.id,s.name,'','','','','','','','기록 없음','','']})]},
     {name:'해결 과정',w:[9,10,8,8,20,36,24,42,16,16,40,20],rows:[['학번','이름','단계','결과','시도','문제 상황','관련 힘과 개념','사용한 방법','첫 발','성공한 발','시도하며 바꾼 것','조건'],...S.students.flatMap(s=>lines(by(s,g)).map(x=>[s.id,s.name,...x]))]},
-    {name:'단계별',rows:[['학번','이름',...used.map(stage)],...S.students.map(s=>{const p=by(s,g);return[s.id,s.name,...used.map(k=>{const v=p&&p.stages[k];return v?(k[0]==='s'?(v.ok?'★'+v.b:'미통과')+' ('+v.c+'회)':k==='bonus'?v.sc+'점 ('+v.c+'회)':v.ok?'완료':'미통과'):''})]})]},
+    {name:'단계별',rows:[['학번','이름',...used.map(stage)],...S.students.map(s=>{const p=by(s,g);return[s.id,s.name,...used.map(k=>{const v=p&&p.stages[k];return v?(k[0]==='m'?(v.ok?'★'+v.b:'미통과')+' ('+v.c+'회)':k==='bonus'?v.sc+'점 ('+v.c+'회)':v.ok?'완료':'미통과'):''})]})]},
     {name:'전체 차시 점수',w:[9,10],rows:[['학번','이름','총점',...GAMES.map((t,i)=>(i+1)+'차시')],...S.students.map(s=>{const v=GAMES.map((_,i)=>{const p=by(s,i+1);return p?num(p.total):''});return[s.id,s.name,v.reduce((a,b)=>a+num(b),0),...v]})]},
     {name:'도전 기록',w:[20,9,10,7,9,8,6,7,9,9,70],rows:[['시각','학번','이름','차시','단계','결과','별','점수','시간(초)','화면이탈','과정 (종류 각도/힘)'],...log.map(r=>r.map((v,i)=>i===1?String(v):i===4?stage(String(v)):i===5?RES[v]||v:v))]},
   ]);
