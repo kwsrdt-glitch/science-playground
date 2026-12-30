@@ -17,10 +17,9 @@ function loadAssets() {
     ...Object.entries(IMG).map(async ([k, f]) => { const i = new Image(); i.src = here(`img/${f}.webp`); await i.decode(); return [k, i]; }),
   ]).then(([, ...a]) => Object.fromEntries(a)).catch(e => { assets = null; throw e; });
 }
+const STAR = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z"/></svg>';
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICON = {
-  menu: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
-  restart: 'M5 12a7 7 0 1 0 2.2-5.1M7 3v4.5h4.5',
   on: 'M4 9h3.5L12 5v14l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11',
   off: 'M4 9h3.5L12 5v14l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5',
 };
@@ -111,18 +110,23 @@ export async function mount(root, ctx) {
   const left = () => Object.values(ammo).reduce((a, b) => a + b, 0);
   function hud() {
     const soundB = icon(sound ? 'on' : 'off', sound ? '소리 끄기' : '소리 켜기', () => { sound = !sound; ctx.store.set('sound', sound); hud(); noise(.2, 900, .3); });
-    const title = el('span', 'title', [st === BONUS ? '보너스' : st.no ? `${st.no}단계` : `연습 ${st.id.slice(1)}`, ...(st.world ? [WORLD[st.world]] : [])].join('  ·  '));
-    top.replaceChildren(icon('menu', '단계 고르기', map), title, el('span', 'sp'),
-      ...(st.no ? [icon('restart', '처음부터', () => { abandon(); play(st); })] : []), soundB);
+    const title = [st === BONUS ? '보너스' : st.no ? `${st.no}단계` : `연습 ${st.id.slice(1)}`, ...(st.world ? [WORLD[st.world]] : [])].join(' · ');
+    const back = btn(title, map, 'back'); back.setAttribute('aria-label', '단계 고르기');
+    top.replaceChildren(back, el('span', 'sp'), soundB);
     const skip = st.no ? info(st.id).f >= 5 && !info(st.id).ok : !info(st.id).ok && st !== BONUS && shots.length >= 12;
     if (skip) top.append(btn('건너뛰기', () => { abandon(); commit(st.id, 'skip', [], 0, 0); next(); }));
     meter = null;
     if (st !== BONUS && st.no) {
-      const m = el('div', 'meter'), bar = el('i'), text = el('b'); m.append(el('span', '', st.shelves ? '떨어뜨림' : '무너뜨림'), bar, text);
-      const fill = el('u'); bar.append(fill); const ticks = st.goal.map((g, i) => { const t = el('s', '', '★'); t.style.left = g + '%'; t.title = `별 ${i + 1}개 ${g}%`; bar.append(t); return t; });
-      top.append(m); meter = { fill, text, ticks }; gauge();
+      const m = el('div', 'meter'), fill = el('u'); m.append(fill);
+      const ticks = st.goal.map((g, i) => { const t = el('s'); t.innerHTML = STAR; t.style.left = g + '%'; t.title = `별 ${i + 1}개 ${g}%`; m.append(t); return t; });
+      m.setAttribute('role', 'progressbar'); m.setAttribute('aria-label', st.shelves ? '떨어뜨림' : '무너뜨림'); top.append(m); meter = { el: m, fill, ticks }; gauge();
     }
-    ammoEl.replaceChildren(...(st.ammo ? Object.entries(ammo).map(([t, n]) => { const b = btn('', () => { if (ammo[t]) { type = t; hud(); } }, t === type ? 'on' : ''), i = img[t].cloneNode(); i.alt = SHOTS[t].name; b.append(i, `× ${n}`); if (Object.keys(ammo).length > 1) b.append(' ' + SHOTS[t].name.replace(' 포탄', '')); b.disabled = !n; return b; }) : []));
+    // 남은 포탄: 대포 아래 작은 점. 쓴 것은 흐리게
+    ammoEl.replaceChildren(...(st.ammo ? Object.entries(ammo).map(([t, n]) => { const b = btn('', () => { if (ammo[t]) { type = t; hud(); } }, t === type ? 'on' : ''), many = Object.keys(ammo).length > 1;
+      b.setAttribute('aria-label', `${SHOTS[t].name} ${n}개`);
+      for (let j = 0; j < st.ammo[t]; j++) { const i = img[t].cloneNode(); i.alt = ''; if (j >= n) i.className = 'used'; b.append(i); }
+      if (many) b.append(SHOTS[t].name.replace(' 포탄', '')); b.disabled = !n; return b; }) : []));
+    ammoEl.classList.toggle('many', Object.keys(ammo).length > 1);
   }
   function next() { const i = ALL.indexOf(st), n = ALL[i + 1]; st = null; n ? play(n) : map(); }
 
@@ -134,7 +138,7 @@ export async function mount(root, ctx) {
   }
   // 위쪽의 '무너뜨림' 막대. 세 눈금이 별 기준
   function gauge() {
-    if (!meter || !sim) return; const r = sim.ruin(); meter.fill.style.width = r + '%'; meter.text.textContent = `${r}%`;
+    if (!meter || !sim) return; const r = sim.ruin(); meter.fill.style.width = r + '%'; meter.el.setAttribute('aria-valuenow', r);
     meter.ticks.forEach((t, i) => t.classList.toggle('on', r >= st.goal[i]));
   }
   function finish() {
@@ -173,7 +177,7 @@ export async function mount(root, ctx) {
     if (!canAim()) return;
     const r = cv.getBoundingClientRect(), wx = (e.clientX - r.left - ox) / k, wy = (e.clientY - r.top - oy) / k;
     const [hx, hy] = hub();
-    if (Math.hypot(wx - hx, wy - hy) > GRAB) { finger = false; say('주황색 손잡이 당기기'); place('여기'); dirty = true; const s0 = st; setTimeout(() => { if (st === s0 && pid === null) { aimEl.textContent = ''; say(st.hint || ''); } }, 2000); return; }
+    if (Math.hypot(wx - hx, wy - hy) > GRAB) { finger = false; say('주황색 손잡이 당기기'); dirty = true; const s0 = st; setTimeout(() => { if (st === s0 && pid === null) { aimEl.textContent = ''; say(st.hint || ''); } }, 2000); return; }
     pid = e.pointerId; from = [e.clientX, e.clientY]; cv.setPointerCapture(pid); finger = false; aimEl.textContent = '';
   };
   cv.onpointermove = e => {
