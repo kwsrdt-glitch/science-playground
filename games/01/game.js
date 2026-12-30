@@ -84,7 +84,7 @@ export async function mount(root, ctx) {
     row('연습', PRACTICE); for (let c = 1; c <= 4; c++) row(CHAPTERS[c], STAGES.filter(s => s.ch === c)); row('보너스', [BONUS]);
   }
 
-  function stopStage() { sim?.destroy(); sim = null; st = null; aim = ghost = null; finger?.remove(); finger = null; top.replaceChildren(); ammoEl.replaceChildren(); tip.textContent = aimEl.textContent = ''; dirty = true; }
+  function stopStage() { sim?.destroy(); sim = null; st = null; aim = ghost = snap = null; recoil = 0; shotAngle = 45; finger?.remove(); finger = null; top.replaceChildren(); ammoEl.replaceChildren(); tip.textContent = aimEl.textContent = ''; dirty = true; }
   function play(s) {
     closeVeil(); stopStage(); st = s; sim = createSim(M, s); over = 0; shots = []; trails = []; parts = []; booms = []; active = leaves = 0;
     ammo = { ...(s.ammo || { n: Infinity }) }; type = Object.keys(ammo)[0];
@@ -132,7 +132,7 @@ export async function mount(root, ctx) {
 
   // ── 조작 ── 아무 곳이나 누르고 뒤로 당겼다 놓기. 손가락 하나만 받는다.
   const toScreen = (x, y) => [ox + x * k, oy + y * k];
-  let pid = null, from = null, lastAim = [45, 70];
+  let pid = null, from = null, shotAngle = 45, recoil = 0, snap = null;
   const canAim = () => st && sim && !veil && !over && !sim.won && !sim.balls.length && left() > 0;
   cv.onpointerdown = e => {
     if (pid !== null) return; e.preventDefault();
@@ -147,12 +147,13 @@ export async function mount(root, ctx) {
     let a = Math.round(Math.max(5, Math.min(85, Math.atan2(dy, Math.max(dx, .01)) * 180 / Math.PI)));
     let p = Math.max(20, Math.min(100, Math.round(len / (W * k * .24) * 20) * 5)); // 힘은 5씩 끊어 같은 힘으로 다시 쏘기 쉽게
     if (st.lock?.angle) a = st.lock.angle; if (st.lock?.power) p = st.lock.power;
-    aim = lastAim = [a, p]; aimEl.textContent = `${a}° · 힘 ${p}`; const q = toScreen(PIVOT.x - 150, PIVOT.y - 215); aimEl.style.left = Math.max(10, q[0]) + 'px'; aimEl.style.top = q[1] + 'px';
+    aim = [a, p]; aimEl.textContent = `${a}° · 힘 ${p}`; const q = toScreen(PIVOT.x - 150, PIVOT.y - 215); aimEl.style.left = Math.max(10, q[0]) + 'px'; aimEl.style.top = q[1] + 'px';
   };
   cv.onpointerup = e => { if (e.pointerId !== pid) return; pid = null; const a = aim; aim = null; aimEl.textContent = ''; dirty = true; if (a && canAim()) fire(...a); };
   cv.onpointercancel = e => { if (e.pointerId === pid) { pid = null; aim = null; aimEl.textContent = ''; dirty = true; } };
   function fire(a, p) {
     shots.push([a, p, type]); ammo[type]--; keep();
+    shotAngle = a; recoil = 1; snap = { a, p, t: 8 };
     ghost = st.world ? { pts: path(a, p, type, 0, 'earth', 400, 4), t: 0 } : null;
     const b = sim.fire(a, p, type); trails.push({ b, a, p }); if (trails.length > 3) trails.shift();
     if (!ammo[type]) type = Object.keys(ammo).find(t => ammo[t]) || type;
@@ -175,13 +176,20 @@ export async function mount(root, ctx) {
   function step() {
     active++; sim.step(); effects();
     for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += .3; p.a += .15; p.t--; } parts = parts.filter(p => p.t > 0);
-    for (const b of booms) b.t++; booms = booms.filter(b => b.t < 26); shake *= .86; if (ghost) ghost.t++;
+    for (const b of booms) b.t++; booms = booms.filter(b => b.t < 26); shake *= .86; recoil *= .85; if (snap && --snap.t <= 0) snap = null; if (ghost) ghost.t++;
     if (over || !shots.length) return;
     // 성공하면 무너지는 모습을 잠깐 보여 주고, 실패는 모두 멈춘 뒤에 정한다
     if (sim.won) { if (!sim.wonAt) sim.wonAt = sim.time; if (sim.time - sim.wonAt > 85) { over = 1; finish(); } }
     else if (!left() && sim.settled()) { over = 1; finish(); }
   }
   function spr(i, x, y, w, h, a) { g.save(); g.translate(x, y); if (a) g.rotate(a); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); }
+  // 당기는 고무줄: 손가락이 끄는 방향으로 손잡이가 늘어난다
+  function band([a, p]) {
+    const r = a * Math.PI / 180, len = 40 + p * 1.5, x = PIVOT.x - Math.cos(r) * len, y = PIVOT.y + Math.sin(r) * len, nx = Math.sin(r) * 26, ny = Math.cos(r) * 26;
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [w, c] of [[15, '#7a3b2a'], [8, p > 70 ? '#e8603f' : '#f0906f']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(PIVOT.x + nx, PIVOT.y + ny); g.lineTo(x, y); g.lineTo(PIVOT.x - nx, PIVOT.y - ny); g.stroke(); }
+    g.fillStyle = '#fff'; g.strokeStyle = '#7a3b2a'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 21, 0, 7); g.fill(); g.stroke();
+  }
   function dots(pts, color, r, fade) { g.fillStyle = color; pts.forEach(([x, y], i) => { g.globalAlpha = fade ? 1 - i / pts.length * .7 : .55; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }); g.globalAlpha = 1; }
   function draw() {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); if (!sim) return;
@@ -194,9 +202,12 @@ export async function mount(root, ctx) {
     if (sim.flag) { const f = sim.flag; g.save(); g.translate(f.b.position.x, f.b.position.y); g.rotate(f.b.angle); g.drawImage(img.flag, f.dx - f.w / 2, -f.h / 2, f.w, f.h); g.restore(); }
     for (const b of sim.balls) spr(img[b.type], b.body.position.x, b.body.position.y, b.r * 2, b.r * 2, b.body.angle);
     if (aim) dots(path(...aim, type, st.wind, st.world || 'earth', (info(st.id).f >= 3 || (!st.no && shots.length >= 8) ? 95 : 45) * (dark ? 1.8 : 1), dark ? 10 : 7), dark ? '#ffffff' : '#24405c', 5.5, true);
-    const a = (aim || lastAim)[0];
-    g.save(); g.translate(PIVOT.x, PIVOT.y); g.rotate((20 - a) * Math.PI / 180); g.drawImage(img.barrel, -90, -61, 200, 101); g.restore();
-    g.drawImage(img.carriage, 96, 700, 160, 88);
+    // 조준하는 동안 대포는 돌지 않는다. 놓는 순간의 방향으로 돌아가며 발사하고, 뒤로 밀렸다가 돌아온다.
+    const rad = shotAngle * Math.PI / 180, back = recoil * 26, bx = -Math.cos(rad) * back, by = Math.sin(rad) * back * .3;
+    g.save(); g.translate(PIVOT.x + bx, PIVOT.y + by); g.rotate((20 - shotAngle) * Math.PI / 180); g.drawImage(img.barrel, -90, -61, 200, 101); g.restore();
+    g.drawImage(img.carriage, 96 + bx * .6, 700, 160, 88);
+    if (aim) band(aim);
+    else if (snap) band([snap.a, snap.p * snap.t / 8]);
     for (const p of parts) { g.globalAlpha = Math.min(1, p.t / 20); g.fillStyle = p.c; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillRect(-p.r / 2, -p.r / 2, p.r, p.r); g.restore(); }
     for (const b of booms) { const t = b.t / 26, r = 40 + 170 * (1 - (1 - t) ** 3), c = g.createRadialGradient(b.x, b.y, r * .1, b.x, b.y, r); c.addColorStop(0, '#fffbe6'); c.addColorStop(.45, '#ffd36b'); c.addColorStop(.8, '#f0855d'); c.addColorStop(1, '#f0855d00'); g.globalAlpha = 1 - t; g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.fill(); }
     g.globalAlpha = 1;
