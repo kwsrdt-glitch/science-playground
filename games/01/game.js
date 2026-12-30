@@ -11,8 +11,8 @@ const IMG = { barrel: 'barrel', carriage: 'carriage', W: 'wood', A: 'wall', N: '
   rope: 'rope', iron: 'iron', balloon: 'balloon', pad: 'trampoline', blades: 'mill-blades', tower: 'mill-tower', base: 'seesaw-base', plank: 'plank', pin: 'portal-in', pout: 'portal-out',
   ...Object.fromEntries('mon00 mon01 mon02 mon10 mon11 mon12 mon20 mon21 mon22 cat00 cat01 cat02 cat10 cat11 cat12 cat20 cat21 cat22 crown gem icicle snow boulder cart basket cushion ship ball-r ball-k ball-x'.split(' ').map(n => [n, n])) };
 // 새 장치가 처음 나올 때 한 줄 안내
-const GEAR = { '도미노': '첫 기둥을 넘기면 줄줄이', '도개교': '줄을 끊으면 다리가 내려옴', '고드름': '천장의 고드름 떨어뜨리기', '돌공': '돌공을 굴려 왕관을 바구니로', '열기구': '풍선을 조금만 터뜨려 살살 내리기', '눈덩이': '구를수록 커지는 눈덩이', '고무': '도둑만 쫓고 보석은 남기기', '광차': '광차를 밀어 들이받기', '얼음 호수': '얇은 얼음판을 깨서 빠뜨리기', '저울': '기울여서 왕관을 바구니로', '해적선': '높은 뱃전 안쪽의 몬스터', '눈더미': '고양이를 눈더미 위로', '왕의 성': '지금까지 배운 것 모두 쓰기', '몬스터': '몬스터 모두 떨어뜨리기', '돌벽': '두꺼운 벽: 포탄 골라 쏘기', '얼음 궁전': '꽁꽁 언 성: 쏘는 순서 정하기', '폭탄': '폭탄 상자: 맞히면 폭발', '밧줄': '밧줄을 맞히면 끊어짐', '앞턱': '앞턱 너머로 높이 쏘기', '얼음 바닥': '미끄러운 얼음 선반', '진자': '쇠공을 묶은 줄 끊기', '시소': '시소의 들린 쪽 맞히기', '바람': '바람 방향: 날리는 나뭇잎', '풍선': '풍선 터뜨리기', '트램펄린': '트램펄린: 닿으면 튕김', '풍차': '도는 날개 사이로', '갈라지는 포탄': '초록 포탄: 날아갈 때 화면 톡 → 3개', '움직이는 선반': '선반이 오가는 때 맞추기', '기우뚱': '가운데만 받친 선반: 한쪽을 치면 기움', '기둥': '나무 기둥은 폭탄에 부서짐', '순간이동 문': '문으로 들어가 도둑만 쫓기' };
-const DUST = { W: ['#d9a86c', '#a9744a'], S: ['#b8bfcb', '#8b93a3'], I: ['#dff3fc', '#9fd3ee'], '=': ['#d9a86c', '#a9744a'] };
+const GEAR = { '화약 성': '약점을 찾아 한 방에', '도미노': '첫 기둥을 넘기면 줄줄이', '도개교': '줄을 끊으면 다리가 내려옴', '고드름': '천장의 고드름 떨어뜨리기', '돌공': '돌공을 굴려 왕관을 바구니로', '열기구': '풍선을 조금만 터뜨려 살살 내리기', '눈덩이': '구를수록 커지는 눈덩이', '고무': '도둑만 쫓고 보석은 남기기', '광차': '광차를 밀어 들이받기', '얼음 호수': '얇은 얼음판을 깨서 빠뜨리기', '저울': '기울여서 왕관을 바구니로', '해적선': '높은 뱃전 안쪽의 몬스터', '눈더미': '고양이를 눈더미 위로', '왕의 성': '지금까지 배운 것 모두 쓰기', '몬스터': '몬스터 모두 떨어뜨리기', '돌벽': '두꺼운 벽: 포탄 골라 쏘기', '얼음 궁전': '꽁꽁 언 성: 쏘는 순서 정하기', '폭탄': '폭탄 상자: 맞히면 폭발', '밧줄': '밧줄을 맞히면 끊어짐', '앞턱': '앞턱 너머로 높이 쏘기', '얼음 바닥': '미끄러운 얼음 선반', '진자': '쇠공을 묶은 줄 끊기', '시소': '시소의 들린 쪽 맞히기', '바람': '바람 방향: 날리는 나뭇잎', '풍선': '풍선 터뜨리기', '트램펄린': '트램펄린: 닿으면 튕김', '풍차': '도는 날개 사이로', '갈라지는 포탄': '초록 포탄: 날아갈 때 화면 톡 → 3개', '움직이는 선반': '선반이 오가는 때 맞추기', '기우뚱': '가운데만 받친 선반: 한쪽을 치면 기움', '기둥': '나무 기둥은 폭탄에 부서짐', '순간이동 문': '문으로 들어가 도둑만 쫓기' };
+const DUST = { w: ['#d9a86c', '#a9744a'], W: ['#d9a86c', '#a9744a'], S: ['#b8bfcb', '#8b93a3'], I: ['#dff3fc', '#9fd3ee'], '=': ['#d9a86c', '#a9744a'] };
 let assets;
 function loadAssets() {
   return assets ||= Promise.all([
@@ -28,6 +28,10 @@ async function skins(img) {
   for (const k of ['A', 'N', 'D', 'H', 'P', 'M', 'R', 'U', '=', 'W']) { img.skin.ice[k] = tint(img[k], '#9fdcfaa8', shine); img.skin.stone[k] = tint(img[k], '#3a405c80'); }
   img.G = img.skin.ice.P;
   img.d = tint(img.P, '#e8963c70'); img.r = img['ball-r']; img.k = img['ball-k']; img.x = img['ball-x'];
+  // 색만 다른 단순한 공: 흰(보통)·검은(관통)·빨간(폭발)
+  const ball = async (k, color) => { const i = new Image(); i.src = tint(img.n, color).toDataURL(); await i.decode(); img[k] = i; };
+  await ball('e', '#e02a1fd9'); await ball('p', '#15161cd9'); await ball('white', '#f4f6fbe0');
+  img.a = img.A; img.q = img.N; img.w = img.W;
   useMonsters(img); T.useThings(img);
   return img;
 }
@@ -49,7 +53,7 @@ export async function mount(root, ctx) {
   const g = cv.getContext('2d');
   let k = 1, ox = 0, oy = 0, dpr = 1, dead = false;
   let st = null, sim = null, ammo = {}, type = 'n', shots = [], aim = null, parts = [], booms = [], shake = 0, over = 0, dirty = true;
-  let active = 0, leaves = 0, meter = null, foes = null, veil = null, floats = [], combo = null, slow = 0, slowAt = 0, punch = 0, gustDue = false, tease = 0, finger = false, sound = ctx.store.get('sound', false), ac;
+  let active = 0, leaves = 0, meter = null, foes = null, veil = null, floats = [], combo = null, slow = 0, slowAt = 0, punch = 0, flash = 0, gustDue = false, tease = 0, finger = false, sound = ctx.store.get('sound', false), ac;
 
   const info = id => data.stages[id] || { b: 0, sc: 0, c: 0, f: 0, ok: 0 };
   const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
@@ -93,7 +97,7 @@ export async function mount(root, ctx) {
   // ── 화면 ──
   function size() {
     const r = box.getBoundingClientRect(); if (!r.width) return;
-    dpr = Math.min(devicePixelRatio || 1, 1400 / r.width); cv.width = r.width * dpr; cv.height = r.height * dpr;
+    dpr = Math.min(devicePixelRatio || 1, (st?.mega ? 1000 : 1400) / r.width); cv.width = r.width * dpr; cv.height = r.height * dpr;
     k = Math.min(r.width / W, r.height / H); ox = (r.width - W * k) / 2; oy = r.height - H * k; dirty = true;
     ammoEl.style.cssText = `--cx:${ox + (PIVOT.x - 6) * k}px;--lx:${ox + (PIVOT.x - 92) * k}px;top:${oy + (GY + 10) * k}px`; // 바퀴 바로 아래
     // 배경 땅과 물리 땅의 높이를 맞춘다
@@ -125,9 +129,9 @@ export async function mount(root, ctx) {
     v.append(grid);
   }
 
-  function stopStage() { sim?.destroy(); sim = null; st = null; aim = snap = null; recoil = 0; shotAngle = 45; finger = false; floats = []; combo = null; slow = punch = tease = 0; top.replaceChildren(); ammoEl.replaceChildren(); tip.textContent = aimEl.textContent = ''; dirty = true; }
+  function stopStage() { sim?.destroy(); sim = null; st = null; aim = snap = null; recoil = 0; shotAngle = 45; finger = false; floats = []; combo = null; slow = punch = tease = flash = 0; top.replaceChildren(); ammoEl.replaceChildren(); tip.textContent = aimEl.textContent = ''; dirty = true; }
   function play(s) {
-    closeVeil(); stopStage(); st = s; sim = createSim(M, s); over = 0; shots = []; parts = []; booms = []; active = leaves = 0; gustDue = false; sim.wind = gust(0);
+    closeVeil(); stopStage(); st = s; size(); sim = createSim(M, s); over = 0; shots = []; parts = []; booms = []; active = leaves = 0; gustDue = false; sim.wind = gust(0);
     ammo = { ...(s.ammo || { n: Infinity }) }; type = Object.keys(ammo)[0];
     bg.style.backgroundImage = `url(${here(`img/bg-${s.world || 'earth'}.webp`)})`; box.classList.toggle('dark', s.world === 'moon');
     hud(); say(s.hint || (s === BONUS ? '최대한 떨어뜨리기' : GEAR[s.gear] || (s.no === 1 ? `${s.goal[0]}% 이상 떨어뜨리기` : '')));
@@ -154,7 +158,7 @@ export async function mount(root, ctx) {
     // 남은 포탄: 대포 아래 작은 점. 쓴 것은 흐리게
     ammoEl.replaceChildren(...(st.ammo ? Object.entries(ammo).map(([t, n]) => { const b = btn('', () => { if (ammo[t]) { type = t; hud(); } }, t === type ? 'on' : ''), many = Object.keys(ammo).length > 1;
       b.setAttribute('aria-label', `${SHOTS[t].name} ${n}개`);
-      for (let j = 0; j < st.ammo[t]; j++) { const i = img[t].cloneNode(); i.alt = ''; if (j >= n) i.className = 'used'; b.append(i); }
+      for (let j = 0; j < st.ammo[t]; j++) { const i = img[t === 'n' && st.mega ? 'white' : t].cloneNode(); i.alt = ''; if (j >= n) i.className = 'used'; b.append(i); }
       if (many) b.append(SHOTS[t].name.replace(' 포탄', '')); b.disabled = !n; return b; }) : []));
     ammoEl.classList.toggle('many', Object.keys(ammo).length > 1);
   }
@@ -237,20 +241,21 @@ export async function mount(root, ctx) {
   document.addEventListener('visibilitychange', onHide);
 
   // ── 그리기 ──
-  const MAXPARTS = 110; // 저사양 태블릿: 파편 수를 묶어 둔다
-  const spray = (n, f) => { for (let i = 0; i < n && parts.length < MAXPARTS; i++) parts.push(f(i)); };
+  const MEGAPARTS = 200, MAXPARTS = 110; // 저사양 태블릿: 파편 수를 묶어 둔다
+  const spray = (n, f) => { for (let i = 0; i < n && parts.length < (st?.mega ? MEGAPARTS : MAXPARTS); i++) parts.push(f(i)); };
   const rnd = n => (Math.random() - .5) * n;
   const say2 = (text, x, y, size = 34, color = '#fff', t = 46) => floats.push({ text, x, y, size, color, t, max: t });
   // 큰 충돌에서 잠깐 느려지고 화면이 살짝 당겨진다. 연달아 걸리지 않게 사이를 둔다
   function hitstop(ms, power) { const now = performance.now(); if (now - slowAt < 420) return; slowAt = now; slow = ms; punch = Math.max(punch, power); }
   function chunks(e, glue) { // 깨진 조각은 그 블록 그림을 잘라 쓴다
     const i = img.skin[glue]?.[e.kind] || img[e.kind]; if (!i) return;
-    const w = i.width / 3, h = i.height / 3; spray(glue ? 7 : 6, n => ({ x: e.x + rnd(40), y: e.y + rnd(40), vx: rnd(13), vy: -Math.random() * 9 - 1, r: 13 + Math.random() * 13, a: Math.random() * 6, img: i, sx: n % 3 * w, sy: (n / 3 | 0) % 3 * h, sw: w, sh: h, t: 55 }));
+    const w = i.width / 3, h = i.height / 3, big = st.mega ? 1.9 : 1; spray(glue ? 7 : st.mega ? (e.kind > 'Z' ? 4 : 8) : 6, n => ({ x: e.x + rnd(40), y: e.y + rnd(40), vx: rnd(13 * big) + (st.mega ? 3 : 0), vy: (-Math.random() * 9 - 1) * big, r: (13 + Math.random() * 13) * (st.mega ? (e.kind > 'Z' ? .75 : 1.25) : 1), a: Math.random() * 6, img: i, sx: n % 3 * w, sy: (n / 3 | 0) % 3 * h, sw: w, sh: h, t: 55 }));
   }
   function effects() {
     for (const e of sim.events.splice(0)) {
-      if (e.t === 'break') { chunks(e, e.glue); const c = DUST[e.glue === 'ice' || e.kind === 'G' ? 'I' : e.kind] || DUST.S; spray(5, i => ({ x: e.x, y: e.y, vx: rnd(9), vy: -Math.random() * 7, r: 4 + Math.random() * 7, a: Math.random() * 6, c: c[i % 2], t: 42 })); noise(.18, e.glue === 'ice' || 'IG'.includes(e.kind) ? 7000 : 1500, .35); if (e.glue === 'ice' || e.kind === 'G') tone(2600 + rnd(900), 1500, .12, .08, 'triangle'); if (e.glue === 'stone') { shake = Math.max(shake, 11); hitstop(170, .035); } }
-      if (e.t === 'boom') { booms.push({ x: e.x, y: e.y, t: 0 }); shake = 18; hitstop(260, .05); noise(.8, 320, 1); tone(120, 35, .5, .7); spray(12, i => ({ x: e.x, y: e.y, vx: rnd(24), vy: rnd(24), r: 6 + Math.random() * 8, a: 0, c: ['#ffd36b', '#f0855d', '#5b5560'][i % 3], t: 34 })); }
+      if (e.t === 'break') { chunks(e, e.glue); const c = DUST[e.glue === 'ice' || e.kind === 'G' ? 'I' : e.kind] || DUST.S; spray(st.mega ? 2 : 5, i => ({ x: e.x, y: e.y, vx: rnd(9), vy: -Math.random() * 7, r: 4 + Math.random() * 7, a: Math.random() * 6, c: c[i % 2], t: 42 })); if (!st.mega || Math.random() < .25) noise(.18, e.glue === 'ice' || 'IG'.includes(e.kind) ? 7000 : 1500, st.mega ? .6 : .35); if (e.glue === 'ice' || e.kind === 'G') tone(2600 + rnd(900), 1500, .12, .08, 'triangle'); if (e.glue === 'stone') { shake = Math.max(shake, 11); hitstop(170, .035); } }
+      if (e.t === 'boom' && e.mega) { booms.push({ x: e.x, y: e.y, t: 0, size: 1.9 }); flash = .75; shake = 42; hitstop(330, .09); noise(1.3, 260, 1); noise(.35, 2500, .8); tone(150, 28, .9, 1); spray(26, i => ({ x: e.x, y: e.y, vx: rnd(44), vy: rnd(36) - 8, r: 8 + Math.random() * 14, a: 0, c: ['#ffd36b', '#ff7a3d', '#4a444f', '#fff3c4'][i % 4], t: 46 })); spray(8, () => ({ x: e.x + rnd(150), y: e.y + rnd(90), vx: rnd(4), vy: -Math.random() * 3 - 1, r: 34 + Math.random() * 30, puff: 1, a: 0, c: '#8d8791', t: 42 })); }
+      else if (e.t === 'boom') { booms.push({ x: e.x, y: e.y, t: 0 }); shake = 18; hitstop(260, .05); noise(.8, 320, 1); tone(120, 35, .5, .7); spray(12, i => ({ x: e.x, y: e.y, vx: rnd(24), vy: rnd(24), r: 6 + Math.random() * 8, a: 0, c: ['#ffd36b', '#f0855d', '#5b5560'][i % 3], t: 34 })); }
       if (e.t === 'split') noise(.1, 3000, .2);
       if (e.t === 'clink') { const c = DUST[e.kind === 'ice' ? 'I' : 'S']; spray(e.crack ? 11 : 4, i => ({ x: e.x, y: e.y, vx: rnd(10) - 2, vy: -Math.random() * 6, r: 5 + Math.random() * 6, a: Math.random() * 6, c: c[i % 2], t: 32 })); if (e.crack) { shake = Math.max(shake, 9); noise(.2, 1200, .5); } say2(e.kind === 'ice' ? '쩍!' : e.crack ? '쩌적!' : '퉁!', e.x, e.y - 34, 28, '#e8f3fb', 30); tone(e.kind === 'ice' ? 2300 : 420, e.kind === 'ice' ? 2100 : 200, .16, .2, 'triangle'); }
       if (e.t === 'save') { say2(sim.crown ? '골인!' : '구했다!', e.x, e.y - 50, 44, '#ffe08a', 60); [523, 784, 1047].forEach((f, i) => tone(f, f, .16, .2, 'triangle', i * .08)); spray(14, i => ({ x: e.x, y: e.y, vx: rnd(12), vy: -Math.random() * 9, r: 7 + Math.random() * 6, a: Math.random() * 6, c: ['#ffd34e', '#ff8fa0', '#8fd6ff'][i % 3], t: 48 })); }
@@ -269,7 +274,7 @@ export async function mount(root, ctx) {
   function step() {
     active++; sim.step(); effects();
     for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += .3; p.a += .15; p.t--; } parts = parts.filter(p => p.t > 0);
-    for (const b of booms) b.t++; booms = booms.filter(b => b.t < 26); shake *= .86; punch *= .9; if (tease) tease--; if (combo?.t) combo.t--;
+    for (const b of booms) b.t++; booms = booms.filter(b => b.t < 26); flash *= .72; shake *= .86; punch *= .9; if (tease) tease--; if (combo?.t) combo.t--;
     for (const f of floats) { f.y -= .7; f.t--; } floats = floats.filter(f => f.t > 0);
     recoil *= .85; if (snap && --snap.t <= 0) snap = null;
     if (over || !shots.length) { if (sim.live) dirty = true; return; }
@@ -341,6 +346,8 @@ export async function mount(root, ctx) {
     for (const d of sim.decks) spr(img.plank, d.b.position.x, d.b.position.y, d.w, 26, d.b.angle);
     for (const o of sim.props) if (!o.gone) { const p = o.b.position; if (o.kind === 'C') at(o.b, () => T.icicle(g, o.len)); else if (o.kind === 'S') at(o.b, () => T.snowball(g, o.r)); else if (o.kind === 'T') at(o.b, () => T.cart(g)); else if (o.kind === 'O') at(o.b, () => T.boulder(g, o.r)); else if (o.kind === 'B') spr(img.B, p.x, p.y, 60, 60, o.b.angle); else { const h = o.r * 2 * 170 / 130, a = o.b.angle, dy = -(h / 2 - o.r); spr(img.iron, p.x - Math.sin(a) * dy, p.y + Math.cos(a) * dy, o.r * 2, h, a); } }
   }
+  const fireball = document.createElement('canvas'); fireball.width = fireball.height = 128;
+  { const q = fireball.getContext('2d'), c = q.createRadialGradient(64, 64, 6, 64, 64, 64); c.addColorStop(0, '#fffbe6'); c.addColorStop(.45, '#ffd36b'); c.addColorStop(.8, '#f0855d'); c.addColorStop(1, '#f0855d00'); q.fillStyle = c; q.fillRect(0, 0, 128, 128); }
   function draw() {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); if (!sim) return;
     const q = shake > .5 ? shake : 0, d = dpr * k; g.setTransform(d, 0, 0, d, ox * dpr + (Math.random() - .5) * q * d, oy * dpr + (Math.random() - .5) * q * d);
@@ -361,7 +368,7 @@ export async function mount(root, ctx) {
     for (const p of sim.gems) if (!p.gone) at(p.b, () => T.gem(g)); if (sim.crown && !sim.crown.gone) { const c = sim.crown.b, k2 = sim.basket, lift = sim.crown.in ? Math.max(0, c.position.y - (k2.y - k2.h + 14)) : 0; g.save(); g.translate(0, -lift); at(c, () => T.crown(g)); g.restore(); } if (sim.basket) T.basket(g, sim.basket, true);
     const w = sim.wind || 0;
     if (w) breeze(w);
-    for (const b of sim.balls) spr(img[b.type], b.body.position.x, b.body.position.y, b.r * 2, b.r * 2, b.body.angle);
+    for (const b of sim.balls) spr(img[b.type === 'n' && st.mega ? 'white' : b.type], b.body.position.x, b.body.position.y, b.r * 2, b.r * 2, b.body.angle);
     for (const m of sim.mills) spr(img.blades, m.x, m.y, m.len * 2.06, m.len * 2.06, sim.time * m.v); // 날개는 포탄보다 앞
     // 포신은 조준 방향을 따라 돌고, 쏘면 뒤로 밀렸다가 돌아온다.
     const rad = facing() * Math.PI / 180, back = recoil * 26, bx = -Math.cos(rad) * back, by = Math.sin(rad) * back * .3;
@@ -377,7 +384,8 @@ export async function mount(root, ctx) {
     }
     else if (canAim()) { g.lineWidth = 4; g.strokeStyle = '#ffffffc0'; g.beginPath(); g.arc(...hub(), 27, 0, 7); g.stroke(); handle(...hub()); } // 잡는 곳
     for (const p of parts) { g.globalAlpha = Math.min(1, p.t / 20); g.fillStyle = p.c; g.save(); g.translate(p.x, p.y); g.rotate(p.a); if (p.img) g.drawImage(p.img, p.sx, p.sy, p.sw, p.sh, -p.r, -p.r, p.r * 2, p.r * 2); else if (p.puff) { g.globalAlpha *= .8; g.beginPath(); g.arc(0, 0, p.r * (1.4 - p.t / 50), 0, 7); g.fill(); } else g.fillRect(-p.r / 2, -p.r / 2, p.r, p.r); g.restore(); }
-    for (const b of booms) { const t = b.t / 26, r = 40 + 170 * (1 - (1 - t) ** 3), c = g.createRadialGradient(b.x, b.y, r * .1, b.x, b.y, r); c.addColorStop(0, '#fffbe6'); c.addColorStop(.45, '#ffd36b'); c.addColorStop(.8, '#f0855d'); c.addColorStop(1, '#f0855d00'); g.globalAlpha = 1 - t; g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.fill(); }
+    for (const b of booms) { const t = b.t / 26, r = (40 + 170 * (1 - (1 - t) ** 3)) * (b.size || 1); g.globalAlpha = 1 - t; g.drawImage(fireball, b.x - r, b.y - r, r * 2, r * 2); if (b.size) { g.lineWidth = 16 * (1 - t); g.strokeStyle = '#ffffff'; g.beginPath(); g.arc(b.x, b.y, r * 1.25, 0, 7); g.stroke(); } }
+    if (flash > .03) { g.globalAlpha = flash; g.fillStyle = '#fff6dc'; g.fillRect(-60, -60, W + 120, H + 120); }
     g.globalAlpha = 1;
     for (const f of floats) { g.globalAlpha = Math.min(1, f.t / 14); word(f.text, f.x, f.y, f.size * (1 + .5 * Math.max(0, 1 - (f.max - f.t) / 7)), f.color); }
     if (combo?.t && combo.n >= (sim.monsters.length ? 2 : 3)) { g.globalAlpha = Math.min(1, combo.t / 16); word(combo.n + '연쇄!', W / 2, 250, Math.min(110, 58 + combo.n * 4) * (1 + .3 * Math.max(0, (combo.t - 72) / 8)), '#ffb52e'); }

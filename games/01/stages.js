@@ -15,8 +15,8 @@ export const PRACTICE = [
 // aim 'monster': 몬스터를 모두 떨어뜨리기(별: 하나 남기면 1, 모두 2, 포탄을 남기고 모두 3), glue 굳은 성(stone 무거운 포탄, ice 폭발 포탄에만), gust 무작위 바람의 최대 세기
 // 장치: ropes 밧줄에 매단 쇠구슬·폭탄, seesaws 시소, balloons 풍선 성, pads 트램펄린, mills 풍차, portals 순간이동 문, 성의 ice 얼음 바닥
 export const STAGES = [
-  // 1 들판 망루: 높고 좁은 탑
-  { gust: 1, goal: [50, 75, 90], shelves: [{ x: 780, y: 690, pad: [0, 0], map: ['R-', 'NN', '[]', 'PP', '[]', 'WW', 'DA'] }], hint: '성을 선반에서 떨어뜨리기', note: '방향과 힘이 정하는 길' },
+  // 1 화약 성 (크게 터지는 시험판): 앞은 바위가 막고 있다. 검은 공을 높이 쏘아 마루를 뚫고 아래 화약을 터뜨리는 것이 약점
+  { gear: '화약 성', aim: 'monster', mega: 1, gust: 1, goal: [50, 100, 100], ammo: { n: 1, p: 1, e: 1 }, walls: [[810, 3]], castles: [{ x: 880, cell: 33, map: ['..R.....R.....R.....', '..aqqa..aqqa..aqqa..', '..aaaa..aaaa..aaaa..', 'aqaZ.aaaaaaaaaaZ.aqa', 'aaaa..aaaaaaaa..aaaa', '[------------------]', 'aaaawwwwwwwwwwwwaaaa', 'aqaZ.ww..Z...wwaZ.qa', 'aaaa..ww......ww.aaa', '[------------------]', 'wwwww..........wwwww', 'wwwwwB.B.B.B.B.wwwww'] }], note: '충돌과 폭발로 전해지는 힘' },
   // 2 기둥 신전: 첫 기둥을 넘기면 줄줄이
   { gear: '도미노', gust: 1, goal: [60, 85, 100], shelves: [{ x: 560, y: 660, pad: [10, 0], map: ['........R-', '........[]', 'ddddddddPP'] }], note: '충돌로 이어지는 힘' },
   // 3 화약 창고: 톱니 지붕 아래 몬스터와 폭탄

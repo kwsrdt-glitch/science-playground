@@ -10,6 +10,9 @@ export const SHOTS = {
   r: { name: '고무 포탄', r: 17, mass: 10.9, v: 1 },   // 잘 튕긴다. 벽을 부수지는 못한다
   k: { name: '끈끈이 포탄', r: 18, mass: 10.9, v: 1 }, // 닿은 곳에 붙었다가 1초 뒤 터진다
   x: { name: '폭발 포탄', r: 19, mass: 10.9, v: 1 }, // 닿으면 터진다. 날아갈 때 누르면 그 자리에서 터진다
+  // 크게 터지는 단계(mega)의 공: 색만 다르고 기능이 다르다
+  e: { name: '빨간 포탄', r: 20, mass: 12, v: 1 }, // 폭발
+  p: { name: '검은 포탄', r: 19, mass: 26, v: 1 }, // 관통: 블록을 부수며 뚫고 지나간다
 };
 // 성 조각. w·h 는 화면 크기(px), W 나무상자 · I 얼음 · B 폭탄 · H 무거운 돌
 export const KIND = {
@@ -30,6 +33,10 @@ export const KIND = {
   J: { w: 44, h: 40, density: .0012, friction: .8, gem: true },      // 보석: 선반에 남겨야 한다
   C: { w: 50, h: 48, density: .0012, friction: .5, pet: true },      // 고양이: 살살 땅까지 내려야 한다
   K: { w: 44, h: 44, density: .0014, friction: .3, crown: true },    // 왕관 구슬: 바구니에 넣는다
+  // 작은 벽돌(mega 단계): 잘게 쌓아 잘게 부서진다
+  a: { w: 33, h: 33, density: .0012, friction: .8 },
+  q: { w: 33, h: 33, density: .0011, friction: .8 },
+  w: { w: 33, h: 33, density: .001, friction: .8 },
   Z: { w: 54, h: 52, density: .0012, friction: .6, monster: true }, // 몬스터
 };
 
@@ -41,8 +48,8 @@ export function launch(angle, power, type = 'n') {
 export const windAccel = (wind, type = 'n') => (wind || 0) * .02 * (type === 'h' ? 1 / 3 : 1);
 export function createSim(Matter, stage) {
   const { Engine, Bodies, Body, Composite, Events } = Matter;
-  const world = stage.world || 'earth';
-  const engine = Engine.create({ positionIterations: 10, velocityIterations: 6 });
+  const world = stage.world || 'earth', mega = !!stage.mega; // mega: 가볍게 부서지고 크게 날아간다
+  const engine = Engine.create(stage.mega ? { positionIterations: 5, velocityIterations: 4 } : { positionIterations: 10, velocityIterations: 6 });
   engine.gravity.y = GRAVITY[world];
   const sim = { engine, blocks: [], statics: [], balls: [], events: [], time: 0, hits: 0, boomed: 0,
     monsters: [], pets: [], gems: [], crown: null, basket: null, icicles: [], slopes: [], bridges: [], plates: [], lifts: [], cushions: [], wind: stage.wind || 0, props: [], ropes: [], balloons: [], seesaws: [], pads: [], mills: [], portals: [], shelves: [], decks: [], used: new Set() };
@@ -63,7 +70,7 @@ export function createSim(Matter, stage) {
   function block(kind, left, w, floor) {
     const o = KIND[kind], h = o.h, x = left + w / 2;
     const bottom = Math.min(floor, ...placed.filter(p => p[0] < left + w - 2 && p[1] > left + 2).map(p => p[2]));
-    const opt = { density: o.density, friction: o.friction, label: 'block' };
+    const opt = { density: o.density * (mega && kind !== 'H' ? .6 : 1), friction: o.friction, label: 'block' };
     let b, oy = 0;
     if (o.roof) { // 삼각형 지붕. 무게중심은 밑변에서 높이의 1/3
       b = Bodies.fromVertices(x, bottom - h / 3, [[{ x: -w / 2, y: h / 3 }, { x: w / 2, y: h / 3 }, { x: 0, y: -h * 2 / 3 }]], opt); oy = -h / 6;
@@ -82,13 +89,13 @@ export function createSim(Matter, stage) {
     else if (glue && !'WJCKd'.includes(kind)) { it.glue = glue; it.box = [left, bottom - h, left + w, bottom]; Body.setStatic(b, true); } // 나무상자는 굳은 성 위에 그냥 얹혀 있다
   }
   function castle(c, floor = GY) {
-    placed = []; const cols = Math.max(...c.map.map(r => r.length));
+    placed = []; const cols = Math.max(...c.map.map(r => r.length)), U = c.cell || S;
     if (c.base) { for (let i = 0; i < cols; i++) for (let j = 0; j < c.base; j++) rock(c.x + S * (i + .5), GY - S / 2 - j * S, c.ice && j === c.base - 1); floor -= c.base * S; }
     for (const row of [...c.map].reverse()) {
       for (let i = 0; i < row.length; i++) {
-        const ch = row[i], left = c.x + S * i;
-        if (ch === '[') { const j = row.indexOf(']', i), n = j - i + 1; block('=', left, S * n, floor); i = j; }
-        else if (KIND[ch]) block(ch, left, KIND[ch].w > S ? KIND[ch].w : S, floor);
+        const ch = row[i], left = c.x + U * i;
+        if (ch === '[') { const j = row.indexOf(']', i), n = j - i + 1; block('=', left, U * n, floor); i = j; }
+        else if (KIND[ch]) block(ch, left, c.cell ? KIND[ch].w : KIND[ch].w > S ? KIND[ch].w : S, floor);
       }
     }
   }
@@ -208,6 +215,10 @@ export function createSim(Matter, stage) {
     for (let i = 0; i < n; i++) { const off = n === 1 ? 0 : (i / (n - 1) - .5) * (w - 24); sim.balloons.push({ d, off, x: x + off, y: q.y - (q.up || 330), r: q.r || 46, sway: q.sway || 0, i, popped: false, c: i }); }
     sim.decks.push(d);
   }
+  // mega: 공이 닿기 직전까지는 성을 굳혀 둔다. 가만히 있을 때 계산이 없고, 잘게 쌓아도 저절로 무너지지 않는다
+  let asleep = null, edge = null;
+  if (mega) { asleep = sim.blocks.slice(); edge = [Math.min(...asleep.map(o => o.b.bounds.min.x)), Math.min(...asleep.map(o => o.b.bounds.min.y))]; for (const o of asleep) { o.mass = o.b.mass; o.inertia = o.b.inertia; Body.setStatic(o.b, true); } }
+  function wake() { if (!asleep) return; for (const o of asleep) if (!o.gone) Body.setStatic(o.b, false); asleep = null; }
   const balloonAt = b => b.d.lift ? { x: b.d.b.position.x + b.off * 1.0 + b.sway * Math.sin(sim.time / 45 + b.i * 2), y: b.d.b.position.y + b.dy } : ({ x: b.x + b.sway * Math.sin(sim.time / 45 + b.i * 2), y: b.y + b.sway * .4 * Math.cos(sim.time / 60 + b.i) });
   sim.balloonAt = balloonAt;
   function pop(b) {
@@ -242,6 +253,7 @@ export function createSim(Matter, stage) {
         Body.setPosition(s.body, { x: q.to[0], y: q.to[1] }); Body.setVelocity(s.body, v); sim.used.add('문'); sim.events.push({ t: 'warp', x: q.x, y: q.y });
       }
       s.pv = { ...s.body.velocity };
+      if (asleep && p.x > edge[0] - 45 && p.y > edge[1] - 45) wake();
     }
   }
   const near = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t); };
@@ -263,18 +275,18 @@ export function createSim(Matter, stage) {
   }
   function free(o) { o.was = o.glue; o.glue = null; Body.setStatic(o.b, false); }
   // 몬스터 탈락: 선반에서 떨어지거나 세게 맞으면. 잠깐 날아가다 펑 사라진다
-  function knock(it, why) { if (it.out) return; it.out = true; it.fade = why === 'fall' ? 90 : 34; sim.events.push({ t: 'ko', why, x: it.b.position.x, y: it.b.position.y }); }
+  function knock(it, why) { if (it.out) return; it.out = true; it.fade = why === 'fall' ? 90 : mega ? 70 : 34; if (mega) { const v = it.b.velocity; Body.setVelocity(it.b, { x: v.x * 1.6 + 5, y: Math.min(v.y * 1.6, 0) - 13 }); Body.setAngularVelocity(it.b, .35); } sim.events.push({ t: 'ko', why, x: it.b.position.x, y: it.b.position.y }); }
   function boom(it) {
     if (it.gone) return;
     sim.used.add('폭탄');
     const { x, y } = it.b.position;
-    it.gone = true; Composite.remove(engine.world, it.b); sim.boomed++; explode(x, y, it.home ? 13 : 19);
+    it.gone = true; Composite.remove(engine.world, it.b); sim.boomed++; explode(x, y, mega ? 26 : it.home ? 13 : 19);
   }
   const hurt = it => { if (it.out || it.saved) return; it.out = true; it.fade = 60; sim.events.push({ t: 'ko', why: 'pet', x: it.b.position.x, y: it.b.position.y }); };
   function crackPlate(o, wide) { if (o.gone) return; o.gone = true; Composite.remove(engine.world, o.b); sim.used.add('얼음판'); sim.events.push({ t: 'break', kind: 'G', x: o.b.position.x, y: o.b.position.y }); if (wide) for (const p of sim.plates) if (p.d === o.d && Math.abs(p.i - o.i) <= wide) crackPlate(p); }
   function burst(s) { if (s.dead) return; s.dead = true; if (s.type !== 'k') sim.used.add(sim.blocks.some(b => b.glue) ? '폭발' : '터짐'); explode(s.body.position.x, s.body.position.y, 20); }
   function explode(x, y, power) {
-    sim.events.push({ t: 'boom', x, y }); blast(x, y);
+    wake(); sim.events.push({ t: 'boom', x, y, mega }); blast(x, y);
     for (const b of sim.balloons) { const p = balloonAt(b); if (Math.hypot(p.x - x, p.y - y) < 170) pop(b); }
     for (const o of sim.props) if (!o.gone && o.kind === 'B' && Math.hypot(o.b.position.x - x, o.b.position.y - y) < 200) bombs.push([o, 9]);
     const dist = o => Math.hypot(o.b.position.x - x, o.b.position.y - y);
@@ -284,8 +296,9 @@ export function createSim(Matter, stage) {
     for (const o of sim.blocks) {
       if (o.gone || o.glue) continue;
       const p = o.b.position, dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
-      if (d > 230) continue;
-      if (o.kind === 'B') { bombs.push([o, 9]); continue; }
+      if (d > (mega ? 320 : 230)) continue;
+      if (o.kind === 'B') { bombs.push([o, mega ? 7 : 9]); continue; }
+      if (mega) { if (o.mon && d < 210) knock(o, 'boom'); else if (!o.mon && o.kind !== 'H' && d < 135) { smash(o); continue; } const k = (1 - d / 360) * power, v = o.b.velocity; Body.setVelocity(o.b, { x: v.x + dx / d * k, y: v.y + dy / d * k - k * .5 }); Body.setAngularVelocity(o.b, o.b.angularVelocity + dx / d * .2); continue; }
       if (o.kind === 'I' || o.kind === 'G' || (o.kind === 'W' && d < 80)) { smash(o); continue; }
       if (o.mon && d < 150) knock(o, 'boom'); if (o.pet && d < 170) hurt(o); if (o.gem && d < 90) { smash(o); continue; }
       const k = (1 - d / 260) * power * (o.kind === 'H' ? .45 : 1), v = o.b.velocity;
@@ -301,7 +314,9 @@ export function createSim(Matter, stage) {
       const shot = a.shot || b.shot, pr = a.prop || b.prop, other = shot && (a.shot ? b : a), ball = shot || (pr && !pr.b.isStatic ? { body: pr.b } : null);
       if (shot && other.pad) { later.push(() => bounce(shot, other.pad)); continue; }
       if (shot && other.seesaw && shot.body.position.x > other.seesaw.x && other.seesaw.t < 0 && shot.pv?.y > 1) { const w = other.seesaw; w.t = 0; later.push(() => fling(w, v)); }
-      if (shot?.type === 'x') { later.push(() => burst(shot)); }
+      if (shot?.type === 'x' || shot?.type === 'e') { later.push(() => burst(shot)); }
+      // 관통: 블록·몬스터를 부수며 지나간다. 단단한 돌은 힘이 더 든다
+      if (shot?.type === 'p' && other.item && !other.item.gone && shot.power > 0 && v > 2) { const it = other.item, pv = { ...shot.pv }; shot.power -= it.kind === 'H' ? 3 : 1; sim.used.add('관통'); later.push(() => { it.mon ? knock(it, 'hit') : it.kind === 'B' ? boom(it) : smash(it); Body.setVelocity(shot.body, { x: pv.x * .9, y: pv.y * .9 }); }); continue; }
       if (shot?.type === 'k' && !shot.stuck && !other.shot) { shot.stuck = 1; sim.used.add('끈끈이'); const at = { ...shot.body.position }; later.push(() => { if (shot.dead) return; if (other.isStatic) Body.setStatic(shot.body, true); else Composite.add(engine.world, shot.tie = Matter.Constraint.create({ bodyA: other, pointA: { x: at.x - other.position.x, y: at.y - other.position.y }, bodyB: shot.body, stiffness: .9, length: 0 })); sim.events.push({ t: 'stick', ...at }); }); }
       if (shot?.type === 'r' && v > 3) { if (other.label !== 'ground') sim.used.add('고무'); sim.events.push({ t: 'boing', x: shot.body.position.x, y: shot.body.position.y }); }
       if (shot && other.prop?.wait) { const vx = shot.pv?.x || 0; later.push(() => release(other.prop, vx)); }
@@ -319,7 +334,7 @@ export function createSim(Matter, stage) {
         if (!it || it.gone) continue;
         if (it.pet) { const o = a === it.b ? b : a; if (o.label !== 'cushion' && v > (shot ? 3 : 6.5)) later.push(() => hurt(it)); continue; }
         if (it.gem || it.crown) continue;
-        if (it.mon) { if (v > (ball ? 4 : 8.5) && !(a === it.b ? b : a).deck) later.push(() => knock(it, 'hit')); continue; }
+        if (it.mon) { if (v > (mega ? (ball ? 2 : 4.5) : ball ? 4 : 8.5) && !(a === it.b ? b : a).deck) later.push(() => knock(it, 'hit')); continue; }
         if (it.glue) {
           if (it.glue === 'stone' && shot?.type === 'h' && v > 5) { const pv = { ...shot.pv }; later.push(() => { smash(it); loosen(); Body.setVelocity(shot.body, { x: pv.x * .74, y: pv.y * .74 }); sim.used.add('무거운'); }); }
           else if (shot && !'xkr'.includes(shot.type) && v > 5 && sim.time - (it.hitAt || -99) > 30) { // 돌은 맞은 한 칸이 부서지고, 얼음은 금만 간다(두 번째에 부서짐)
@@ -328,6 +343,8 @@ export function createSim(Matter, stage) {
           } else if (shot && shot.type !== 'x' && v > 2.5) sim.events.push({ t: 'clink', kind: it.glue, x: c.supports[0]?.x ?? a.position.x, y: c.supports[0]?.y ?? a.position.y });
           continue;
         }
+        // mega: 웬만한 충돌이면 산산조각 난다. 무거운 돌은 버틴다
+        if (mega && it.kind !== 'H' && it.kind !== 'B' && v > (ball ? 3.5 : 6.5)) { bombs.push([it, 0]); continue; }
         if (it.was === 'ice' && v > 8) { bombs.push([it, 0]); continue; }
         if (it.kind === 'G' && v > (ball ? 3 : 9)) bombs.push([it, 0]);
         else if (it.kind === 'I' && v > (ball ? 4 : 6)) bombs.push([it, 0]);
@@ -350,7 +367,7 @@ export function createSim(Matter, stage) {
     const body = add(Bodies.circle(p.x, p.y, r, { frictionAir: 0, restitution: type === 'r' ? .96 : .3, friction: type === 'r' ? 0 : .5, label: 'ball' }));
     Body.setMass(body, mass);
     Body.setVelocity(body, { x: p.vx, y: p.vy });
-    const shot = { body, type, r, age: 0, touched: false, split: false };
+    const shot = { body, type, r, age: 0, touched: false, split: false, power: 30 };
     body.shot = shot; sim.balls.push(shot); return shot;
   }
   sim.fire = (angle, power, type) => {
@@ -360,7 +377,7 @@ export function createSim(Matter, stage) {
   };
   // 공중에서 셋으로 갈라짐. 이미 부딪힌 뒤에는 갈라지지 않는다.
   sim.split = () => {
-    const e = sim.balls.find(k => 'xk'.includes(k.type) && !k.dead && (k.type === 'x' || k.stuck)); if (e) { burst(e); return true; }
+    const e = sim.balls.find(k => 'xke'.includes(k.type) && !k.dead && (k.type !== 'k' || k.stuck)); if (e) { burst(e); return true; }
     const b = sim.balls.find(k => k.type === 's' && !k.split && !k.touched);
     if (!b) return false;
     b.split = true;
@@ -393,8 +410,8 @@ export function createSim(Matter, stage) {
       if (!inside && (p.y > GY - 28 || p.x > W + 30 || p.x < -30)) { c.miss = (c.miss || 0) + 1; if (c.miss === 24) { c.lost = true; sim.events.push({ t: 'lost', x: p.x, y: p.y }); } } else c.miss = 0;
     }
     for (const m of sim.monsters) if (!m.gone) {
-      if (!m.out && (m.b.position.y > m.floor + 6 || m.b.position.x > W + 40)) knock(m, 'fall');
-      if (m.out && (--m.fade <= 0 || m.b.position.y > GY - 34)) { m.gone = true; Composite.remove(engine.world, m.b); sim.events.push({ t: 'poof', x: m.b.position.x, y: m.b.position.y }); }
+      if (!m.out && (m.floor != null && m.b.position.y > m.floor + 6 || m.b.position.x > W + 40)) knock(m, 'fall');
+      if (m.out && (--m.fade <= 0 || m.b.position.y > GY - 34 && (!mega || m.fade < 50))) { m.gone = true; Composite.remove(engine.world, m.b); sim.events.push({ t: 'poof', x: m.b.position.x, y: m.b.position.y }); }
     }
     for (let i = bombs.length - 1; i >= 0; i--) if (bombs[i][1]-- <= 0) { const [it] = bombs.splice(i, 1)[0]; it.kind === 'B' ? boom(it) : smash(it); }
     const slow = world === 'moon' ? 2.2 : 1;
