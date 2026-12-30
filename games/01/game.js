@@ -1,15 +1,16 @@
 // 1차시 '성 무너뜨리기' 화면과 조작. 물리는 sim.js, 단계는 stages.js, 기록 정리는 facts.js
-import { createSim, W, H, GY, S, PIVOT, SHOTS } from './sim.js';
+import { createSim, starsOf, W, H, GY, S, PIVOT, SHOTS } from './sim.js';
 import { PRACTICE, STAGES, BONUS } from './stages.js';
 import { digest, notes } from './facts.js';
 import { monster } from './monster.js';
+import * as T from './things.js';
 const here = f => new URL(f, import.meta.url).href;
 const ALL = [...PRACTICE, ...STAGES], ID = Object.fromEntries([...ALL, BONUS].map(s => [s.id, s]));
 const WORLD = { earth: '지구', moon: '달', jupiter: '목성' }, SCORE = [0, 20, 30, 40];
 const IMG = { barrel: 'barrel', carriage: 'carriage', W: 'wood', A: 'wall', N: 'window', D: 'door', H: 'stone', P: 'pillar', M: 'battlement', R: 'roof-red', U: 'roof-blue', I: 'ice', B: 'bomb', '=': 'beam', G: 'pillar', rock: 'rock', n: 'ball-n', h: 'ball-h', s: 'ball-s',
   rope: 'rope', iron: 'iron', balloon: 'balloon', pad: 'trampoline', blades: 'mill-blades', tower: 'mill-tower', base: 'seesaw-base', plank: 'plank', pin: 'portal-in', pout: 'portal-out' };
 // 새 장치가 처음 나올 때 한 줄 안내
-const GEAR = { '몬스터': '몬스터 모두 떨어뜨리기', '돌벽': '두꺼운 벽: 포탄 골라 쏘기', '얼음 궁전': '꽁꽁 언 성: 쏘는 순서 정하기', '폭탄': '폭탄 상자: 맞히면 폭발', '밧줄': '밧줄을 맞히면 끊어짐', '앞턱': '앞턱 너머로 높이 쏘기', '얼음 바닥': '미끄러운 얼음 선반', '진자': '쇠공을 묶은 줄 끊기', '시소': '시소의 들린 쪽 맞히기', '바람': '바람 방향: 날리는 나뭇잎', '풍선': '풍선 터뜨리기', '트램펄린': '트램펄린: 닿으면 튕김', '풍차': '도는 날개 사이로', '갈라지는 포탄': '초록 포탄: 날아갈 때 화면 톡 → 3개', '움직이는 선반': '선반이 오가는 때 맞추기', '기우뚱': '가운데만 받친 선반: 한쪽을 치면 기움', '기둥': '나무 기둥은 폭탄에 부서짐', '순간이동 문': '파란 문으로 들어가면 주황 문으로' };
+const GEAR = { '도미노': '첫 기둥을 넘기면 줄줄이', '도개교': '줄을 끊으면 다리가 내려옴', '고드름': '천장의 고드름 떨어뜨리기', '돌공': '돌공을 굴려 왕관을 바구니로', '열기구': '풍선을 조금만 터뜨려 살살 내리기', '눈덩이': '구를수록 커지는 눈덩이', '고무': '도둑만 쫓고 보석은 남기기', '광차': '광차를 밀어 들이받기', '얼음 호수': '얇은 얼음판을 깨서 빠뜨리기', '저울': '기울여서 왕관을 바구니로', '해적선': '높은 뱃전 안쪽의 몬스터', '눈더미': '고양이를 눈더미 위로', '왕의 성': '지금까지 배운 것 모두 쓰기', '몬스터': '몬스터 모두 떨어뜨리기', '돌벽': '두꺼운 벽: 포탄 골라 쏘기', '얼음 궁전': '꽁꽁 언 성: 쏘는 순서 정하기', '폭탄': '폭탄 상자: 맞히면 폭발', '밧줄': '밧줄을 맞히면 끊어짐', '앞턱': '앞턱 너머로 높이 쏘기', '얼음 바닥': '미끄러운 얼음 선반', '진자': '쇠공을 묶은 줄 끊기', '시소': '시소의 들린 쪽 맞히기', '바람': '바람 방향: 날리는 나뭇잎', '풍선': '풍선 터뜨리기', '트램펄린': '트램펄린: 닿으면 튕김', '풍차': '도는 날개 사이로', '갈라지는 포탄': '초록 포탄: 날아갈 때 화면 톡 → 3개', '움직이는 선반': '선반이 오가는 때 맞추기', '기우뚱': '가운데만 받친 선반: 한쪽을 치면 기움', '기둥': '나무 기둥은 폭탄에 부서짐', '순간이동 문': '문으로 들어가 도둑만 쫓기' };
 const DUST = { W: ['#d9a86c', '#a9744a'], S: ['#b8bfcb', '#8b93a3'], I: ['#dff3fc', '#9fd3ee'], '=': ['#d9a86c', '#a9744a'] };
 let assets;
 function loadAssets() {
@@ -25,6 +26,9 @@ async function skins(img) {
   img.skin = { ice: {}, stone: {} };
   for (const k of ['A', 'N', 'D', 'H', 'P', 'M', 'R', 'U', '=', 'W']) { img.skin.ice[k] = tint(img[k], '#9fdcfaa8', shine); img.skin.stone[k] = tint(img[k], '#3a405c80'); }
   img.G = img.skin.ice.P;
+  img.d = tint(img.P, '#e8963c70'); const ball = async (k, from, color, more) => { const i = new Image(); i.src = tint(img[from], color, more).toDataURL(); await i.decode(); img[k] = i; };
+  await ball('r', 'n', '#f05a96b8', (g, w, h) => { g.strokeStyle = '#ffffffc8'; g.lineWidth = w * .09; g.beginPath(); g.arc(w * .1, h * .5, w * .42, -1.2, 1.2); g.stroke(); g.beginPath(); g.arc(w * .9, h * .5, w * .42, 1.94, 4.34); g.stroke(); });
+  await ball('k', 'n', '#8a4fd6c0', (g, w, h) => { g.fillStyle = '#d6b8ff'; for (const [x, y, q] of [[.32, .34, .1], [.62, .28, .06], [.6, .62, .12], [.3, .68, .07]]) { g.beginPath(); g.arc(w * x, h * y, w * q, 0, 7); g.fill(); } });
   const x = new Image(); x.src = tint(img.h, '#e0402cb0', (g, w, h) => { const c = g.createRadialGradient(w * .36, h * .32, 0, w * .36, h * .32, w * .34); c.addColorStop(0, '#fff3c0'); c.addColorStop(1, '#ffb03000'); g.fillStyle = c; g.fillRect(0, 0, w, h); }).toDataURL(); await x.decode(); img.x = x;
   return img;
 }
@@ -142,7 +146,7 @@ export async function mount(root, ctx) {
     if (skip) top.append(btn('건너뛰기', () => { abandon(); commit(st.id, 'skip', [], 0, 0); next(); }));
     meter = null;
     if (st.aim) { // 남은 몬스터 얼굴
-      const m = el('div', 'foes'); foes = sim.monsters.map((_, i) => { const c = el('canvas'); c.width = c.height = 88; const q = c.getContext('2d'); q.translate(44, 48); q.scale(1.4, 1.4); monster(q, i, {}); m.append(c); return c; }); top.append(m); gauge();
+      const m = el('div', 'foes'); const face = (it, i, f) => { const c = el('canvas'); c.width = c.height = 88; const q = c.getContext('2d'); q.translate(44, 48); q.scale(1.4, 1.4); f(q, i, {}); m.append(c); return [c, it]; }; foes = [...sim.monsters.map((x, i) => face(x, i, monster)), ...sim.pets.map((x, i) => face(x, i, T.cat)), ...sim.gems.map((x, i) => face(x, i, T.gem)), ...(sim.crown ? [face(sim.crown, 0, T.crown)] : [])]; top.append(m); gauge();
     } else if (st !== BONUS && st.no) {
       const m = el('div', 'meter'), fill = el('u'), num = el('b', '', '0%'); m.append(fill, num);
       const ticks = st.goal.map((g, i) => { const t = el('s'); t.innerHTML = STAR; t.style.left = g + '%'; t.title = `별 ${i + 1}개 ${g}%`; m.append(t); return t; });
@@ -159,13 +163,13 @@ export async function mount(root, ctx) {
 
   // 별 기준표: 떨어뜨린 비율. 이번 결과 칸을 강조
   function starTable(s, star) {
-    const t = el('div', 'rule'), rule = ['', '하나 남김', '모두', '모두 + 포탄 남김'];
-    for (const x of [3, 2, 1]) { const c = el('div', x === star ? 'on' : ''); c.append(el('span', '', '★'.repeat(x)), el('b', '', s.aim ? rule[x] : `${s.goal[x - 1]}%`), el('small', '', `${SCORE[x]}점`)); t.append(c); }
+    const t = el('div', 'rule'), rule = { monster: ['', '하나 남김', '모두', '모두 + 포탄 남김'], pet: sim.pets.length > 1 ? ['', '하나 놓침', '하나 놓침 + 포탄 남김', '모두 구함'] : ['', '구함', '포탄 1발 남김', '포탄 2발 남김'], crown: s.par ? [0, 0, '골인', '포탄 남김'] : ['', '골인', '포탄 1발 남김', '포탄 2발 남김'], gem: ['', '도둑만 쫓음', '보석 일부 남김', '보석 모두 남김'] }[s.aim];
+    for (const x of [3, 2, 1]) if (!s.aim || rule[x]) { const c = el('div', x === star ? 'on' : ''); c.append(el('span', '', '★'.repeat(x)), el('b', '', s.aim ? rule[x] : `${s.goal[x - 1]}%`), el('small', '', `${SCORE[x]}점`)); t.append(c); }
     return t;
   }
   // 위쪽의 '떨어뜨림' 막대. 세 눈금이 별 기준
   function gauge() {
-    foes?.forEach((c, i) => c.classList.toggle('off', !!sim.monsters[i].out));
+    foes?.forEach(([c, x]) => { c.classList.toggle('off', !!(x.out || x.lost || x.gem && (x.gone || x.b.position.y > x.floor + 6))); c.classList.toggle('ok', !!(x.saved || x.crown && x.in > 14)); });
     if (!meter || !sim) return; const r = sim.ruin(); meter.fill.style.width = meter.num.textContent = r + '%'; meter.el.setAttribute('aria-valuenow', r);
     meter.ticks.forEach((t, i) => t.classList.toggle('on', r >= st.goal[i]));
   }
@@ -179,17 +183,18 @@ export async function mount(root, ctx) {
       ctx.rank('bonus').then(r => { if (r.err) throw 0; list.replaceChildren(...r.top.map(x => { const li = el('li'); li.append(el('span', '', x.place + '위'), el('span', '', x.name), el('span', '', x.v + '점')); return li; })); if (r.me > 5) list.append(el('li', '', `나는 ${r.me}위`)); }).catch(() => list.replaceChildren(el('li', '', '순위 불러오기 실패')));
       const r = el('div', 'row'); r.append(btn('단계 고르기', map), btn('다시 도전', () => play(s), 'main')); v.append(r); return;
     }
-    const ruin = sim.ruin(), got = s.aim ? (ruin >= 100 ? (left() ? 3 : 2) : +(ruin >= s.goal[0])) : s.goal.filter(x => ruin >= x).length, alive = s.aim ? sim.monsters.length - sim.down() : 0;
+    const ruin = sim.ruin(), got = starsOf(sim, s, left()), alive = s.aim === 'crown' ? 0 : s.aim ? (sim.monsters.length || sim.pets.length) - sim.down() : 0, pet = s.aim === 'pet';
+    const head = s.aim === 'crown' ? (got ? '골인!' : '골인 실패') : pet ? (alive ? `${alive}마리 놓침` : '모두 구함!') : alive ? (got ? '한 마리 남음' : `${alive}마리 남음`) : '모두 떨어뜨림!';
     if (got) {
       const star = s.no ? got : 0;
       commit(s.id, 'win', shots, star, SCORE[star], extra); v = openVeil(); [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .22, .16, 'triangle', i * .1));
       if (s.no) { const x = el('div', 'stars'); for (let i = 0; i < star; i++) x.append(el('i', '', '★')); x.append('★'.repeat(3 - star)); v.append(x); }
-      v.append(el('h2', '', s.aim ? (alive ? '한 마리 남음' : '모두 떨어뜨림!') : s.no ? `${ruin}% 함락!` : '성공!'), el('p', '', s.note));
+      v.append(el('h2', '', s.aim ? head : s.no ? `${ruin}% 함락!` : '성공!'), el('p', '', s.note));
       if (s.no) v.append(starTable(s, star));
       const r = el('div', 'row'); if (s.no) r.append(btn('단계 고르기', map), btn('다시', () => play(s))); r.append(btn('다음', next, 'main')); v.append(r);
     } else {
       commit(s.id, 'fail', shots, 0, 0, extra); v = openVeil('soft'); const f = info(s.id).f;
-      v.append(el('h2', '', s.aim ? `${alive}마리 남음` : `${ruin}%`));
+      v.append(el('h2', '', s.aim ? head : `${ruin}%`));
       const r = el('div', 'row'); r.append(btn('단계 고르기', map)); if (f >= 5 && !info(s.id).ok) r.append(btn('건너뛰기 (별 0개)', () => { commit(s.id, 'skip', [], 0, 0); next(); }));
       r.append(btn('다시 도전', () => play(s), 'main')); v.append(r);
     }
@@ -249,14 +254,18 @@ export async function mount(root, ctx) {
       if (e.t === 'boom') { booms.push({ x: e.x, y: e.y, t: 0 }); shake = 18; hitstop(260, .05); noise(.8, 320, 1); tone(120, 35, .5, .7); spray(12, i => ({ x: e.x, y: e.y, vx: rnd(24), vy: rnd(24), r: 6 + Math.random() * 8, a: 0, c: ['#ffd36b', '#f0855d', '#5b5560'][i % 3], t: 34 })); }
       if (e.t === 'split') noise(.1, 3000, .2);
       if (e.t === 'clink') { const c = DUST[e.kind === 'ice' ? 'I' : 'S']; spray(e.crack ? 11 : 4, i => ({ x: e.x, y: e.y, vx: rnd(10) - 2, vy: -Math.random() * 6, r: 5 + Math.random() * 6, a: Math.random() * 6, c: c[i % 2], t: 32 })); if (e.crack) { shake = Math.max(shake, 9); noise(.2, 1200, .5); } say2(e.kind === 'ice' ? '쩍!' : e.crack ? '쩌적!' : '퉁!', e.x, e.y - 34, 28, '#e8f3fb', 30); tone(e.kind === 'ice' ? 2300 : 420, e.kind === 'ice' ? 2100 : 200, .16, .2, 'triangle'); }
-      if (e.t === 'ko') { say2(e.why === 'fall' ? '으악!' : '퍽!', e.x, e.y - 48, 36, '#ffe08a'); tone(1100, 260, .42, .25, 'sawtooth'); if (e.why !== 'fall') { shake = Math.max(shake, 9); hitstop(160, .03); } }
+      if (e.t === 'save') { say2(sim.crown ? '골인!' : '구했다!', e.x, e.y - 50, 44, '#ffe08a', 60); [523, 784, 1047].forEach((f, i) => tone(f, f, .16, .2, 'triangle', i * .08)); spray(14, i => ({ x: e.x, y: e.y, vx: rnd(12), vy: -Math.random() * 9, r: 7 + Math.random() * 6, a: Math.random() * 6, c: ['#ffd34e', '#ff8fa0', '#8fd6ff'][i % 3], t: 48 })); }
+      if (e.t === 'lost') { say2('앗!', e.x, e.y - 40, 40, '#ffb3a8'); tone(500, 160, .4, .2, 'sawtooth'); }
+      if (e.t === 'stick') { say2('철썩!', e.x, e.y - 34, 28, '#e3cfff', 30); noise(.12, 600, .4); }
+      if (e.t === 'crack') { say2('뚝!', e.x, e.y - 20, 30, '#e8f3fb', 30); tone(2300, 1500, .14, .2, 'triangle'); }
+      if (e.t === 'ko') { say2(e.why === 'pet' ? '야옹!' : e.why === 'fall' ? '으악!' : '퍽!', e.x, e.y - 48, 36, '#ffe08a'); tone(1100, 260, .42, .25, 'sawtooth'); if (e.why !== 'fall') { shake = Math.max(shake, 9); hitstop(160, .03); } }
       if (e.t === 'poof') { spray(9, () => ({ x: e.x + rnd(30), y: e.y + rnd(20), vx: rnd(5), vy: -Math.random() * 3 - .5, r: 16 + Math.random() * 14, puff: 1, a: 0, c: '#ffffff', t: 30 })); noise(.16, 900, .4); }
       if (e.t === 'pop' || e.t === 'cut' || e.t === 'warp' || e.t === 'boing') { const c = e.t === 'pop' ? ['#e8453c', '#ff8a80'] : e.t === 'cut' ? ['#c99a55', '#8a6130'] : ['#bfe6ff', '#ffffff']; spray(10, i => ({ x: e.x, y: e.y, vx: rnd(8), vy: -Math.random() * 6, r: 4 + Math.random() * 6, a: Math.random() * 6, c: c[i % 2], t: 36 })); noise(.12, e.t === 'pop' ? 5000 : e.t === 'warp' ? 2400 : 900, .35); }
       if (e.t === 'hit' && e.v > 5) { shake = Math.max(shake, Math.min(10, e.v * .6)); if (e.v > 13) hitstop(90, .02); spray(4, () => ({ x: e.x, y: e.y, vx: rnd(6), vy: -Math.random() * 3, r: 5, a: 0, c: '#ffffff', t: 22 })); noise(.14, 700, Math.min(.6, e.v / 22)); }
     }
     // 연쇄: 한 발로 떨어뜨린 수. 몬스터는 2부터, 블록은 3부터
-    if (combo && sim.down() - combo.base > combo.n) { combo.n = sim.down() - combo.base; if (combo.n >= (st.aim ? 2 : 3)) { combo.t = 80; tone(420 * 1.06 ** Math.min(24, combo.n * 2), 520 * 1.06 ** Math.min(24, combo.n * 2), .14, .18, 'triangle'); } }
-    if (gustDue && !sim.balls.length) { gustDue = false; sim.wind = gust(shots.length); if (st.aim && combo && !combo.n && sim.down() < sim.monsters.length) tease = 90; }
+    if (combo && sim.down() - combo.base > combo.n) { combo.n = sim.down() - combo.base; if (combo.n >= (sim.monsters.length ? 2 : 3)) { combo.t = 80; tone(420 * 1.06 ** Math.min(24, combo.n * 2), 520 * 1.06 ** Math.min(24, combo.n * 2), .14, .18, 'triangle'); } }
+    if (gustDue && !sim.balls.length) { gustDue = false; sim.wind = gust(shots.length); if (sim.monsters.length && combo && !combo.n && sim.down() < sim.monsters.length) tease = 90; }
   }
   function step() {
     active++; sim.step(); effects();
@@ -268,7 +277,7 @@ export async function mount(root, ctx) {
     // 성공하면 무너지는 모습을 잠깐 보여 주고, 실패는 모두 멈춘 뒤에 정한다
     // 별 3개 목표를 넘기면 바로, 아니면 포탄을 다 쓰고 모두 멈춘 뒤에 끝낸다
     gauge();
-    if (st !== BONUS && sim.ruin() >= st.goal[2]) { sim.wonAt ||= sim.time; if (sim.time - sim.wonAt > 85) { over = 1; finish(); } }
+    if (st !== BONUS && (sim.ruin() >= st.goal[2] || sim.done())) { sim.wonAt ||= sim.time; if (sim.time - sim.wonAt > 85) { over = 1; finish(); } }
     else if (!left() && (sim.settled() || sim.nearlyStill())) { over = 1; finish(); }
   }
   function spr(i, x, y, w, h, a) { g.save(); g.translate(x, y); if (a) g.rotate(a); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); }
@@ -310,8 +319,12 @@ export async function mount(root, ctx) {
     }
   }
   // 장치 그리기. 뒤에 있는 것(받침·탑·문·줄)부터
+  function at(b, f) { g.save(); g.translate(b.position.x, b.position.y); g.rotate(b.angle); f(); g.restore(); }
   function gears() {
-    for (const d of sim.shelves) { // 돌기둥 위의 선반. 매달린 선반은 기울어질 수 있다
+    for (const q of sim.slopes) if (q.snow) T.snowHill(g, q.at, GY); else { const [x0, y0, x1, y1] = q.at; for (const t of [.12, .5, .88]) { const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t + 10; g.drawImage(img['='], x - 8, y, 16, GY - y); } spr(img.plank, q.b.position.x, q.b.position.y, Math.hypot(x1 - x0, y1 - y0), 20, q.b.angle); }
+    for (const c of sim.cushions) T.cushion(g, c, GY);
+    if (sim.basket) T.basket(g, sim.basket);
+    for (const d of sim.shelves) if (d.thin) { g.fillStyle = '#4aa3d880'; g.fillRect(d.x - d.w / 2 - 14, d.y + 26, d.w + 28, GY - d.y - 26); g.fillStyle = '#2f7fb890'; g.fillRect(d.x - d.w / 2 - 14, d.y + 70, d.w + 28, GY - d.y - 70); } else if (d.ship) T.ship(g, d, GY, img.plank); else { // 돌기둥 위의 선반. 매달린 선반은 기울어질 수 있다
       if (d.move) g.drawImage(img.plank, d.x - d.w / 2, d.y + d.h + 8, d.w + d.move[0], 18); // 레일
       if (d.pivot) g.drawImage(img.base, d.x - 42, d.y + d.h - 6, 84, 54);
       for (const p of d.posts) if (d.fuse) { const n = Math.max(1, Math.round((GY - p.top) / 62)), h = (GY - p.top) / n; for (let i = 0; i < n; i++) g.drawImage(img.W, p.x - 31, p.top + i * h, 62, h + 1); } else { const n = Math.max(1, Math.round((GY - p.top) / 120)), h = (GY - p.top) / n; for (let i = 0; i < n; i++) g.drawImage(img.P, p.x - 32, p.top + i * h, 64, h + 1); }
@@ -324,8 +337,10 @@ export async function mount(root, ctx) {
     for (const r of sim.ropes) { const seg = (ax, ay, bx, by) => { const l = Math.hypot(bx - ax, by - ay); g.save(); g.translate(ax, ay); g.rotate(-Math.atan2(bx - ax, by - ay)); g.drawImage(img.rope, -6, 0, 12, l); g.restore(); };
       if (!r.tie) seg(r.x, -40, r.x, r.y); if (r.cut) seg(r.x, r.y, r.x, r.y + 26); else { const k = sim.knot(r); seg(r.x, r.y, k.x, k.y); } }
     for (const b of sim.balloons) if (!b.popped) { const q = sim.balloonAt(b), p = b.d.b.position, a = b.d.b.angle; g.strokeStyle = '#6b5436'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(p.x + Math.cos(a) * b.off + Math.sin(a) * 12, p.y + Math.sin(a) * b.off - Math.cos(a) * 12); g.lineTo(q.x, q.y + b.r * 1.3); g.stroke(); g.drawImage(img.balloon, q.x - b.r, q.y - b.r * 1.1, b.r * 2, b.r * 2.65); }
+    for (const p of sim.plates) if (!p.gone) { g.drawImage(img.I, p.b.position.x - p.w / 2, p.b.position.y - 9, p.w, 18); g.strokeStyle = '#6fb4dc'; g.lineWidth = 1.5; g.strokeRect(p.b.position.x - p.w / 2, p.b.position.y - 9, p.w, 18); }
+    for (const q of sim.bridges) spr(img['='], q.b.position.x, q.b.position.y, 28, q.len, q.b.angle);
     for (const d of sim.decks) spr(img.plank, d.b.position.x, d.b.position.y, d.w, 26, d.b.angle);
-    for (const o of sim.props) if (!o.gone) { const p = o.b.position; if (o.kind === 'B') spr(img.B, p.x, p.y, 60, 60, o.b.angle); else { const h = o.r * 2 * 170 / 130, a = o.b.angle, dy = -(h / 2 - o.r); spr(img.iron, p.x - Math.sin(a) * dy, p.y + Math.cos(a) * dy, o.r * 2, h, a); } }
+    for (const o of sim.props) if (!o.gone) { const p = o.b.position; if (o.kind === 'C') at(o.b, () => T.icicle(g, o.len)); else if (o.kind === 'S') at(o.b, () => T.snowball(g, o.r)); else if (o.kind === 'T') at(o.b, () => T.cart(g, img.iron, img.rock)); else if (o.kind === 'O') at(o.b, () => { g.beginPath(); g.arc(0, 0, o.r, 0, 7); g.save(); g.clip(); g.drawImage(img.rock, -o.r * 1.12, -o.r * 1.12, o.r * 2.24, o.r * 2.24); g.restore(); g.strokeStyle = '#5b6274'; g.lineWidth = 3; g.stroke(); }); else if (o.kind === 'B') spr(img.B, p.x, p.y, 60, 60, o.b.angle); else { const h = o.r * 2 * 170 / 130, a = o.b.angle, dy = -(h / 2 - o.r); spr(img.iron, p.x - Math.sin(a) * dy, p.y + Math.cos(a) * dy, o.r * 2, h, a); } }
   }
   function draw() {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); if (!sim) return;
@@ -339,10 +354,12 @@ export async function mount(root, ctx) {
     for (const b of sim.blocks) if (!b.gone && b.b.position.y > GY - S) shade(b.b.position.x, b.w * .65);
     gears(); // 밧줄이 바위 뒤에서 내려오도록 먼저
     for (const s of sim.statics) spr(s.ice ? img.I : img.rock, s.b.position.x, s.b.position.y, s.w, s.h);
-    for (const b of sim.blocks) if (!b.gone && !b.mon) { const a = b.b.angle; spr(img.skin[b.glue || b.was]?.[b.kind] || img[b.kind], b.b.position.x - Math.sin(a) * b.oy, b.b.position.y + Math.cos(a) * b.oy, b.w, b.h, a); if (b.crack) crack(b, a); } // 지붕은 무게중심이 그림 가운데보다 아래
+    for (const b of sim.blocks) if (!b.gone && !b.mon && !b.pet && !b.gem && !b.crown) { const a = b.b.angle; spr(img.skin[b.glue || b.was]?.[b.kind] || img[b.kind], b.b.position.x - Math.sin(a) * b.oy, b.b.position.y + Math.cos(a) * b.oy, b.w, b.h, a); if (b.crack) crack(b, a); } // 지붕은 무게중심이 그림 가운데보다 아래
     const shot = sim.balls[0]?.body.position, now = performance.now() / 1000;
     sim.monsters.forEach((m, i) => { if (m.gone) return; const p = m.b.position; g.save(); g.translate(p.x + (shot && !m.out ? Math.sin(now * 60 + i) * 1.4 : 0), p.y); g.rotate(m.b.angle);
       monster(g, i, { out: m.out, scared: !!shot, tease: tease > 0, t: now + i * 1.7, look: shot ? Math.atan2(shot.y - p.y, shot.x - p.x) - m.b.angle : null }); g.restore(); });
+    sim.pets.forEach((p, i) => { if (!p.gone) at(p.b, () => T.cat(g, i, { out: p.out, saved: p.saved, scared: !!shot, t: now + i })); });
+    for (const p of sim.gems) if (!p.gone) at(p.b, () => T.gem(g)); if (sim.crown && !sim.crown.gone) at(sim.crown.b, () => T.crown(g)); if (sim.basket) T.basket(g, sim.basket, true);
     const w = sim.wind || 0;
     if (w) breeze(w);
     for (const b of sim.balls) spr(img[b.type], b.body.position.x, b.body.position.y, b.r * 2, b.r * 2, b.body.angle);
@@ -364,7 +381,7 @@ export async function mount(root, ctx) {
     for (const b of booms) { const t = b.t / 26, r = 40 + 170 * (1 - (1 - t) ** 3), c = g.createRadialGradient(b.x, b.y, r * .1, b.x, b.y, r); c.addColorStop(0, '#fffbe6'); c.addColorStop(.45, '#ffd36b'); c.addColorStop(.8, '#f0855d'); c.addColorStop(1, '#f0855d00'); g.globalAlpha = 1 - t; g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.fill(); }
     g.globalAlpha = 1;
     for (const f of floats) { g.globalAlpha = Math.min(1, f.t / 14); word(f.text, f.x, f.y, f.size * (1 + .5 * Math.max(0, 1 - (f.max - f.t) / 7)), f.color); }
-    if (combo?.t && combo.n >= (st.aim ? 2 : 3)) { g.globalAlpha = Math.min(1, combo.t / 16); word(combo.n + '연쇄!', W / 2, 250, Math.min(110, 58 + combo.n * 4) * (1 + .3 * Math.max(0, (combo.t - 72) / 8)), '#ffb52e'); }
+    if (combo?.t && combo.n >= (sim.monsters.length ? 2 : 3)) { g.globalAlpha = Math.min(1, combo.t / 16); word(combo.n + '연쇄!', W / 2, 250, Math.min(110, 58 + combo.n * 4) * (1 + .3 * Math.max(0, (combo.t - 72) / 8)), '#ffb52e'); }
     g.globalAlpha = 1;
   }
   // 금: 한 번 맞은 벽. 블록마다 모양이 조금씩 다르다
