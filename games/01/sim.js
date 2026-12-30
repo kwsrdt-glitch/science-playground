@@ -327,6 +327,7 @@ export function createSim(Matter, stage) {
     calm = !sim.balls.length && !bombs.length && sim.blocks.every(k => k.gone || still(k)) && (sim.sinceShot > 420 || !sim.props.some(o => !o.gone && !o.b.isStatic && !sim.ropes.some(r => r.o === o && !r.cut) && o.b.speed > .5 && o.b.position.x < W + 100)) ? calm + 1 : 0;
   };
   sim.settled = () => !sim.balls.length && !bombs.length && (calm > 45 || sim.sinceShot > 60 * 12); // 잠깐 멈춘 것처럼 보여도 45스텝은 지켜본다
+  sim.nearlyStill = () => !sim.balls.length && !bombs.length && sim.sinceShot > 270 && sim.blocks.every(k => k.gone || k.b.speed < 1 && k.b.angularSpeed < .02); // 미세한 흔들림 때문에 결과를 오래 기다리지 않게
   // 무너진 정도(%): 부서졌거나 제자리에서 벗어난 블록의 비율
   const stones = sim.blocks.filter(k => !k.mon && !k.guard);
   sim.down = () => sim.monsters.length ? sim.monsters.filter(m => m.out).length : stones.filter(k => k.gone || k.b.position.y > k.floor + 4).length;

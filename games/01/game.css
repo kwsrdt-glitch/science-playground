@@ -66,4 +66,3 @@
 .g1 .foes canvas.off{opacity:.25;filter:grayscale(1);transform:scale(.8)}
 /* 실패: 무너진 모습을 가리지 않고 아래에 작게 */
 .g1 .veil.soft{background:linear-gradient(#f3f9fd00 45%,#f3f9fdf0 80%);justify-content:flex-end;padding-bottom:5%}
-.g1 .again{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);animation:g1in .25s}

@@ -46,7 +46,7 @@ export async function mount(root, ctx) {
   const g = cv.getContext('2d');
   let k = 1, ox = 0, oy = 0, dpr = 1, dead = false;
   let st = null, sim = null, ammo = {}, type = 'n', shots = [], aim = null, parts = [], booms = [], shake = 0, over = 0, dirty = true;
-  let active = 0, leaves = 0, meter = null, foes = null, again = null, veil = null, floats = [], combo = null, slow = 0, slowAt = 0, punch = 0, gustDue = false, tease = 0, finger = false, sound = ctx.store.get('sound', false), ac;
+  let active = 0, leaves = 0, meter = null, foes = null, veil = null, floats = [], combo = null, slow = 0, slowAt = 0, punch = 0, gustDue = false, tease = 0, finger = false, sound = ctx.store.get('sound', false), ac;
 
   const info = id => data.stages[id] || { b: 0, sc: 0, c: 0, f: 0, ok: 0 };
   const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
@@ -122,7 +122,7 @@ export async function mount(root, ctx) {
     v.append(grid);
   }
 
-  function stopStage() { sim?.destroy(); sim = null; st = null; aim = snap = null; recoil = 0; shotAngle = 45; finger = false; floats = []; combo = null; slow = punch = tease = 0; again?.remove(); again = null; top.replaceChildren(); ammoEl.replaceChildren(); tip.textContent = aimEl.textContent = ''; dirty = true; }
+  function stopStage() { sim?.destroy(); sim = null; st = null; aim = snap = null; recoil = 0; shotAngle = 45; finger = false; floats = []; combo = null; slow = punch = tease = 0; top.replaceChildren(); ammoEl.replaceChildren(); tip.textContent = aimEl.textContent = ''; dirty = true; }
   function play(s) {
     closeVeil(); stopStage(); st = s; sim = createSim(M, s); over = 0; shots = []; parts = []; booms = []; active = leaves = 0; gustDue = false; sim.wind = gust(0);
     ammo = { ...(s.ammo || { n: Infinity }) }; type = Object.keys(ammo)[0];
@@ -268,10 +268,8 @@ export async function mount(root, ctx) {
     // 성공하면 무너지는 모습을 잠깐 보여 주고, 실패는 모두 멈춘 뒤에 정한다
     // 별 3개 목표를 넘기면 바로, 아니면 포탄을 다 쓰고 모두 멈춘 뒤에 끝낸다
     gauge();
-    // 쏠 것이 없고 이미 늦었으면 끝까지 기다리지 않고 바로 다시 할 수 있다
-    if (!again && st !== BONUS && !left() && !sim.balls.length && sim.sinceShot > 80 && sim.ruin() < st.goal[0]) { again = btn('다시 도전', () => { if (over) return; const s = st; over = 1; commit(s.id, 'fail', shots, 0, 0, { d: active / 60, l: leaves, boom: sim.boomed }); play(s); }, 'main again'); box.append(again); }
-    if (st !== BONUS && sim.ruin() >= st.goal[2]) { sim.wonAt ||= sim.time; if (sim.time - sim.wonAt > 85) { over = 1; again?.remove(); again = null; finish(); } }
-    else if (!left() && sim.settled()) { over = 1; again?.remove(); again = null; finish(); }
+    if (st !== BONUS && sim.ruin() >= st.goal[2]) { sim.wonAt ||= sim.time; if (sim.time - sim.wonAt > 85) { over = 1; finish(); } }
+    else if (!left() && (sim.settled() || sim.nearlyStill())) { over = 1; finish(); }
   }
   function spr(i, x, y, w, h, a) { g.save(); g.translate(x, y); if (a) g.rotate(a); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); }
   // 알까기식 조준: 대포의 손잡이를 잡고 당긴다. 원은 세기만큼 차오르고, 손가락까지 빛줄기가 이어진다
