@@ -187,7 +187,7 @@ export async function mount(root, ctx) {
     let a = Math.round(Math.atan2(dy, dx) * 180 / Math.PI); // 알까기처럼 당긴 반대쪽, 모든 방향
     let p = Math.max(20, Math.min(100, Math.round(len / (MAXPULL * k) * 100))); // 1씩 부드럽게
     if (st.lock?.angle) a = st.lock.angle; if (st.lock?.power) p = st.lock.power;
-    aim = [a, p]; place(`${a}° · 힘 ${p}`);
+    aim = [a, p];
   };
   function place(t) { aimEl.textContent = t; const q = toScreen(PIVOT.x - 110, PIVOT.y - 190); aimEl.style.left = Math.max(10, q[0]) + 'px'; aimEl.style.top = q[1] + 'px'; }
   cv.onpointerup = e => { if (e.pointerId !== pid) return; pid = null; const a = aim; aim = null; aimEl.textContent = ''; dirty = true; if (a && canAim()) fire(...a); };
