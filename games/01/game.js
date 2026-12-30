@@ -150,6 +150,8 @@ export async function mount(root, ctx) {
     if (pid !== null) return; e.preventDefault();
     if (sim?.balls.length) { sim.split(); return; }
     if (!canAim()) return;
+    const r = cv.getBoundingClientRect(), wx = (e.clientX - r.left - ox) / k, wy = (e.clientY - r.top - oy) / k;
+    if (Math.hypot(wx - PIVOT.x, wy - CY) > GRAB) { finger = false; say('대포의 주황색 손잡이를 잡고 당겨요'); place('여기를 잡아요'); dirty = true; const s0 = st; setTimeout(() => { if (st === s0 && pid === null) { aimEl.textContent = ''; say(st.hint || ''); } }, 2000); return; }
     pid = e.pointerId; from = [e.clientX, e.clientY]; cv.setPointerCapture(pid); finger = false; aimEl.textContent = '';
   };
   cv.onpointermove = e => {
@@ -157,7 +159,7 @@ export async function mount(root, ctx) {
     const dx = from[0] - e.clientX, dy = e.clientY - from[1], len = Math.hypot(dx, dy); dirty = true;
     if (len < 14) { aim = null; aimEl.textContent = ''; return; } // 제자리로 되돌리면 취소
     let a = Math.round(Math.atan2(dy, dx) * 180 / Math.PI); // 알까기처럼 당긴 반대쪽, 모든 방향
-    let p = Math.max(20, Math.min(100, Math.round(len / (W * k * .24) * 20) * 5)); // 힘은 5씩 끊어 같은 힘으로 다시 쏘기 쉽게
+    let p = Math.max(20, Math.min(100, Math.round(len / (MAXPULL * k) * 20) * 5)); // 힘은 5씩 끊어 같은 힘으로 다시 쏘기 쉽게
     if (st.lock?.angle) a = st.lock.angle; if (st.lock?.power) p = st.lock.power;
     aim = [a, p]; place(`${a}° · 힘 ${p}`);
   };
@@ -196,27 +198,29 @@ export async function mount(root, ctx) {
     else if (!left() && sim.settled()) { over = 1; finish(); }
   }
   function spr(i, x, y, w, h, a) { g.save(); g.translate(x, y); if (a) g.rotate(a); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); }
-  // 알까기식 조준: 은은하게 빛나는 원이 세기만큼 차오르고, 당긴 곳까지 빛줄기가 이어진다
-  const RING = 112, CY = PIVOT.y + 8;
+  // 알까기식 조준: 대포의 손잡이를 잡고 당긴다. 원은 세기만큼 차오르고, 손가락까지 빛줄기가 이어진다
+  const RING = 58, CY = PIVOT.y + 8, MAXPULL = 170; // 화면 왼쪽·아래 여백 안에서 끝까지 당길 수 있는 길이
+  const GRAB = 140; // 손잡이에서 이 거리 안을 눌러야 잡힌다
   const glow = (x, y, r, rgb, a) => { const c = g.createRadialGradient(x, y, 0, x, y, r); c.addColorStop(0, `rgba(${rgb},${a})`); c.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  const handle = (x, y) => { glow(x, y, 44, '255,150,60', .9); glow(x, y, 24, '255,255,255', 1); const c = g.createRadialGradient(x - 5, y - 6, 2, x, y, 17); c.addColorStop(0, '#ffd27a'); c.addColorStop(1, '#ee7b2b'); g.fillStyle = c; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill(); };
   function band([a, p]) {
-    const r = a * Math.PI / 180, far = RING + 30 + p * 1.3, x = PIVOT.x - Math.cos(r) * far, y = Math.min(H - 16, CY + Math.sin(r) * far);
+    const r = a * Math.PI / 180, far = MAXPULL * p / 100, x = PIVOT.x - Math.cos(r) * far, y = CY + Math.sin(r) * far;
     const rgb = p > 75 ? '226,82,44' : p > 45 ? '244,136,44' : '250,180,48', top = -Math.PI / 2, end = top + Math.PI * 2 * p / 100;
     g.save(); g.lineCap = 'round';
     // 원 둘레의 번지는 빛
-    const halo = g.createRadialGradient(PIVOT.x, CY, RING - 26, PIVOT.x, CY, RING + 26);
+    const halo = g.createRadialGradient(PIVOT.x, CY, RING - 18, PIVOT.x, CY, RING + 18);
     halo.addColorStop(0, `rgba(${rgb},0)`); halo.addColorStop(.5, `rgba(${rgb},.28)`); halo.addColorStop(1, `rgba(${rgb},0)`);
-    g.fillStyle = halo; g.beginPath(); g.arc(PIVOT.x, CY, RING + 26, 0, 7); g.arc(PIVOT.x, CY, RING - 26, 0, 7, true); g.fill();
+    g.fillStyle = halo; g.beginPath(); g.arc(PIVOT.x, CY, RING + 18, 0, 7); g.arc(PIVOT.x, CY, RING - 18, 0, 7, true); g.fill();
     g.lineWidth = 4; g.strokeStyle = '#ffffffb0'; g.beginPath(); g.arc(PIVOT.x, CY, RING, 0, 7); g.stroke();
-    g.shadowColor = `rgb(${rgb})`; g.shadowBlur = 16; g.lineWidth = 9; g.strokeStyle = `rgb(${rgb})`; g.beginPath(); g.arc(PIVOT.x, CY, RING, top, end); g.stroke();
+    g.shadowColor = `rgb(${rgb})`; g.shadowBlur = 12; g.lineWidth = 8; g.strokeStyle = `rgb(${rgb})`; g.beginPath(); g.arc(PIVOT.x, CY, RING, top, end); g.stroke();
     g.shadowBlur = 0;
-    glow(PIVOT.x + Math.cos(end) * RING, CY + Math.sin(end) * RING, 16, '255,255,255', 1);
+    glow(PIVOT.x + Math.cos(end) * RING, CY + Math.sin(end) * RING, 12, '255,255,255', 1);
     // 당긴 곳으로 모이는 가는 빛줄기
     const face = Math.atan2(y - CY, x - PIVOT.x), line = g.createLinearGradient(PIVOT.x, CY, x, y);
     line.addColorStop(0, `rgba(${rgb},.25)`); line.addColorStop(1, `rgba(${rgb},1)`);
     g.strokeStyle = line; g.lineWidth = 3.5;
-    for (const d of [-1.05, 1.05]) { g.beginPath(); g.moveTo(PIVOT.x + Math.cos(face + d) * RING, CY + Math.sin(face + d) * RING); g.lineTo(x, y); g.stroke(); }
-    glow(x, y, 44, rgb, .85); glow(x, y, 13, '255,255,255', 1);
+    if (far > RING + 8) for (const d of [-1.05, 1.05]) { g.beginPath(); g.moveTo(PIVOT.x + Math.cos(face + d) * RING, CY + Math.sin(face + d) * RING); g.lineTo(x, y); g.stroke(); }
+    handle(x, y);
     g.restore();
   }
   // 예상 경로: 크기가 같은 빛나는 점
@@ -246,11 +250,12 @@ export async function mount(root, ctx) {
     g.save(); g.translate(PIVOT.x + bx * .6, 0); g.scale(flip, 1); g.drawImage(img.carriage, -86, 700, 160, 88); g.restore();
     if (aim) band(aim);
     else if (snap) band([snap.a, snap.p * snap.t / 8]);
-    else if (finger) { // 첫 판: 대포에서 뒤로 당기는 손가락을 반복해서 보여 줌
-      const t = (performance.now() % 1800) / 1800, p = 90 * Math.min(1, t * 1.5), r = 45 * Math.PI / 180, len = RING + 30 + p * 1.3;
+    else if (finger) { // 첫 판: 손잡이를 잡고 뒤로 당기는 손가락을 반복해서 보여 줌
+      const t = (performance.now() % 1800) / 1800, p = 100 * Math.min(1, t * 1.5), r = 45 * Math.PI / 180, far = MAXPULL * p / 100;
       band([45, p]);
-      glow(PIVOT.x - Math.cos(r) * len, Math.min(H - 16, CY + Math.sin(r) * len), 62, '255,255,255', .9);
+      glow(PIVOT.x - Math.cos(r) * far, CY + Math.sin(r) * far, 52, '255,255,255', .85); handle(PIVOT.x - Math.cos(r) * far, CY + Math.sin(r) * far);
     }
+    else if (canAim()) { g.lineWidth = 4; g.strokeStyle = '#ffffffc0'; g.beginPath(); g.arc(PIVOT.x, CY, 27, 0, 7); g.stroke(); handle(PIVOT.x, CY); } // 잡는 곳
     for (const p of parts) { g.globalAlpha = Math.min(1, p.t / 20); g.fillStyle = p.c; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillRect(-p.r / 2, -p.r / 2, p.r, p.r); g.restore(); }
     for (const b of booms) { const t = b.t / 26, r = 40 + 170 * (1 - (1 - t) ** 3), c = g.createRadialGradient(b.x, b.y, r * .1, b.x, b.y, r); c.addColorStop(0, '#fffbe6'); c.addColorStop(.45, '#ffd36b'); c.addColorStop(.8, '#f0855d'); c.addColorStop(1, '#f0855d00'); g.globalAlpha = 1 - t; g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.fill(); }
     g.globalAlpha = 1;
