@@ -77,10 +77,11 @@ export async function mount(root, ctx) {
       for (const t of list) {
         const i = info(t.id), b = btn(t === BONUS ? '포탄 3발' : t.no ? String(t.no) : t.title, () => play(t)), sm = el('small');
         if (t.no && i.ok) { sm.append(el('i', '', '★'.repeat(i.b)), '☆'.repeat(3 - i.b)); } else sm.textContent = t === BONUS ? (i.c ? `최고 ${i.sc}점` : '반 순위 도전') : i.ok ? '완료' : ' ';
-        b.append(sm); b.disabled = !unlocked(t); if (t === next) b.className = 'next'; s.append(b);
+        b.append(sm); b.disabled = !unlocked(t); if (b.disabled) sm.textContent = '잠김'; if (t === next) b.className = 'next'; s.append(b);
       }
       v.append(s);
     };
+    v.append(el('p', 'how', '빨간 단계를 눌러 이어서 해요. 깨면 다음 단계가 열려요.'));
     row('연습', PRACTICE); for (let c = 1; c <= 4; c++) row(CHAPTERS[c], STAGES.filter(s => s.ch === c)); row('보너스', [BONUS]);
   }
 
