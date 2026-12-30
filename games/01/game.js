@@ -2,19 +2,23 @@ import { W, H, LEVELS } from './levels.js';
 import { createSim, step, cut, STEP } from './sim.js';
 
 const here = p => new URL(p, import.meta.url).href;
-const NAMES = ['mon-idle', 'mon-open', 'mon-eat', 'mon-happy', 'mon-sad', 'candy', 'star', 'pin', 'rope', 'star-on', 'star-off', 'back', 'retry'];
+const NAMES = ['mon-idle', 'mon-open', 'mon-eat', 'mon-happy', 'mon-sad', 'candy', 'pin', 'rope'];
+const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z';
+const starSvg = () => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg>`;
+const starRow = cls => { const r = el('div', cls); for (let i = 0; i < 3; i++) { const x = el('i'); x.innerHTML = starSvg(); r.append(x); } return r; };
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 
 export async function mount(root, ctx) {
   if (!document.querySelector('link[data-g1]')) { const l = el('link'); l.rel = 'stylesheet'; l.href = here('game.css'); l.dataset.g1 = 1; document.head.append(l); }
-  const img = {};
+  const img = {}, star = new Path2D(STAR);
   await Promise.all(NAMES.map(n => new Promise(ok => { const i = img[n] = new Image(); i.onload = i.onerror = ok; i.src = here(`img/${n}.webp`); })));
 
   const level = LEVELS[0];
   const box = el('div', 'g1'), cv = el('canvas'), g = cv.getContext('2d');
-  const button = (name, fn) => { const b = el('button'), i = el('img'); i.src = here(`img/${name}.webp`); b.append(i); b.onclick = fn; return b; };
-  const hint = el('div', 'hint', level.hint);
-  box.append(cv, el('div', 'top', button('back', () => ctx.exit()), el('div', 'num', '1단계'), button('retry', () => restart())), hint);
+  const back = el('button', 'back', '1단계'); back.onclick = () => ctx.exit(); back.setAttribute('aria-label', '나가기');
+  const retry = el('button', 'ico'); retry.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8M6 2.5v4h4"/></svg>'; retry.onclick = () => restart(); retry.setAttribute('aria-label', '다시');
+  const hud = starRow('got'), tip = el('span', '', level.hint), hint = el('div', 'hint', tip);
+  box.append(cv, el('div', 'top', back, retry), hud, hint);
   root.append(box);
 
   // 화면에 맞춤. 저사양 태블릿을 위해 픽셀 수는 1.5배까지만
@@ -38,8 +42,10 @@ export async function mount(root, ctx) {
     end?.remove(); end = null; sim = createSim(level); sparks = []; trail = []; endAt = 0; saved = false; spent = 0; leaves = 0; hint.hidden = tried() > 0;
   }
   function finish() {
-    const stars = el('div', 'stars', ...[0, 1, 2].map(i => { const x = el('img'); x.src = here(`img/star-${i < sim.got ? 'on' : 'off'}.webp`); return x; }));
-    end = el('div', 'end', stars, el('div', 'btns', button('back', () => ctx.exit()), button('retry', () => restart())));
+    const stars = starRow('stars'); [...stars.children].forEach((x, i) => x.classList.toggle('on', i < sim.got));
+    const out = el('button', '', '나가기'), again = el('button', 'main', '다시');
+    out.onclick = () => ctx.exit(); again.onclick = () => restart();
+    end = el('div', 'end', stars, el('div', 'btns', out, again));
     box.append(end);
   }
 
@@ -71,11 +77,11 @@ export async function mount(root, ctx) {
       g.save(); g.globalAlpha = Math.min(1, a); g.translate(l.a.x, l.a.y); g.rotate(Math.atan2(dy, dx)); g.drawImage(i, 40, 0, 40, i.height, -2, -6, len + 4, 12); g.restore();
     }
     for (const r of level.ropes) draw('pin', ...r.pin, 40);
-    for (const s of sim.stars) if (!s.got) draw('star', s.x, s.y + Math.sin(t / 380 + s.y) * 4, 66, Math.sin(t / 600 + s.y) * .12);
+    for (const s of sim.stars) if (!s.got) { g.save(); g.translate(s.x, s.y + Math.sin(t / 380 + s.y) * 3); g.scale(.56, .56); g.translate(-50, -50); g.fillStyle = '#f5a623'; g.fill(star); g.restore(); }
     if (sim.state !== 'win') draw('candy', c.x, c.y, 66, Math.max(-.5, Math.min(.5, (c.x - c.px) * .08)));
     for (const p of sparks) { g.globalAlpha = Math.max(0, p.life); g.fillStyle = p.color; g.beginPath(); g.arc(p.x, p.y, 7 * p.life + 2, 0, 7); g.fill(); }
     g.globalAlpha = 1;
-    [0, 1, 2].forEach(i => draw(i < sim.got ? 'star-on' : 'star-off', 300 + i * 58, i === 1 ? 44 : 50, 50));
+    [...hud.children].forEach((x, i) => x.classList.toggle('on', i < sim.got));
     g.lineCap = 'round'; g.strokeStyle = '#fff';
     trail = trail.filter(s => performance.now() - s[4] < 140);
     for (const [x1, y1, x2, y2, born] of trail) { g.lineWidth = 9 * (1 - (performance.now() - born) / 140); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
@@ -88,9 +94,9 @@ export async function mount(root, ctx) {
     for (acc += dt; acc >= STEP; acc -= STEP) step(sim);
     if (sim.state === 'play') spent += dt;
     for (const e of sim.events.splice(0)) {
-      if (e.t === 'star') burst(e.x, e.y, '#ffc83d', 14);
-      if (e.t === 'cut') burst(e.x, e.y, '#c9945a', 7);
-      if (e.t === 'eat') { endAt = sim.time; burst(...level.monster, '#ff8fab', 22); save('win'); }
+      if (e.t === 'star') burst(e.x, e.y, '#f5a623', 6);
+      if (e.t === 'cut') burst(e.x, e.y, '#c9945a', 4);
+      if (e.t === 'eat') { endAt = sim.time; burst(...level.monster, '#ff8fab', 8); save('win'); }
       if (e.t === 'miss') { endAt = sim.time; save('fail'); }
     }
     for (const p of sparks) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; p.life -= dt * 1.8; }
