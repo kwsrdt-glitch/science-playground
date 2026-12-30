@@ -16,8 +16,9 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 #home{background:linear-gradient(#eef7fbcc,#eef7fbcc),url(../img/login.webp) left center/cover;display:flex;flex-direction:column;gap:12px;padding:14px 18px}
 #home header{display:flex;align-items:center;gap:16px;background:#fffffff0;border-radius:14px;padding:6px 18px}
 #home header strong{font-size:24px;margin-right:auto;color:#2f6fb0}
-#grid{flex:1;min-height:0;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(6,minmax(0,1fr));gap:10px}
-#grid button{--c:#2f6fb0;--soft:#e6f0fa;background:#fff;border-radius:18px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(4px,1vh,12px);text-align:center;overflow:hidden;border:3px solid var(--soft);word-break:keep-all}
+#grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template:repeat(3,minmax(min-content,1fr))/repeat(6,minmax(0,1fr));gap:10px}
+#grid button>*{flex-shrink:0}
+#grid button{--c:#2f6fb0;--soft:#e6f0fa;background:#fff;border-radius:18px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(2px,.8vh,12px);text-align:center;border:3px solid var(--soft);word-break:keep-all}
 #grid .e{--c:#a5600f;--soft:#fbefdc}#grid .c{--c:#7048ab;--soft:#f0eafa}#grid .b{--c:#27784f;--soft:#e3f3ea}#grid .m{--c:#b8472a;--soft:#fbe9e4}
 #grid .no{width:clamp(38px,7.5vh,68px);aspect-ratio:1;border-radius:50%;background:var(--soft);color:var(--c);display:grid;place-items:center;font-weight:800;font-size:clamp(18px,3.4vh,30px);position:relative}
 #grid b{font-size:clamp(15px,1.45vw,24px);line-height:1.25;color:var(--ink)}
@@ -25,7 +26,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 #grid .sc{font-size:clamp(13px,1vw,17px);font-weight:700;color:#8f5b00}
 #grid em{font-style:normal;font-weight:700;font-size:clamp(14px,1.1vw,18px);min-height:14px}
 #grid .open{border-color:var(--c);box-shadow:0 6px 18px #1d2d4033}#grid .open .no{background:var(--c);color:#fff}
-#grid .open em{background:var(--c);color:#fff;border-radius:99px;padding:6px 22px}
+#grid .open em{background:var(--c);color:#fff;border-radius:99px;padding:4px 22px;line-height:1.4;white-space:nowrap}
 #grid button:disabled{cursor:default}
 #grid .key{width:14px;height:11px;min-height:0;border-radius:2px;background:#a9b4c0;position:relative;margin-top:8px}
 #grid .key::before{content:"";position:absolute;left:2px;top:-7px;width:6px;height:6px;border:2px solid #a9b4c0;border-bottom:0;border-radius:5px 5px 0 0}
