@@ -17,9 +17,15 @@ export async function mount(root, ctx) {
   let level = LEVELS.find(l => !solved(l)) || LEVELS[0], map = null;
   const box = el('div', 'g1'), cv = el('canvas'), g = cv.getContext('2d');
   const back = el('button', 'back'); back.onclick = () => openMap(); back.setAttribute('aria-label', '단계 고르기');
-  const retry = el('button', 'ico'); retry.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8M6 2.5v4h4"/></svg>'; retry.onclick = () => restart(); retry.setAttribute('aria-label', '다시');
+  // 소리: 기본은 끔
+  let sound = ctx.store.get('sound', false), ac;
+  const tone = (f, at = 0, dur = .15, wave = 'triangle', vol = .15) => { if (!sound) return; try { ac ||= new AudioContext(); const t = ac.currentTime + at, o = ac.createOscillator(), v = ac.createGain();
+    o.type = wave; o.frequency.value = f; v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(v).connect(ac.destination); o.start(t); o.stop(t + dur); } catch {} };
+  const speaker = el('button', 'ico');
+  const icon = () => { speaker.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3.5L12 5v14l-4.5-4H4z${sound ? 'M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11' : 'M16 9.5l5 5M21 9.5l-5 5'}"/></svg>`; speaker.setAttribute('aria-label', sound ? '소리 끄기' : '소리 켜기'); };
+  speaker.onclick = () => { sound = !sound; ctx.store.set('sound', sound); icon(); tone(660); }; icon();
   const hud = starRow('got'), tip = el('span'), hint = el('div', 'hint', tip);
-  box.append(cv, el('div', 'top', back, retry), hud, hint);
+  box.append(cv, el('div', 'top', back, speaker), hud, hint);
   root.append(box);
 
   // 화면에 맞춤. 저사양 태블릿을 위해 픽셀 수는 1.5배까지만
@@ -35,14 +41,23 @@ export async function mount(root, ctx) {
   function openMap() {
     if (sim) save('quit'); saved = true; finger = null;
     map?.remove();
-    const out = el('button', 'back', '나가기'); out.onclick = () => ctx.exit();
-    const cards = LEVELS.map((l, i) => {
-      const b = el('button', 'card', el('b', '', String(i + 1))), st = ctx.data.stages[l.id]?.b || 0, row = starRow('mini');
-      [...row.children].forEach((x, k) => x.classList.toggle('on', k < st)); b.append(row);
-      b.disabled = !ctx.demo && i > 0 && !solved(LEVELS[i - 1]); b.onclick = () => { level = l; map.remove(); map = null; restart(); };
-      return b;
+    const info = l => ctx.data.stages[l?.id] || { b: 0, sc: 0, c: 0 }, all = Array.from({ length: 25 }, (_, i) => LEVELS[i]);
+    const next = all.findIndex(l => l && !info(l).ok), sum = LEVELS.reduce((a, l) => a + info(l).b, 0), total = LEVELS.reduce((a, l) => a + info(l).sc, 0);
+    const out = el('button', '', '← 나가기'); out.onclick = () => ctx.exit();
+    const head = el('header', '', out, el('b', '', '줄 끊기 퍼즐'), el('span', '', `★ ${sum} / 75 · 총 ${Math.min(1000, total)}점`));
+    // 아직 안 만든 단계는 잠김. 수업에서는 앞 단계를 깨야 다음이 열린다(체험판은 모두 열림)
+    const cards = all.map((l, i) => {
+      const lock = !l || (!ctx.demo && i > 0 && !solved(LEVELS[i - 1])), x = info(l);
+      const card = el('button', `k${i / 5 | 0} ${lock ? 'lock' : i === next ? 'next' : ''}`, el('b', '', String(i + 1)));
+      if (lock) card.append(el('i', 'key'));
+      else {
+        const st = el('span', 'st', el('u', '', '★'.repeat(x.b)), '★'.repeat(3 - x.b)); card.append(st);
+        if (x.c) card.append(el('strong', '', `${x.sc}점`), el('small', '', `${x.c}번 도전`)); else card.append(el('small', '', i === next ? '시작' : '도전 전'));
+        card.onclick = () => { level = l; map.remove(); map = null; restart(); };
+      }
+      card.disabled = lock; card.setAttribute('aria-label', (i + 1) + '단계' + (lock ? ' 잠김' : '')); return card;
     });
-    map = el('div', 'map', el('div', 'top', out), el('div', 'cards', ...cards)); box.append(map);
+    map = el('div', 'map', head, el('div', 'cards', ...cards)); box.append(map);
   }
 
   // 끊은 판만 기록한다. 중간에 나가거나 다시 하면 '중단'으로 남는다
@@ -57,11 +72,12 @@ export async function mount(root, ctx) {
     end?.remove(); end = null; sim = createSim(level); sparks = []; trail = []; endAt = 0; saved = false; spent = 0; leaves = 0; back.textContent = num() + '단계'; tip.textContent = level.hint || ''; hint.hidden = !level.hint || tried() > 0;
   }
   function finish() {
-    const stars = starRow('stars'); [...stars.children].forEach((x, i) => x.classList.toggle('on', i < sim.got));
-    const next = LEVELS[num()], out = el('button', '', '단계'), again = el('button', next ? '' : 'main', '다시'), go = next && el('button', 'main', '다음');
-    if (go) go.onclick = () => { level = next; restart(); };
+    const stars = el('div', 'stars'); for (let i = 0; i < sim.got; i++) stars.append(el('i', '', '★')); stars.append('★'.repeat(3 - sim.got));
+    const next = LEVELS[num()], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', '다시'), go = next && el('button', 'main', '다음');
     out.onclick = () => openMap(); again.onclick = () => restart();
-    end = el('div', 'end', stars, el('div', 'btns', out, again, ...(go ? [go] : [])));
+    if (go) go.onclick = () => { level = next; restart(); };
+    end = el('div', 'end', stars, el('h2', '', '성공!'), el('div', 'btns', out, again, ...(go ? [go] : [])));
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .1, .22));
     box.append(end);
   }
 
@@ -110,9 +126,9 @@ export async function mount(root, ctx) {
     for (acc += dt; acc >= STEP; acc -= STEP) step(sim);
     if (sim.state === 'play' && !map) spent += dt;
     for (const e of sim.events.splice(0)) {
-      if (e.t === 'star') burst(e.x, e.y, '#f5a623', 6);
-      if (e.t === 'cut') burst(e.x, e.y, '#c9945a', 4);
-      if (e.t === 'eat') { endAt = sim.time; burst(...level.monster, '#ff8fab', 8); save('win'); }
+      if (e.t === 'star') { burst(e.x, e.y, '#f5a623', 6); tone(880 + sim.got * 180, 0, .2); }
+      if (e.t === 'cut') { burst(e.x, e.y, '#c9945a', 4); tone(240, 0, .08, 'square', .08); }
+      if (e.t === 'eat') { tone(392, 0, .12); tone(330, .12, .12); endAt = sim.time; burst(...level.monster, '#ff8fab', 8); save('win'); }
       if (e.t === 'miss') { endAt = sim.time; save('fail'); }
     }
     for (const p of sparks) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; p.life -= dt * 1.8; }
