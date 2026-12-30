@@ -5,8 +5,8 @@
 const c = (x, map, base) => ({ x, map, base });
 export const PRACTICE = [
   { id: 'p1', title: '쏴 보기', note: '중력이 포탄을 아래로 당겨서 길이 휘어요.', castles: [c(640, ['F', 'W'])], hint: '깃발을 떨어뜨리면 성공' },
-  { id: 'p2', title: '방향', lock: { power: 80 }, note: '같은 힘이면 45° 근처에서 가장 멀리 가요.', castles: [c(1200, ['F', 'W', 'W'])], hint: '힘은 그대로, 방향만 바꿔요' },
-  { id: 'p3', title: '힘', lock: { angle: 60 }, note: '세게 쏠수록 빨라서 더 멀리 가요.', walls: [[720, 4]], castles: [c(930, ['F', 'W'])], hint: '방향은 그대로, 힘만 바꿔요' },
+  { id: 'p2', title: '방향', note: '같은 힘이면 45° 근처에서 가장 멀리 가요.', castles: [c(1200, ['F', 'W', 'W'])], hint: '당기는 방향을 바꾸면 날아가는 길이 달라져요' },
+  { id: 'p3', title: '힘', note: '세게 쏠수록 빨라서 더 멀리 가요.', walls: [[720, 4]], castles: [c(930, ['F', 'W'])], hint: '세게 당길수록 멀리! 담을 넘겨 보세요' },
   { id: 'p4', title: '달에서', world: 'moon', note: '달은 당기는 힘(중력)이 지구의 6분의 1이에요.', castles: [c(1200, ['F', 'W', 'W'])], hint: '여기는 달! 살살 쏴 보세요' },
 ];
 export const STAGES = [
