@@ -196,13 +196,22 @@ export async function mount(root, ctx) {
     else if (!left() && sim.settled()) { over = 1; finish(); }
   }
   function spr(i, x, y, w, h, a) { g.save(); g.translate(x, y); if (a) g.rotate(a); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); }
-  // 당기는 고무줄: 손가락이 끄는 방향으로 손잡이가 늘어난다
+  // 알까기식 조준: 대포를 감싼 원이 세기만큼 차오르고(노랑 → 주황 → 빨강), 당긴 곳까지 끈이 이어진다
+  const RING = 100, CY = PIVOT.y + 12;
   function band([a, p]) {
-    const r = a * Math.PI / 180, len = 40 + p * 1.5, x = PIVOT.x - Math.cos(r) * len, y = PIVOT.y + Math.sin(r) * len, nx = Math.sin(r) * 26, ny = Math.cos(r) * 26;
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    for (const [w, c] of [[15, '#7a3b2a'], [8, p > 70 ? '#e8603f' : '#f0906f']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(PIVOT.x + nx, PIVOT.y + ny); g.lineTo(x, y); g.lineTo(PIVOT.x - nx, PIVOT.y - ny); g.stroke(); }
-    g.fillStyle = '#fff'; g.strokeStyle = '#7a3b2a'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 21, 0, 7); g.fill(); g.stroke();
+    const r = a * Math.PI / 180, far = RING + 25 + p * 1.3, x = PIVOT.x - Math.cos(r) * far, y = Math.min(H - 16, CY + Math.sin(r) * far);
+    const hot = p > 75 ? '#d9482b' : p > 45 ? '#ee7a2b' : '#f2ac27', top = -Math.PI / 2;
+    g.lineCap = 'round';
+    g.lineWidth = 17; g.strokeStyle = '#5a3a28'; g.beginPath(); g.arc(PIVOT.x, CY, RING, 0, 7); g.stroke();
+    g.lineWidth = 11; g.strokeStyle = '#f7e6cc'; g.beginPath(); g.arc(PIVOT.x, CY, RING, 0, 7); g.stroke();
+    g.strokeStyle = hot; g.beginPath(); g.arc(PIVOT.x, CY, RING, top, top + Math.PI * 2 * p / 100); g.stroke();
+    g.lineWidth = 5; g.strokeStyle = '#8a5a3b'; g.beginPath();
+    for (const d of [-1, 1]) { const q = Math.atan2(y - CY, x - PIVOT.x) + d * 1.15; g.moveTo(PIVOT.x + Math.cos(q) * RING, CY + Math.sin(q) * RING); g.lineTo(x, y); }
+    g.stroke();
+    g.fillStyle = hot; g.strokeStyle = '#5a3a28'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 17, 0, 7); g.fill(); g.stroke();
   }
+  // 예상 경로: 포탄과 같은 색의 같은 크기 점
+  function guide(pts) { g.lineWidth = 2.5; g.strokeStyle = '#7c3b33'; g.fillStyle = '#f58b80'; for (const [x, y] of pts) { g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.stroke(); } }
   function dots(pts, color, r, fade) { g.fillStyle = color; pts.forEach(([x, y], i) => { g.globalAlpha = fade ? 1 - i / pts.length * .7 : .55; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }); g.globalAlpha = 1; }
   function draw() {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); if (!sim) return;
@@ -220,7 +229,7 @@ export async function mount(root, ctx) {
     for (const b of sim.blocks) if (!b.gone) spr(img[b.kind], b.b.position.x, b.b.position.y, b.w, b.h, b.b.angle);
     if (sim.flag) { const f = sim.flag; g.save(); g.translate(f.b.position.x, f.b.position.y); g.rotate(f.b.angle); g.drawImage(img.flag, f.dx - f.w / 2, -f.h / 2, f.w, f.h); g.restore(); }
     for (const b of sim.balls) spr(img[b.type], b.body.position.x, b.body.position.y, b.r * 2, b.r * 2, b.body.angle);
-    if (aim) dots(path(...aim, type, st.wind, st.world || 'earth', (info(st.id).f >= 3 || (!st.no && shots.length >= 8) ? 95 : 45) * (dark ? 1.8 : 1), dark ? 10 : 7), dark ? '#ffffff' : '#24405c', 5.5, true);
+    if (aim) guide(path(...aim, type, st.wind, st.world || 'earth', (info(st.id).f >= 3 || (!st.no && shots.length >= 8) ? 95 : 45) * (dark ? 1.8 : 1), dark ? 10 : 7));
     // 조준하는 동안 대포는 돌지 않는다. 놓는 순간의 방향으로 돌아가며 발사하고, 뒤로 밀렸다가 돌아온다.
     const rad = shotAngle * Math.PI / 180, back = recoil * 26, bx = -Math.cos(rad) * back, by = Math.sin(rad) * back * .3;
     const flip = Math.cos(rad) < 0 ? -1 : 1, tilt = flip < 0 ? 180 - shotAngle : shotAngle; // 왼쪽으로 쏠 때는 대포를 뒤집는다
@@ -229,9 +238,9 @@ export async function mount(root, ctx) {
     if (aim) band(aim);
     else if (snap) band([snap.a, snap.p * snap.t / 8]);
     else if (finger) { // 첫 판: 대포에서 뒤로 당기는 손가락을 반복해서 보여 줌
-      const t = (performance.now() % 1800) / 1800, p = 90 * Math.min(1, t * 1.5), r = 45 * Math.PI / 180, len = 40 + p * 1.5;
+      const t = (performance.now() % 1800) / 1800, p = 90 * Math.min(1, t * 1.5), r = 45 * Math.PI / 180, len = RING + 25 + p * 1.3;
       band([45, p]);
-      g.fillStyle = '#ffffff66'; g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.beginPath(); g.arc(PIVOT.x - Math.cos(r) * len, PIVOT.y + Math.sin(r) * len, 38, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#ffffff66'; g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.beginPath(); g.arc(PIVOT.x - Math.cos(r) * len, Math.min(H - 16, CY + Math.sin(r) * len), 34, 0, 7); g.fill(); g.stroke();
     }
     for (const p of parts) { g.globalAlpha = Math.min(1, p.t / 20); g.fillStyle = p.c; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillRect(-p.r / 2, -p.r / 2, p.r, p.r); g.restore(); }
     for (const b of booms) { const t = b.t / 26, r = 40 + 170 * (1 - (1 - t) ** 3), c = g.createRadialGradient(b.x, b.y, r * .1, b.x, b.y, r); c.addColorStop(0, '#fffbe6'); c.addColorStop(.45, '#ffd36b'); c.addColorStop(.8, '#f0855d'); c.addColorStop(1, '#f0855d00'); g.globalAlpha = 1 - t; g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.fill(); }
