@@ -31,7 +31,8 @@ async function skins(img) {
   // 색만 다른 단순한 공: 흰(보통)·검은(관통)·빨간(폭발)
   const ball = async (k, color) => { const i = new Image(); i.src = tint(img.n, color).toDataURL(); await i.decode(); img[k] = i; };
   await ball('e', '#e02a1fd9'); await ball('p', '#15161cd9'); await ball('white', '#f4f6fbe0');
-  img.a = img.A; img.q = img.N; img.w = img.W;
+  const small = i => { const c = document.createElement('canvas'); c.width = c.height = 48; c.getContext('2d').drawImage(i, 0, 0, 48, 48); return c; };
+  img.a = small(img.A); img.q = small(img.N); img.w = small(img.W);
   useMonsters(img); T.useThings(img);
   return img;
 }
@@ -60,11 +61,12 @@ export async function mount(root, ctx) {
   const unlocked = s => { if (ctx.demo) return true; if (s === BONUS) return !!info('s14').ok; const i = ALL.indexOf(s); return i === 0 || !!info(ALL[i - 1].id).ok || !!info(s.id).ok; };
 
   // ── 소리 (기본 꺼짐) ──
+  const sounds = new Map();
   function noise(dur, freq, vol) {
     if (!sound) return;
     try {
-      ac ||= new AudioContext(); const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * dur | 0, ac.sampleRate), d = b.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+      ac ||= new AudioContext(); const n = ac.createBufferSource(); let b = sounds.get(dur);
+      if (!b) { b = ac.createBuffer(1, ac.sampleRate * dur | 0, ac.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; sounds.set(dur, b); }
       const f = ac.createBiquadFilter(), v = ac.createGain(); f.type = 'lowpass'; f.frequency.value = freq; v.gain.value = vol; n.buffer = b; n.connect(f).connect(v).connect(ac.destination); n.start();
     } catch {}
   }
@@ -252,7 +254,9 @@ export async function mount(root, ctx) {
     const w = i.width / 3, h = i.height / 3, big = st.mega ? 1.9 : 1; spray(glue ? 7 : st.mega ? (e.kind > 'Z' ? 4 : 8) : 6, n => ({ x: e.x + rnd(40), y: e.y + rnd(40), vx: rnd(13 * big) + (st.mega ? 3 : 0), vy: (-Math.random() * 9 - 1) * big, r: (13 + Math.random() * 13) * (st.mega ? (e.kind > 'Z' ? .75 : 1.25) : 1), a: Math.random() * 6, img: i, sx: n % 3 * w, sy: (n / 3 | 0) % 3 * h, sw: w, sh: h, t: 55 }));
   }
   function effects() {
+    let hits = 0;
     for (const e of sim.events.splice(0)) {
+      if (e.t === 'hit' && st.mega && ++hits > 2) continue;
       if (e.t === 'break') { chunks(e, e.glue); const c = DUST[e.glue === 'ice' || e.kind === 'G' ? 'I' : e.kind] || DUST.S; spray(st.mega ? 2 : 5, i => ({ x: e.x, y: e.y, vx: rnd(9), vy: -Math.random() * 7, r: 4 + Math.random() * 7, a: Math.random() * 6, c: c[i % 2], t: 42 })); if (!st.mega || Math.random() < .25) noise(.18, e.glue === 'ice' || 'IG'.includes(e.kind) ? 7000 : 1500, st.mega ? .6 : .35); if (e.glue === 'ice' || e.kind === 'G') tone(2600 + rnd(900), 1500, .12, .08, 'triangle'); if (e.glue === 'stone') { shake = Math.max(shake, 11); hitstop(170, .035); } }
       if (e.t === 'boom' && e.mega) { booms.push({ x: e.x, y: e.y, t: 0, size: 1.9 }); flash = .75; shake = 42; hitstop(330, .09); noise(1.3, 260, 1); noise(.35, 2500, .8); tone(150, 28, .9, 1); spray(26, i => ({ x: e.x, y: e.y, vx: rnd(44), vy: rnd(36) - 8, r: 8 + Math.random() * 14, a: 0, c: ['#ffd36b', '#ff7a3d', '#4a444f', '#fff3c4'][i % 4], t: 46 })); spray(8, () => ({ x: e.x + rnd(150), y: e.y + rnd(90), vx: rnd(4), vy: -Math.random() * 3 - 1, r: 34 + Math.random() * 30, puff: 1, a: 0, c: '#8d8791', t: 42 })); }
       else if (e.t === 'boom') { booms.push({ x: e.x, y: e.y, t: 0 }); shake = 18; hitstop(260, .05); noise(.8, 320, 1); tone(120, 35, .5, .7); spray(12, i => ({ x: e.x, y: e.y, vx: rnd(24), vy: rnd(24), r: 6 + Math.random() * 8, a: 0, c: ['#ffd36b', '#f0855d', '#5b5560'][i % 3], t: 34 })); }
@@ -402,13 +406,15 @@ export async function mount(root, ctx) {
   function loop(t) {
     if (dead) return; requestAnimationFrame(loop);
     if (document.hidden) { last = 0; return; }
-    const dt = Math.min(t - (last || t), 80);
+    const raw = t - (last || t), dt = Math.min(raw, st?.mega ? 34 : 80);
     // 움직이는 동안 느린 화면(초당 22장 아래)이 쌓이면 가벼운 화면으로 바꾼다
-    if (!low && sim?.balls.length + parts.length > 0) { lag = dt > 45 ? lag + 1 : Math.max(0, lag - .25); if (lag > 12) { low = true; ctx.store.set('low', true); size(); } } acc += slow > 0 ? dt * .22 : dt; slow -= dt; last = t; let busy = false;
+    if (!low && sim?.balls.length + parts.length > 0) { lag = raw > 45 ? lag + 1 : Math.max(0, lag - .25); if (lag > 12) { low = true; ctx.store.set('low', true); size(); } } acc += slow > 0 ? dt * .22 : dt; slow -= dt; last = t; let busy = false;
     while (acc >= 1000 / 60) { acc -= 1000 / 60; if (sim && !veil) { if (sim.live && !veil) { step(); busy = true; } else if (shots.length && (sim.balls.length || parts.length || booms.length || floats.length || tease || combo?.t || shake > .5 || !sim.settled() || (!over && (sim.wonAt || !left())))) { step(); busy = true; } else active++; } }
     if (busy || dirty || ((finger || sim?.wind || st?.aim) && !veil)) { draw(); dirty = false; } // 멈춰 있을 때는 그리지 않아 배터리를 아낀다
   }
   size(); requestAnimationFrame(loop);
+  // 첫 발이 버벅이지 않게, 화면이 비는 동안 크게 터지는 계산을 한 번 미리 돌려 둔다
+  { const s = STAGES.find(x => x.mega); let m, n = 0; const warm = () => { if (dead || st) return m?.destroy(); if (!m) { m = createSim(M, s); m.fire(24, 100, 'p'); } for (let i = 0; i < 8; i++, n++) m.step(); m.events.length = 0; if (n < 240) setTimeout(warm, 16); else m.destroy(); }; if (s) setTimeout(warm, 300); }
   const n = ALL.find(s => !info(s.id).ok); !ctx.demo && n === PRACTICE[0] ? play(n) : map();
   return { unmount() { abandon(); dead = true; ro.disconnect(); clearTimeout(sayT); document.removeEventListener('visibilitychange', onHide); sim?.destroy(); ac?.close(); box.remove(); }, debug: { get sim() { return sim; }, play: id => play(ID[id]) } };
 }

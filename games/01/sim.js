@@ -298,7 +298,7 @@ export function createSim(Matter, stage) {
       const p = o.b.position, dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
       if (d > (mega ? 320 : 230)) continue;
       if (o.kind === 'B') { bombs.push([o, mega ? 7 : 9]); continue; }
-      if (mega) { if (o.mon && d < 210) knock(o, 'boom'); else if (!o.mon && o.kind !== 'H' && d < 135) { smash(o); continue; } const k = (1 - d / 360) * power, v = o.b.velocity; Body.setVelocity(o.b, { x: v.x + dx / d * k, y: v.y + dy / d * k - k * .5 }); Body.setAngularVelocity(o.b, o.b.angularVelocity + dx / d * .2); continue; }
+      if (mega) { if (o.mon && d < 210) knock(o, 'boom'); else if (!o.mon && o.kind !== 'H' && d < 135) { bombs.push([o, d / 30 | 0]); continue; } const k = (1 - d / 360) * power, v = o.b.velocity; Body.setVelocity(o.b, { x: v.x + dx / d * k, y: v.y + dy / d * k - k * .5 }); Body.setAngularVelocity(o.b, o.b.angularVelocity + dx / d * .2); continue; }
       if (o.kind === 'I' || o.kind === 'G' || (o.kind === 'W' && d < 80)) { smash(o); continue; }
       if (o.mon && d < 150) knock(o, 'boom'); if (o.pet && d < 170) hurt(o); if (o.gem && d < 90) { smash(o); continue; }
       const k = (1 - d / 260) * power * (o.kind === 'H' ? .45 : 1), v = o.b.velocity;
