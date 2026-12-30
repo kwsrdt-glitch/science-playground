@@ -52,7 +52,7 @@ export const STAGES = [
   // 18 해적선: 갑판 안, 돛대 위, 뱃머리
   { gear: '해적선', aim: 'monster', gust: 2, goal: [75, 100, 100], ammo: { r: 1, k: 1, x: 1 }, pads: [{ x: 1500, y: 560, a: -62, w: 240 }], shelves: [{ x: 760, y: 660, ship: 1, lip: 2, back: 2, pad: [0, 0], map: ['...Z...', '...[]..', '...PP..', 'Z..PP.Z'] }, { x: 1300, y: 560, pad: [0, 0], map: ['Z'] }], note: '붙이고, 튕기고, 터뜨리고' },
   // 19 마법사 쌍탑: 문으로 들어가 도둑만
-  { gear: '순간이동 문', aim: 'gem', gust: 1, ammo: { n: 2, r: 1 }, walls: [[880, 7], [1408, 7]], roofs: [[880, 9, 7]], portals: [{ x: 690, y: 420, to: [990, 440], dir: 5 }], shelves: [{ x: 1000, y: 660, pad: [0, 0], map: ['.Z...', 'JHZ.J'] }], note: '빠르기는 그대로, 방향만 바뀜' },
+  { gear: '순간이동 문', aim: 'gem', gust: 1, ammo: { n: 2, r: 1 }, walls: [[880, 7], [1408, 7]], roofs: [[880, 9, 7]], portals: [{ x: 690, y: 420, to: [990, 440] }], shelves: [{ x: 1000, y: 660, pad: [0, 0], map: ['.Z...', 'JHZ.J'] }], note: '방향과 빠르기는 그대로, 위치만 바뀜' },
   // 20 달 기지
   { gear: '풍선', goal: [42, 58, 85], gust: 1, world: 'moon', ammo: { n: 1, s: 1, k: 1 }, walls: [[640, 4]], shelves: [{ x: 760, y: 640, pad: [0, 0], map: ['U-', 'HH'] }, { x: 1330, y: 640, pad: [0, 0], map: ['NN', 'AA'] }], balloons: [{ x: 990, y: 520, n: 3, r: 40, sway: 20, up: 260, map: ['.U-.', 'NHHN'] }], note: '달의 중력: 지구의 약 1/6' },
   // 21 나무 위 오두막: 알맞은 줄을 끊어 눈더미로

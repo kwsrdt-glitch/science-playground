@@ -238,8 +238,8 @@ export function createSim(Matter, stage) {
       for (const r of sim.ropes) if (!r.cut && near(p, r, knot(r)) < s.r + 6) { cut(r); sim.events.push({ t: 'cut', x: p.x, y: p.y }); }
       for (const b of sim.balloons) if (!b.popped) { const q = balloonAt(b); if (Math.hypot(p.x - q.x, p.y - q.y) < b.r + s.r - 4) pop(b); }
       for (const q of sim.portals) if (!s.cool && Math.hypot((p.x - q.x) * 1.5, p.y - q.y) < 62) {
-        const v = Math.max(9, s.body.speed), a = q.dir * Math.PI / 180; s.cool = 40; s.touched = false; s.age = Math.min(s.age, 60);
-        Body.setPosition(s.body, { x: q.to[0], y: q.to[1] }); Body.setVelocity(s.body, { x: v * Math.cos(a), y: -v * Math.sin(a) }); sim.used.add('문'); sim.events.push({ t: 'warp', x: q.x, y: q.y });
+        const v = { ...s.body.velocity }; s.cool = 40; s.touched = false; s.age = Math.min(s.age, 60); // 들어간 방향과 빠르기 그대로 나온다
+        Body.setPosition(s.body, { x: q.to[0], y: q.to[1] }); Body.setVelocity(s.body, v); sim.used.add('문'); sim.events.push({ t: 'warp', x: q.x, y: q.y });
       }
       s.pv = { ...s.body.velocity };
     }
