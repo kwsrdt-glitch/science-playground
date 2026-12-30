@@ -49,6 +49,7 @@ export const windAccel = (wind, type = 'n') => (wind || 0) * .02 * (type === 'h'
 export function createSim(Matter, stage) {
   const { Engine, Bodies, Body, Composite, Events } = Matter;
   const world = stage.world || 'earth', mega = !!stage.mega; // mega: 가볍게 부서지고 크게 날아간다
+  const tough = !!stage.tough; // tough: 효과는 그대로, 몬스터는 직접 맞거나 무거운 것에 깔려야 탈락
   const engine = Engine.create(stage.mega ? { positionIterations: 5, velocityIterations: 4 } : { positionIterations: 10, velocityIterations: 6 });
   engine.gravity.y = GRAVITY[world];
   const sim = { engine, blocks: [], statics: [], balls: [], events: [], time: 0, hits: 0, boomed: 0,
@@ -298,7 +299,7 @@ export function createSim(Matter, stage) {
       const p = o.b.position, dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
       if (d > (mega ? 320 : 230)) continue;
       if (o.kind === 'B') { bombs.push([o, mega ? 7 : 9]); continue; }
-      if (mega) { if (o.mon && d < 210) knock(o, 'boom'); else if (!o.mon && o.kind !== 'H' && d < 135) { bombs.push([o, d / 30 | 0]); continue; } const k = (1 - d / 360) * power, v = o.b.velocity; Body.setVelocity(o.b, { x: v.x + dx / d * k, y: v.y + dy / d * k - k * .5 }); Body.setAngularVelocity(o.b, o.b.angularVelocity + dx / d * .2); continue; }
+      if (mega) { if (o.mon && d < (tough ? 120 : 210)) knock(o, 'boom'); else if (!o.mon && o.kind !== 'H' && d < 135) { bombs.push([o, d / 30 | 0]); continue; } const k = (1 - d / 360) * power * (tough && o.mon && !o.out ? .1 : 1), v = o.b.velocity; Body.setVelocity(o.b, { x: v.x + dx / d * k, y: v.y + dy / d * k - k * .5 }); Body.setAngularVelocity(o.b, o.b.angularVelocity + dx / d * .2); continue; }
       if (o.kind === 'I' || o.kind === 'G' || (o.kind === 'W' && d < 80)) { smash(o); continue; }
       if (o.mon && d < 150) knock(o, 'boom'); if (o.pet && d < 170) hurt(o); if (o.gem && d < 90) { smash(o); continue; }
       const k = (1 - d / 260) * power * (o.kind === 'H' ? .45 : 1), v = o.b.velocity;
@@ -334,6 +335,7 @@ export function createSim(Matter, stage) {
         if (!it || it.gone) continue;
         if (it.pet) { const o = a === it.b ? b : a; if (o.label !== 'cushion' && v > (shot ? 3 : 6.5)) later.push(() => hurt(it)); continue; }
         if (it.gem || it.crown) continue;
+        if (it.mon && tough) { const o = a === it.b ? b : a; if (!o.deck && (shot ? v > 3 : o.isStatic ? v > 11 : v * o.mass > 90)) later.push(() => knock(it, 'hit')); continue; }
         if (it.mon) { if (v > (mega ? (ball ? 2 : 4.5) : ball ? 4 : 8.5) && !(a === it.b ? b : a).deck) later.push(() => knock(it, 'hit')); continue; }
         if (it.glue) {
           if (it.glue === 'stone' && shot?.type === 'h' && v > 5) { const pv = { ...shot.pv }; later.push(() => { smash(it); loosen(); Body.setVelocity(shot.body, { x: pv.x * .74, y: pv.y * .74 }); sim.used.add('무거운'); }); }

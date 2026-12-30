@@ -16,7 +16,7 @@ export const PRACTICE = [
 // 장치: ropes 밧줄에 매단 쇠구슬·폭탄, seesaws 시소, balloons 풍선 성, pads 트램펄린, mills 풍차, portals 순간이동 문, 성의 ice 얼음 바닥
 export const STAGES = [
   // 1 화약 성: 높이 쏜 검은 공으로 마루를 뚫고 화약
-  { mega: 1, aim: 'monster', gust: 1, gear: '화약 성', ammo: { n: 1, p: 1, e: 1 }, walls: [[810, 3]], castles: [{ x: 880, cell: 33, map: ['..R.....R.....R.....', '..aqqa..aqqa..aqqa..', '..aaaa..aaaa..aaaa..', 'aqaZ.aaaaaaaaaaZ.aqa', 'aaaa..aaaaaaaa..aaaa', '[------------------]', 'aaaawwwwwwwwwwwwaaaa', 'aqaZ.ww..Z...wwaZ.qa', 'aaaa..ww......ww.aaa', '[------------------]', 'wwwww..........wwwww', 'wwwwwB.B.B.B.B.wwwww'] }], note: '충돌과 폭발로 전해지는 힘' },
+  { mega: 1, tough: 1, aim: 'monster', gust: 1, gear: '화약 성', roofs: [[950, 8, 7]], ammo: { n: 1, p: 1, e: 1 }, walls: [[810, 3]], castles: [{ x: 880, cell: 33, map: ['..R.....R.....R.....', '..aqqa..aqqa..aqqa..', '..aaaa..aaaa..aaaa..', 'aqaZ.aaaaaaaaaaZ.aqa', 'aaaa..aaaaaaaa..aaaa', '[------------------]', 'aaaawwwwwwwwwwwwaaaa', 'aqaZ.ww..Z...wwaZ.qa', 'aaaa..ww......ww.aaa', '[------------------]', 'wwwww..........wwwww', 'wwwwwB.B.B.B.B.wwwww'] }], note: '충돌과 폭발로 전해지는 힘' },
   // 2 받침: 담 너머 마루 밑의 화약 기둥
   { mega: 1, aim: 'monster', gust: 1, gear: '받침', ammo: { n: 2, p: 1 }, walls: [[800, 5]], castles: [{ x: 900, cell: 33, map: ['..R.......R.....', '..Z.aaaa..Z.aa..', 'aqaaaaqqaaaaaqa.', '.Z.aaaZ.aaaZ.aa.', '[--------------]', '.P.aaaaaa..P....', '.P.aqqqqa..P....', '.B.aaaaaa..B....', '.aaaaaaaaaaaa...'] }], note: '받치는 힘이 사라지면 무너짐' },
   // 3 큰 바위: 줄을 끊어 담 안으로
