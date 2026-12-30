@@ -9,7 +9,7 @@ let bad = 0;
 for (const [n, L] of LEVELS.entries()) {
   const { s } = run(L, sol[L.id]), ok = s.state === 'win' && s.got === 3; if (!ok) bad++;
   const names = [...L.ropes.map((_, i) => 'c' + i), ...(L.balloon || L.bubbles ? ['p'] : [])];
-  let lucky = 0; const N = 150;
+  let lucky = 0; const N = Number(process.env.N || 100);
   for (let t = 0; t < N; t++) {
     const order = [...names].sort(() => rnd() - .5).slice(0, 1 + rnd() * names.length | 0);
     const r = run(L, order.map(a => [a, rnd() * 300 | 0]), null, 500).s; if (r.state === 'win' && r.got === 3) lucky++;

@@ -8,6 +8,7 @@ const band = (a, b, c, d, held) => ({ a: [a, b], b: [c, d], ...(held ? { held: t
 // 좌표는 배치 그림(800×500) 그대로 적고 아래에서 1.6배 한다. 's' 는 줄의 남는 길이 배수
 const S = (n, plans, T, o) => ({ n, plans, T, o });
 export const SPECS = [
+  S(2, ['c1 c0'], [150, 440], { c: [550, 210], ropes: [[350, 70], [750, 70]] }),
   S(3, ['c1 c0'], [614, 440], { c: [93, 135], ropes: [[300, 60], [30, 135]] }),
   S(4, ['c0 c1'], [665, 440], { c: [200, 90], ropes: [[200, 30], [430, 90, 1.25]] }),
   S(5, ['c1 c0 c2 c3', 'c1 c0 c3 c2', 'c0 c1 c3 c2', 'c3 c1 c0 c2'], [730, 440], { c: [400, 180], ropes: [[260, 60], [540, 60], [110, 210, 1.15], [690, 210, 1.15]] }),
@@ -21,7 +22,7 @@ export const SPECS = [
   S(13, ['c1 c0'], [220, 440], { c: [580, 180], ropes: [[400, 50], [730, 70]], walls: [[110, 260, 30, 240], [300, 260, 30, 240]], spikes: [[360, 470, 128]] }),
   S(14, ['c0 c1'], [320, 440], { c: [400, 180], ropes: [[240, 60], [560, 60]], spikes: [[650, 470, 150]] }),
   S(15, ['c1 c0 c2 c3', 'c1 c0 c3 c2', 'c1 c0 c2'], [742, 440], { c: [80, 100], ropes: [[220, 60], [20, 110], [420, 60, 1.1], [660, 70, 1.15]], spikes: [[220, 470, 420], [260, 20, 96, 1], [520, 20, 96, 1]] }),
-  S(16, ['c0'], [400, 60], { c: [400, 400], ropes: [[400, 480]], bands: [[270, 300, 530, 300, 1]] }),
+  S(16, ['c0 c1', 'c1 c0'], [120, 300], { c: [400, 370], ropes: [[400, 480], [600, 370]], bands: [[270, 300, 530, 300, 1]] }),
   S(17, ['c1 c0', 'c0 c1'], [720, 430], { c: [270, 325], ropes: [[270, 470], [60, 325]], bands: [[230, 260, 470, 260, 1]], walls: [[505, 350, 40, 150]] }),
   S(18, ['c1 c0'], [660, 440], { c: [110, 140], ropes: [[220, 40], [30, 140]], bands: [[190, 340, 330, 400]], walls: [[430, 360, 30, 140]] }),
   S(19, ['c1 c0'], [330, 130], { c: [60, 100], ropes: [[150, 40], [20, 100]], bands: [[60, 340, 200, 400], [500, 420, 640, 360]], spikes: [[260, 470, 180]] }),
@@ -107,6 +108,7 @@ export function make(spec, tries = 450) {
     for (const f of found.slice(0, 60)) {
       const level = { ...base, stars: f.stars, monster: f.monster };
       if (!three(level, f.plan)) continue;
+      if (f.plan.length > 1 && f.plan.some((_, i) => three(level, f.plan.filter((_, j) => j !== i)))) continue;
       const min = Math.min(...slack(level, f.plan).slice(names.length > 1 ? 1 : 0));
       const score = -Math.abs(Math.log(min / want)) * 300 - f.off - (min < .08 ? 1000 : 0);
       if (!best || score > best.score) best = { level, plan: f.plan, min, score, off: f.off };

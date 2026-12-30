@@ -63,7 +63,7 @@ export async function mount(root, ctx) {
   // 끊은 판만 기록한다. 중간에 나가거나 다시 하면 '중단'으로 남는다
   function save(result) {
     if (saved || !sim.cuts) return; saved = true;
-    const won = result === 'win', st = won ? sim.got : 0, n = tried() + 1;
+    const won = result === 'win', st = sim.got, n = tried() + 1;
     const line = [num() + '단계', won || ctx.data.stages[level.id]?.ok ? '해결' : '미해결', n + '번', level.problem, level.force, won ? level.how : '', '', '', '', '', '', ''].join(' | ');
     ctx.record({ s: level.id, r: result, st, sc: won ? 4 + st * 12 : 0, d: Math.round(spent), l: leaves, sh: `끊기 ${sim.cuts}, 별 ${sim.got}` }, {}, [line]);
   }
@@ -72,12 +72,12 @@ export async function mount(root, ctx) {
     end?.remove(); end = null; sim = createSim(level); sparks = []; trail = []; endAt = 0; saved = false; spent = 0; leaves = 0; back.textContent = num() + '단계'; tip.textContent = level.hint || ''; hint.hidden = !level.hint || tried() > 0;
   }
   function finish() {
-    const stars = el('div', 'stars'); for (let i = 0; i < sim.got; i++) stars.append(el('i', '', '★')); stars.append('★'.repeat(3 - sim.got));
-    const next = LEVELS[num()], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', '다시'), go = next && el('button', 'main', '다음');
+    const all = sim.got === 3, stars = el('div', 'stars'); for (let i = 0; i < sim.got; i++) stars.append(el('i', '', '★')); stars.append('★'.repeat(3 - sim.got));
+    const next = all && LEVELS[num()], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', '다시'), go = next && el('button', 'main', '다음');
     out.onclick = () => openMap(); again.onclick = () => restart();
     if (go) go.onclick = () => { level = next; restart(); };
-    end = el('div', 'end', stars, el('h2', '', '성공!'), el('div', 'btns', out, again, ...(go ? [go] : [])));
-    [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .1, .22));
+    end = el('div', 'end', stars, el('h2', '', all ? '성공!' : '별 3개를 모두 먹어야 통과'), el('div', 'btns', out, again, ...(go ? [go] : [])));
+    if (all) [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .1, .22));
     box.append(end);
   }
 
@@ -144,7 +144,7 @@ export async function mount(root, ctx) {
       if (e.t === 'ride') tone(600, 0, .15);
       if (e.t === 'star') { burst(e.x, e.y, '#f5a623', 6); tone(880 + sim.got * 180, 0, .2); }
       if (e.t === 'cut') { burst(e.x, e.y, '#c9945a', 4); tone(240, 0, .08, 'square', .08); }
-      if (e.t === 'eat') { tone(392, 0, .12); tone(330, .12, .12); endAt = sim.time; burst(...level.monster, '#ff8fab', 8); save('win'); }
+      if (e.t === 'eat') { tone(392, 0, .12); tone(330, .12, .12); endAt = sim.time; burst(...level.monster, '#ff8fab', 8); save(sim.got === 3 ? 'win' : 'fail'); }
       if (e.t === 'miss') { endAt = sim.time; save('fail'); }
     }
     // 더 할 수 있는 것이 없는 채 오래 멈춰 있으면 처음부터
