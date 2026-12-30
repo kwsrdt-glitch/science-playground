@@ -51,7 +51,7 @@ export async function mount(root, ctx) {
   const box = el('div', 'g1'), bg = el('div', 'bg'), cv = el('canvas'), top = el('div', 'top'), ammoEl = el('div', 'ammo'), tip = el('div', 'tip'), aimEl = el('div', 'aim');
   box.append(bg, cv, top, ammoEl, tip, aimEl); root.append(box);
   const g = cv.getContext('2d');
-  let k = 1, ox = 0, oy = 0, dpr = 1, dead = false;
+  let k = 1, ox = 0, oy = 0, dpr = 1, dead = false, low = ctx.store.get('low', false), lag = 0;
   let st = null, sim = null, ammo = {}, type = 'n', shots = [], aim = null, parts = [], booms = [], shake = 0, over = 0, dirty = true;
   let active = 0, leaves = 0, meter = null, foes = null, veil = null, floats = [], combo = null, slow = 0, slowAt = 0, punch = 0, flash = 0, gustDue = false, tease = 0, finger = false, sound = ctx.store.get('sound', false), ac;
 
@@ -97,7 +97,7 @@ export async function mount(root, ctx) {
   // ── 화면 ──
   function size() {
     const r = box.getBoundingClientRect(); if (!r.width) return;
-    dpr = Math.min(devicePixelRatio || 1, (st?.mega ? 1000 : 1400) / r.width); cv.width = r.width * dpr; cv.height = r.height * dpr;
+    dpr = Math.min(devicePixelRatio || 1, (low ? 800 : st?.mega ? 1000 : 1400) / r.width); cv.width = r.width * dpr; cv.height = r.height * dpr;
     k = Math.min(r.width / W, r.height / H); ox = (r.width - W * k) / 2; oy = r.height - H * k; dirty = true;
     ammoEl.style.cssText = `--cx:${ox + (PIVOT.x - 6) * k}px;--lx:${ox + (PIVOT.x - 92) * k}px;top:${oy + (GY + 10) * k}px`; // 바퀴 바로 아래
     // 배경 땅과 물리 땅의 높이를 맞춘다
@@ -242,7 +242,7 @@ export async function mount(root, ctx) {
 
   // ── 그리기 ──
   const MEGAPARTS = 200, MAXPARTS = 110; // 저사양 태블릿: 파편 수를 묶어 둔다
-  const spray = (n, f) => { for (let i = 0; i < n && parts.length < (st?.mega ? MEGAPARTS : MAXPARTS); i++) parts.push(f(i)); };
+  const spray = (n, f) => { for (let i = 0; i < n && parts.length < (low ? MAXPARTS * .7 : st?.mega ? MEGAPARTS : MAXPARTS); i++) parts.push(f(i)); };
   const rnd = n => (Math.random() - .5) * n;
   const say2 = (text, x, y, size = 34, color = '#fff', t = 46) => floats.push({ text, x, y, size, color, t, max: t });
   // 큰 충돌에서 잠깐 느려지고 화면이 살짝 당겨진다. 연달아 걸리지 않게 사이를 둔다
@@ -402,7 +402,9 @@ export async function mount(root, ctx) {
   function loop(t) {
     if (dead) return; requestAnimationFrame(loop);
     if (document.hidden) { last = 0; return; }
-    const dt = Math.min(t - (last || t), 80); acc += slow > 0 ? dt * .22 : dt; slow -= dt; last = t; let busy = false;
+    const dt = Math.min(t - (last || t), 80);
+    // 움직이는 동안 느린 화면(초당 22장 아래)이 쌓이면 가벼운 화면으로 바꾼다
+    if (!low && sim?.balls.length + parts.length > 0) { lag = dt > 45 ? lag + 1 : Math.max(0, lag - .25); if (lag > 12) { low = true; ctx.store.set('low', true); size(); } } acc += slow > 0 ? dt * .22 : dt; slow -= dt; last = t; let busy = false;
     while (acc >= 1000 / 60) { acc -= 1000 / 60; if (sim && !veil) { if (sim.live && !veil) { step(); busy = true; } else if (shots.length && (sim.balls.length || parts.length || booms.length || floats.length || tease || combo?.t || shake > .5 || !sim.settled() || (!over && (sim.wonAt || !left())))) { step(); busy = true; } else active++; } }
     if (busy || dirty || ((finger || sim?.wind || st?.aim) && !veil)) { draw(); dirty = false; } // 멈춰 있을 때는 그리지 않아 배터리를 아낀다
   }
