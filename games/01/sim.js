@@ -35,21 +35,22 @@ export function createSim(Matter, stage) {
   const world = stage.world || 'earth';
   const engine = Engine.create({ positionIterations: 10, velocityIterations: 6 });
   engine.gravity.y = GRAVITY[world];
-  const sim = { engine, blocks: [], statics: [], balls: [], events: [], time: 0, hits: 0, boomed: 0 };
+  const sim = { engine, blocks: [], statics: [], balls: [], events: [], time: 0, hits: 0, boomed: 0,
+    props: [], ropes: [], balloons: [], seesaws: [], pads: [], mills: [], portals: [], used: new Set() };
   const bombs = [];
   const add = b => (Composite.add(engine.world, b), b);
   add(Bodies.rectangle(W / 2, GY + 100, 6000, 200, { isStatic: true, friction: 1, label: 'ground' }));
 
-  function rock(x, y) {
-    const b = add(Bodies.rectangle(x, y, S, S, { isStatic: true, friction: .9, label: 'rock' }));
-    sim.statics.push({ b, w: S, h: S });
+  function rock(x, y, ice) {
+    const b = add(Bodies.rectangle(x, y, S, S, { isStatic: true, friction: ice ? .004 : .9, label: 'rock' }));
+    sim.statics.push({ b, w: S, h: S, ice });
   }
   for (const [x, n] of stage.walls || []) for (let i = 0; i < n; i++) rock(x, GY - S / 2 - i * S);
   // 지붕: x부터 가로로 n칸, 바닥에서 level칸 높이 (동굴 입구 모양)
   for (const [x, n, level] of stage.roofs || []) for (let i = 0; i < n; i++) rock(x + i * S, GY - S / 2 - level * S);
 
   // 조각을 위에서 떨어뜨리듯 아래에 있는 것 위에 얹는다. 높이가 서로 달라도 빈틈이 생기지 않는다.
-  const placed = []; // [왼쪽, 오른쪽, 윗면]
+  let placed = []; // [왼쪽, 오른쪽, 윗면]
   function block(kind, left, w, floor) {
     const o = KIND[kind], h = o.h, x = left + w / 2;
     const bottom = Math.min(floor, ...placed.filter(p => p[0] < left + w - 2 && p[1] > left + 2).map(p => p[2]));
@@ -62,10 +63,9 @@ export function createSim(Matter, stage) {
     const it = { b, kind, w, h, oy, home: { x: b.position.x, y: b.position.y }, gone: false };
     b.item = it; sim.blocks.push(it); placed.push([left, left + w, bottom - h]);
   }
-  for (const c of stage.castles) {
-    const cols = Math.max(...c.map.map(r => r.length));
-    let floor = GY;
-    if (c.base) { for (let i = 0; i < cols; i++) for (let j = 0; j < c.base; j++) rock(c.x + S * (i + .5), GY - S / 2 - j * S); floor -= c.base * S; }
+  function castle(c, floor = GY) {
+    placed = []; const cols = Math.max(...c.map.map(r => r.length));
+    if (c.base) { for (let i = 0; i < cols; i++) for (let j = 0; j < c.base; j++) rock(c.x + S * (i + .5), GY - S / 2 - j * S, c.ice && j === c.base - 1); floor -= c.base * S; }
     for (const row of [...c.map].reverse()) {
       for (let i = 0; i < row.length; i++) {
         const ch = row[i], left = c.x + S * i;
@@ -74,6 +74,73 @@ export function createSim(Matter, stage) {
       }
     }
   }
+  for (const c of stage.castles || []) castle(c);
+
+  // ── 장치 ──
+  // 던져지거나 매달린 것: ball 쇠구슬, B 폭탄
+  function prop(kind, x, y, r = 36) {
+    const b = add(kind === 'B' ? Bodies.rectangle(x, y, 58, 58, { frictionAir: .004, friction: .6, label: 'prop' }) : Bodies.circle(x, y, r, { frictionAir: .006, friction: .4, restitution: .1, label: 'prop' }));
+    Body.setMass(b, kind === 'B' ? 6 : 60);
+    const o = { b, kind, r: kind === 'B' ? 29 : r, gone: false }; b.prop = o; sim.props.push(o); return o;
+  }
+  // 밧줄: 포탄이 스치면 끊어진다. [x, y]에 매달고 길이 len
+  for (const r of stage.ropes || []) {
+    const o = prop(r.kind || 'ball', r.x, r.y + r.len + (r.kind === 'B' ? 29 : r.r || 36), r.r);
+    const c = Matter.Constraint.create({ pointA: { x: r.x, y: r.y }, bodyB: o.b, pointB: { x: 0, y: -o.r }, length: r.len, stiffness: .9, damping: .05 });
+    Composite.add(engine.world, c); sim.ropes.push({ c, o, x: r.x, y: r.y, cut: false });
+  }
+  const knot = r => { const p = r.o.b.position, a = r.o.b.angle; return { x: p.x + Math.sin(a) * r.o.r, y: p.y - Math.cos(a) * r.o.r }; };
+  sim.knot = knot;
+  // 시소: 오른쪽(들린 쪽)을 치면 왼쪽에 얹힌 것이 날아간다. 세게 칠수록 멀리
+  const TILT = .3;
+  for (const q of stage.seesaws || []) {
+    const len = q.len || 300, y = GY - 62, b = add(Bodies.rectangle(q.x, y, len, 20, { isStatic: true, friction: .6, label: 'seesaw' })), o = prop(q.kind || 'ball', q.x, y, 28);
+    Body.setAngle(b, -TILT); Body.setStatic(o.b, true);
+    const d = len / 2 - 34; Body.setPosition(o.b, { x: q.x - Math.cos(TILT) * d, y: y + Math.sin(TILT) * d - 10 - o.r }); Body.setAngle(o.b, o.kind === 'B' ? -TILT : 0);
+    const w = { b, o, x: q.x, y, len, to: q.to, t: -1 }; b.seesaw = w; sim.seesaws.push(w);
+  }
+  // 풍선 성: 풍선이 하나만 남으면 기울고, 모두 터지면 떨어진다
+  for (const q of stage.balloons || []) {
+    const cols = Math.max(...q.map.map(r => r.length)), w = cols * S + 30, x = q.x + cols * S / 2, b = add(Bodies.rectangle(x, q.y + 12, w, 24, { density: .002, friction: .8, label: 'deck' }));
+    Body.setStatic(b, true); castle(q, q.y);
+    const n = q.n || 2, d = { b, w, left: n };
+    for (let i = 0; i < n; i++) { const off = n === 1 ? 0 : (i / (n - 1) - .5) * (w - 24); sim.balloons.push({ d, off, x: x + off, y: q.y - (q.up || 330), r: q.r || 46, sway: q.sway || 0, i, popped: false, c: i }); }
+    (sim.decks ||= []).push(d);
+  }
+  const balloonAt = b => ({ x: b.x + b.sway * Math.sin(sim.time / 45 + b.i * 2), y: b.y + b.sway * .4 * Math.cos(sim.time / 60 + b.i) });
+  sim.balloonAt = balloonAt;
+  function pop(b) {
+    if (b.popped) return; b.popped = true; sim.used.add('풍선'); const p = balloonAt(b); sim.events.push({ t: 'pop', ...p, c: b.c });
+    const rest = sim.balloons.filter(o => o.d === b.d && !o.popped);
+    if (rest.length > 1) return;
+    if (b.d.b.isStatic) Body.setStatic(b.d.b, false);
+    if (b.d.c) { Composite.remove(engine.world, b.d.c); b.d.c = null; }
+    if (rest.length) { const o = rest[0]; b.d.c = Matter.Constraint.create({ pointA: { x: o.x, y: o.y }, bodyB: b.d.b, pointB: { x: o.off, y: -12 }, stiffness: .5, damping: .1 }); Composite.add(engine.world, b.d.c); }
+  }
+  // 트램펄린: 닿은 포탄을 그대로 튕겨 낸다
+  for (const q of stage.pads || []) { const b = add(Bodies.rectangle(q.x, q.y, q.w || 150, 22, { isStatic: true, label: 'pad' })); Body.setAngle(b, (q.a || 0) * Math.PI / 180); const o = { b, w: q.w || 150, a: q.a || 0, t: 0 }; b.pad = o; sim.pads.push(o); }
+  // 풍차: 날개 네 개가 계속 돈다
+  for (const q of stage.mills || []) { const len = q.len || 150, bs = [0, 1].map(() => add(Bodies.rectangle(q.x, q.y, len * 2, 26, { isStatic: true, label: 'mill' }))); sim.mills.push({ bs, x: q.x, y: q.y, len, v: q.v || .016 }); }
+  // 순간이동 문: 들어간 빠르기 그대로 to 에서 dir 방향으로 나온다
+  for (const q of stage.portals || []) sim.portals.push({ ...q });
+  sim.live = !!(sim.mills.length || sim.balloons.some(b => b.sway));
+  function machines() {
+    for (const m of sim.mills) m.bs.forEach((b, i) => Body.setAngle(b, sim.time * m.v + i * Math.PI / 2));
+    for (const o of sim.pads) if (o.t) o.t--;
+    for (const w of sim.seesaws) if (w.t >= 0 && w.t < 8) { w.t++; Body.setAngle(w.b, -TILT + 2 * TILT * w.t / 8); }
+    for (const s of sim.balls) {
+      const p = s.body.position; s.cool = Math.max(0, (s.cool || 0) - 1);
+      for (const r of sim.ropes) if (!r.cut && near(p, r, knot(r)) < s.r + 6) { r.cut = true; Composite.remove(engine.world, r.c); sim.used.add('밧줄'); sim.events.push({ t: 'cut', x: p.x, y: p.y }); }
+      for (const b of sim.balloons) if (!b.popped) { const q = balloonAt(b); if (Math.hypot(p.x - q.x, p.y - q.y) < b.r + s.r - 4) pop(b); }
+      for (const q of sim.portals) if (!s.cool && Math.hypot((p.x - q.x) * 1.5, p.y - q.y) < 62) {
+        const v = Math.max(9, s.body.speed), a = q.dir * Math.PI / 180; s.cool = 40; s.touched = false; s.age = Math.min(s.age, 60);
+        Body.setPosition(s.body, { x: q.to[0], y: q.to[1] }); Body.setVelocity(s.body, { x: v * Math.cos(a), y: -v * Math.sin(a) }); sim.used.add('문'); sim.events.push({ t: 'warp', x: q.x, y: q.y });
+      }
+      s.pv = { ...s.body.velocity };
+    }
+  }
+  const near = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t); };
+  const later = []; // 충돌 계산이 끝난 뒤에 할 일
   const bodies = () => sim.blocks.filter(k => !k.gone).map(k => k.b);
   // 블록은 재우지 않는다. 재우면 받침이 빠져도 공중에 멈춰 있다.
   let calm = 0;
@@ -85,16 +152,19 @@ export function createSim(Matter, stage) {
   }
   function boom(it) {
     if (it.gone) return;
+    sim.used.add('폭탄');
     const { x, y } = it.b.position;
     it.gone = true; Composite.remove(engine.world, it.b); sim.boomed++;
     sim.events.push({ t: 'boom', x, y });
+    for (const b of sim.balloons) { const p = balloonAt(b); if (Math.hypot(p.x - x, p.y - y) < 170) pop(b); }
+    for (const o of sim.props) if (!o.gone && o.kind === 'B' && Math.hypot(o.b.position.x - x, o.b.position.y - y) < 200) bombs.push([o, 9]);
     for (const o of sim.blocks) {
       if (o.gone) continue;
       const p = o.b.position, dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
       if (d > 230) continue;
       if (o.kind === 'B') { bombs.push([o, 9]); continue; }
       if (o.kind === 'I' || (o.kind === 'W' && d < 80)) { smash(o); continue; }
-      const k = (1 - d / 260) * 13 * (o.kind === 'H' ? .45 : 1), v = o.b.velocity;
+      const k = (1 - d / 260) * (it.home ? 13 : 19) * (o.kind === 'H' ? .45 : 1), v = o.b.velocity;
       Body.setVelocity(o.b, { x: v.x + dx / d * k, y: v.y + dy / d * k - k * .3 });
       Body.setAngularVelocity(o.b, o.b.angularVelocity + dx / d * .06);
     }
@@ -104,7 +174,11 @@ export function createSim(Matter, stage) {
       const va = a.isStatic ? { x: 0, y: 0 } : a.velocity, vb = b.isStatic ? { x: 0, y: 0 } : b.velocity;
       const v = Math.abs((va.x - vb.x) * c.normal.x + (va.y - vb.y) * c.normal.y);
       if (v < 1.5) continue;
-      const ball = a.shot || b.shot;
+      const shot = a.shot || b.shot, pr = a.prop || b.prop, other = shot && (a.shot ? b : a), ball = shot || (pr && !pr.b.isStatic ? { body: pr.b } : null);
+      if (shot && other.pad) { later.push(() => bounce(shot, other.pad)); continue; }
+      if (shot && other.seesaw && shot.body.position.x > other.seesaw.x && other.seesaw.t < 0 && shot.pv?.y > 1) { const w = other.seesaw; w.t = 0; later.push(() => fling(w, v)); }
+      if (shot && other.label === 'mill') sim.used.add('풍차');
+      if (pr?.kind === 'B' && v > (shot ? 2 : 3)) bombs.push([pr, 0]);
       if (ball) {
         ball.touched = true;
         if (a.item || b.item) sim.hits++;
@@ -119,6 +193,15 @@ export function createSim(Matter, stage) {
     }
   });
 
+  function bounce(s, o) {
+    const n = { x: Math.sin(o.b.angle), y: -Math.cos(o.b.angle) }, v = s.pv || s.body.velocity, d = v.x * n.x + v.y * n.y; if (d > 0) { n.x *= -1; n.y *= -1; }
+    const e = Math.abs(d), g = 1.0; Body.setVelocity(s.body, { x: v.x + n.x * e * (1 + g), y: v.y + n.y * e * (1 + g) }); s.touched = false; o.t = 12; sim.used.add('트램펄린'); sim.events.push({ t: 'boing', x: s.body.position.x, y: s.body.position.y });
+  }
+  function fling(w, v) {
+    const f = Math.max(.65, Math.min(1.1, v / 13)), o = w.o; if (o.gone) return;
+    Body.setStatic(o.b, false); Body.setMass(o.b, o.kind === 'B' ? 6 : 30); Body.setPosition(o.b, { x: o.b.position.x, y: o.b.position.y - 46 });
+    Body.setVelocity(o.b, { x: w.to[0] * f, y: -w.to[1] * f }); Body.setAngularVelocity(o.b, .08); sim.used.add('시소'); sim.events.push({ t: 'boing', x: o.b.position.x, y: o.b.position.y });
+  }
   function ballAt(type, p, r, mass) {
     const body = add(Bodies.circle(p.x, p.y, r, { frictionAir: 0, restitution: .3, friction: .5, label: 'ball' }));
     Body.setMass(body, mass);
@@ -146,11 +229,13 @@ export function createSim(Matter, stage) {
   };
   sim.step = () => {
     sim.time++; sim.sinceShot = (sim.sinceShot || 0) + 1;
+    machines();
     for (const s of sim.balls) {
       s.age++;
       if (!s.touched) { const v = s.body.velocity; Body.setVelocity(s.body, { x: v.x + windAccel(stage.wind, s.type), y: v.y }); }
     }
     Engine.update(engine, 1000 / 60);
+    for (const f of later.splice(0)) f();
     for (let i = bombs.length - 1; i >= 0; i--) if (bombs[i][1]-- <= 0) { const [it] = bombs.splice(i, 1)[0]; it.kind === 'B' ? boom(it) : smash(it); }
     const slow = world === 'moon' ? 2.2 : 1;
     sim.balls = sim.balls.filter(s => {
@@ -159,7 +244,7 @@ export function createSim(Matter, stage) {
       if (out) Composite.remove(engine.world, s.body);
       return !out;
     });
-    calm = !sim.balls.length && !bombs.length && bodies().every(b => b.speed < .25 && b.angularSpeed < .005) ? calm + 1 : 0;
+    calm = !sim.balls.length && !bombs.length && bodies().every(b => b.speed < .25 && b.angularSpeed < .005) && (sim.sinceShot > 420 || !sim.props.some(o => !o.gone && !o.b.isStatic && !sim.ropes.some(r => r.o === o && !r.cut) && o.b.speed > .5 && o.b.position.x < W + 100)) ? calm + 1 : 0;
   };
   sim.settled = () => !sim.balls.length && !bombs.length && (calm > 45 || sim.sinceShot > 60 * 12); // 잠깐 멈춘 것처럼 보여도 45스텝은 지켜본다
   // 무너진 정도(%): 부서졌거나 제자리에서 벗어난 블록의 비율

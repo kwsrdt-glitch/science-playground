@@ -1,31 +1,28 @@
-// 모든 단계를 자동으로 쏴 보며 별 기준(goal)을 정할 자료를 낸다: node tools/check-stages.mjs [단계id ...]
-//   한발 최대: 가장 잘 쏜 한 발 · 연속 최대: 포탄을 다 써서 얻은 비율(가장 좋은 발을 차례로 고름) · 제안: 별 1/2/3 기준
+// 난이도 확인: 아무렇게나 쏘는 사람이 포탄을 다 써서 깰 확률을 단계마다 잰다. node tools/check-stages.mjs [단계id ...]
+//   성공: goal[0] 이상 무너뜨린 판의 비율 · 별3: goal[2] 이상 · 최고: 나온 것 중 가장 많이 무너뜨린 비율과 그 방법 · 장치: 성공한 판 가운데 그 장치를 쓴 비율
 import { createRequire } from 'module';
 import { createSim } from '../games/01/sim.js';
 import { PRACTICE, STAGES } from '../games/01/stages.js';
 const Matter = createRequire(import.meta.url)('../vendor/matter-0.20.0.min.js');
 Matter.Common.logLevel = 0;
-const only = process.argv.slice(2);
-const settle = (m, t) => { let n = 0; do { m.step(); if (++n === 40 && t === 's') m.split(); } while (!m.settled() && n < 800); };
-const play = (s, shots) => { const m = createSim(Matter, s); for (const [a, p, t] of shots) { m.fire(a, p, t); settle(m, t); } return m; };
-const stable = s => { const m = createSim(Matter, s); for (let i = 0; i < 600; i++) m.step(); return m.ruin() === 0; };
-const GRID = []; for (let a = 0; a <= 80; a += 5) for (let p = 35; p <= 100; p += 5) GRID.push([a, p]);
-const down = x => Math.floor(x / 5) * 5;
+const only = process.argv.slice(2).filter(x => !x.startsWith('n=')), N = +(process.argv.find(x => x.startsWith('n=')) || 'n=150').slice(2);
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 for (const s of [...PRACTICE, ...STAGES]) {
   if (only.length && !only.includes(s.id)) continue;
-  const left = { ...(s.ammo || { n: 2 }) };
-  let shots = [], best = 0, one = 0, hit = 0, total = 0;
-  while (Object.values(left).some(n => n)) {
-    let pick = null, score = -1;
-    for (const t in left) if (left[t]) for (const [a, p] of GRID) {
-      const m = play(s, [...shots, [a, p, t]]), r = m.ruin(); m.destroy();
-      if (!shots.length) { total++; if (r >= s.goal[0]) hit++; }
-      if (r > score) { score = r; pick = [a, p, t]; }
+  const still = createSim(Matter, s); for (let i = 0; i < 900; i++) still.step(); const bad = still.ruin();
+  let win = 0, star = 0, best = -1, how = ''; const used = {}, all = [];
+  for (let i = 0; i < N; i++) {
+    const m = createSim(Matter, s), left = Object.entries(s.ammo || { n: 3 }).flatMap(([t, n]) => Array(n).fill(t)), log = [];
+    while (left.length && m.ruin() < s.goal[2]) {
+      const t = left.splice(rnd() * left.length | 0, 1)[0], a = Math.round(rnd() * 85), p = Math.round(30 + rnd() * 70), wait = m.live ? rnd() * 200 | 0 : 0, cut = 15 + rnd() * 45 | 0;
+      for (let j = 0; j < wait; j++) m.step();
+      m.fire(a, p, t); log.push(`${t}${a}/${p}${wait ? '@' + wait : ''}`);
+      let n = 0; do { m.step(); if (++n === cut && t === 's') m.split(); } while (!m.settled() && n < 900);
     }
-    if (!shots.length) one = score;
-    shots.push(pick); left[pick[2]]--; best = Math.max(best, score);
-    if (best >= 95) break;
+    const r = m.ruin(); all.push(r); if (r > best) { best = r; how = log.join(' '); }
+    if (r >= s.goal[0]) { win++; for (const u of m.used) used[u] = (used[u] || 0) + 1; } if (r >= s.goal[2]) star++;
+    m.destroy();
   }
-  const g3 = Math.max(40, Math.min(90, down(best - 3))), goal = [Math.max(30, g3 - 30), Math.max(35, g3 - 15), g3];
-  console.log(s.id.padEnd(4), stable(s) ? '' : '불안정!', `블록 ${createSim(Matter, s).blocks.length} 한발 최대 ${one}% 연속 최대 ${best}% 한 발로 별1 ${(100 * hit / total).toFixed(1)}% 제안 [${goal}] 지금 [${s.goal}] ${s.goal[2] <= best ? '' : '별3 불가!'} 풀이 ${shots.map(([a, p, t]) => t + a + '/' + p).join(' ')}`);
+  all.sort((a, b) => a - b); const pc = q => all[Math.floor(q * (N - 1))];
+  console.log(s.id.padEnd(4), bad ? `불안정 ${bad}%!` : '', `성공 ${Math.round(100 * win / N)}% 별3 ${Math.round(100 * star / N)}% [${s.goal}] 분포 ${pc(.5)}/${pc(.75)}/${pc(.9)}/${pc(.97)} 최고 ${best}% (${how}) 장치 ${Object.entries(used).map(([k, v]) => k + Math.round(100 * v / win) + '%').join(' ')}`);
 }

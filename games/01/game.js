@@ -5,7 +5,10 @@ import { digest, sentences } from './facts.js';
 const here = f => new URL(f, import.meta.url).href;
 const ALL = [...PRACTICE, ...STAGES], ID = Object.fromEntries([...ALL, BONUS].map(s => [s.id, s]));
 const WORLD = { earth: '지구', moon: '달', jupiter: '목성' }, SCORE = [0, 20, 30, 40];
-const IMG = { barrel: 'barrel', carriage: 'carriage', W: 'wood', A: 'wall', N: 'window', D: 'door', H: 'stone', P: 'pillar', M: 'battlement', R: 'roof-red', U: 'roof-blue', I: 'ice', B: 'bomb', '=': 'beam', rock: 'rock', n: 'ball-n', h: 'ball-h', s: 'ball-s' };
+const IMG = { barrel: 'barrel', carriage: 'carriage', W: 'wood', A: 'wall', N: 'window', D: 'door', H: 'stone', P: 'pillar', M: 'battlement', R: 'roof-red', U: 'roof-blue', I: 'ice', B: 'bomb', '=': 'beam', rock: 'rock', n: 'ball-n', h: 'ball-h', s: 'ball-s',
+  rope: 'rope', iron: 'iron', balloon: 'balloon', pad: 'trampoline', blades: 'mill-blades', tower: 'mill-tower', base: 'seesaw-base', plank: 'plank', pin: 'portal-in', pout: 'portal-out' };
+// 새 장치가 처음 나올 때 한 줄 안내
+const GEAR = { '폭탄': '폭탄 상자: 맞히면 폭발', '밧줄': '밧줄을 맞히면 끊어짐', '얼음 바닥': '미끄러운 얼음 바닥', '시소': '시소의 들린 쪽 맞히기', '바람': '바람 방향: 날리는 나뭇잎', '풍선': '풍선 터뜨리기', '트램펄린': '트램펄린: 닿으면 튕김', '풍차': '도는 날개 사이로', '갈라지는 포탄': '초록 포탄: 날아갈 때 화면 톡 → 3개', '순간이동 문': '파란 문으로 들어가면 주황 문으로' };
 const DUST = { W: ['#d9a86c', '#a9744a'], S: ['#b8bfcb', '#8b93a3'], I: ['#dff3fc', '#9fd3ee'], '=': ['#d9a86c', '#a9744a'] };
 let assets;
 function loadAssets() {
@@ -37,7 +40,7 @@ export async function mount(root, ctx) {
 
   const info = id => data.stages[id] || { b: 0, sc: 0, c: 0, f: 0, ok: 0 };
   const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
-  const unlocked = s => { if (s === BONUS) return !!info('s14').ok; const i = ALL.indexOf(s); return i === 0 || !!info(ALL[i - 1].id).ok || !!info(s.id).ok; };
+  const unlocked = s => { if (ctx.demo) return true; if (s === BONUS) return !!info('s14').ok; const i = ALL.indexOf(s); return i === 0 || !!info(ALL[i - 1].id).ok || !!info(s.id).ok; };
 
   // ── 소리 (기본 꺼짐) ──
   function noise(dur, freq, vol) {
@@ -101,7 +104,7 @@ export async function mount(root, ctx) {
     closeVeil(); stopStage(); st = s; sim = createSim(M, s); over = 0; shots = []; parts = []; booms = []; active = leaves = 0;
     ammo = { ...(s.ammo || { n: Infinity }) }; type = Object.keys(ammo)[0];
     bg.style.backgroundImage = `url(${here(`img/bg-${s.world || 'earth'}.webp`)})`; box.classList.toggle('dark', s.world === 'moon');
-    hud(); say(s.hint || (s === BONUS ? '최대한 무너뜨리기' : ammo.s ? '초록 포탄: 날아갈 때 화면 톡 → 3개' : s.no === 1 ? `${s.goal[0]}% 이상 무너뜨리기` : ''));
+    hud(); say(s.hint || (s === BONUS ? '최대한 무너뜨리기' : GEAR[s.gear] || (s.no === 1 ? `${s.goal[0]}% 이상 무너뜨리기` : '')));
     if (s.id === 'p1' && !info('p1').ok) { finger = true; place('당겨서 놓기'); }
   }
   let sayT; function say(t) { clearTimeout(sayT); tip.textContent = t; tip.style.opacity = t ? 1 : 0; if (t && !st?.hint) sayT = setTimeout(() => tip.style.opacity = 0, 3500); }
@@ -203,6 +206,7 @@ export async function mount(root, ctx) {
       if (e.t === 'break') { const c = DUST[e.kind] || DUST.W; for (let i = 0; i < 9; i++) parts.push({ x: e.x, y: e.y, vx: (Math.random() - .5) * 9, vy: -Math.random() * 7, r: 4 + Math.random() * 8, a: Math.random() * 6, c: c[i % 2], t: 45 }); noise(.15, e.kind === 'I' ? 6000 : 1500, .3); }
       if (e.t === 'boom') { booms.push({ x: e.x, y: e.y, t: 0 }); shake = 14; noise(.7, 350, 1); }
       if (e.t === 'split') noise(.1, 3000, .2);
+      if (e.t === 'pop' || e.t === 'cut' || e.t === 'warp' || e.t === 'boing') { const c = e.t === 'pop' ? ['#e8453c', '#ff8a80'] : e.t === 'cut' ? ['#c99a55', '#8a6130'] : ['#bfe6ff', '#ffffff']; for (let i = 0; i < 10; i++) parts.push({ x: e.x, y: e.y, vx: (Math.random() - .5) * 8, vy: -Math.random() * 6, r: 4 + Math.random() * 6, a: Math.random() * 6, c: c[i % 2], t: 36 }); noise(.12, e.t === 'pop' ? 5000 : e.t === 'warp' ? 2400 : 900, .35); }
       if (e.t === 'hit' && e.v > 5) { shake = Math.max(shake, Math.min(8, e.v * .5)); if (parts.length < 80) for (let i = 0; i < 4; i++) parts.push({ x: e.x, y: e.y, vx: (Math.random() - .5) * 5, vy: -Math.random() * 3, r: 5, a: 0, c: '#ffffff', t: 22 }); noise(.12, 800, Math.min(.5, e.v / 25)); }
     }
   }
@@ -210,7 +214,7 @@ export async function mount(root, ctx) {
     active++; sim.step(); effects();
     for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += .3; p.a += .15; p.t--; } parts = parts.filter(p => p.t > 0);
     for (const b of booms) b.t++; booms = booms.filter(b => b.t < 26); shake *= .86; recoil *= .85; if (snap && --snap.t <= 0) snap = null;
-    if (over || !shots.length) return;
+    if (over || !shots.length) { if (sim.live) dirty = true; return; }
     // 성공하면 무너지는 모습을 잠깐 보여 주고, 실패는 모두 멈춘 뒤에 정한다
     // 별 3개 목표를 넘기면 바로, 아니면 포탄을 다 쓰고 모두 멈춘 뒤에 끝낸다
     gauge();
@@ -255,6 +259,18 @@ export async function mount(root, ctx) {
       g.fillStyle = ['#8cbf6a', '#b9cf63', '#e0b45c'][i % 3]; g.beginPath(); g.ellipse(x + Math.sign(w) * 8, y, 9, 4.5, t * w + i, 0, 7); g.fill();
     }
   }
+  // 장치 그리기. 뒤에 있는 것(받침·탑·문·줄)부터
+  function gears() {
+    for (const m of sim.mills) { g.globalAlpha = .6; g.drawImage(img.tower, m.x - 56, m.y - 34, 112, GY - m.y + 34); g.globalAlpha = 1; }
+    for (const q of sim.portals) { g.drawImage(img.pin, q.x - 43, q.y - 62, 86, 124); g.drawImage(img.pout, q.to[0] - 43, q.to[1] - 62, 86, 124); }
+    for (const o of sim.pads) { const p = o.b.position, h = o.w * .38; if (p.y < GY - 40) { g.save(); g.translate(p.x + 26, (p.y + GY) / 2); g.rotate(Math.PI / 2); g.drawImage(img.plank, -(GY - p.y) / 2, -11, GY - p.y, 22); g.restore(); } g.save(); g.translate(p.x, p.y); g.rotate(o.b.angle); g.scale(1, 1 - (o.t / 12) * .12); g.drawImage(img.pad, -o.w * .52, -h * .2, o.w * 1.04, h); g.restore(); }
+    for (const w of sim.seesaws) { g.drawImage(img.base, w.x - 46, w.y - 8, 92, GY - w.y + 8); spr(img.plank, w.b.position.x, w.b.position.y, w.len, 28, w.b.angle); }
+    for (const r of sim.ropes) { const seg = (ax, ay, bx, by) => { const l = Math.hypot(bx - ax, by - ay); g.save(); g.translate(ax, ay); g.rotate(-Math.atan2(bx - ax, by - ay)); g.drawImage(img.rope, -6, 0, 12, l); g.restore(); };
+      seg(r.x, -40, r.x, r.y); if (r.cut) seg(r.x, r.y, r.x, r.y + 26); else { const k = sim.knot(r); seg(r.x, r.y, k.x, k.y); } }
+    for (const b of sim.balloons) if (!b.popped) { const q = sim.balloonAt(b), p = b.d.b.position, a = b.d.b.angle; g.strokeStyle = '#6b5436'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(p.x + Math.cos(a) * b.off + Math.sin(a) * 12, p.y + Math.sin(a) * b.off - Math.cos(a) * 12); g.lineTo(q.x, q.y + b.r * 1.3); g.stroke(); g.drawImage(img.balloon, q.x - b.r, q.y - b.r * 1.1, b.r * 2, b.r * 2.65); }
+    for (const d of sim.decks || []) spr(img.plank, d.b.position.x, d.b.position.y, d.w, 26, d.b.angle);
+    for (const o of sim.props) if (!o.gone) { const p = o.b.position; if (o.kind === 'B') spr(img.B, p.x, p.y, 60, 60, o.b.angle); else { const h = o.r * 2 * 170 / 130, a = o.b.angle, dy = -(h / 2 - o.r); spr(img.iron, p.x - Math.sin(a) * dy, p.y + Math.cos(a) * dy, o.r * 2, h, a); } }
+  }
   function draw() {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); if (!sim) return;
     const q = shake > .5 ? shake : 0, d = dpr * k; g.setTransform(d, 0, 0, d, ox * dpr + (Math.random() - .5) * q * d, oy * dpr + (Math.random() - .5) * q * d);
@@ -264,11 +280,13 @@ export async function mount(root, ctx) {
     shade(176, 92);
     for (const s of sim.statics) if (s.b.position.y > GY - S) shade(s.b.position.x, s.w * .65);
     for (const b of sim.blocks) if (!b.gone && b.b.position.y > GY - S) shade(b.b.position.x, b.w * .65);
-    for (const s of sim.statics) spr(img.rock, s.b.position.x, s.b.position.y, s.w, s.h);
+    gears(); // 밧줄이 바위 뒤에서 내려오도록 먼저
+    for (const s of sim.statics) spr(s.ice ? img.I : img.rock, s.b.position.x, s.b.position.y, s.w, s.h);
     for (const b of sim.blocks) if (!b.gone) { const a = b.b.angle; spr(img[b.kind], b.b.position.x - Math.sin(a) * b.oy, b.b.position.y + Math.cos(a) * b.oy, b.w, b.h, a); } // 지붕은 무게중심이 그림 가운데보다 아래
     const w = st.wind || 0;
     if (w) breeze(w);
     for (const b of sim.balls) spr(img[b.type], b.body.position.x, b.body.position.y, b.r * 2, b.r * 2, b.body.angle);
+    for (const m of sim.mills) spr(img.blades, m.x, m.y, m.len * 2.06, m.len * 2.06, sim.time * m.v); // 날개는 포탄보다 앞
     // 포신은 조준 방향을 따라 돌고, 쏘면 뒤로 밀렸다가 돌아온다.
     const rad = facing() * Math.PI / 180, back = recoil * 26, bx = -Math.cos(rad) * back, by = Math.sin(rad) * back * .3;
     const flip = Math.cos(rad) < 0 ? -1 : 1, tilt = flip < 0 ? 180 - facing() : facing(); // 왼쪽으로 쏠 때는 대포를 뒤집는다
@@ -291,10 +309,10 @@ export async function mount(root, ctx) {
     if (dead) return; requestAnimationFrame(loop);
     if (document.hidden) { last = 0; return; }
     acc += Math.min(t - (last || t), 80); last = t; let busy = false;
-    while (acc >= 1000 / 60) { acc -= 1000 / 60; if (sim && !veil) { if (shots.length && (sim.balls.length || parts.length || booms.length || shake > .5 || !sim.settled() || (!over && (sim.wonAt || !left())))) { step(); busy = true; } else active++; } }
+    while (acc >= 1000 / 60) { acc -= 1000 / 60; if (sim && !veil) { if (sim.live && !veil) { step(); busy = true; } else if (shots.length && (sim.balls.length || parts.length || booms.length || shake > .5 || !sim.settled() || (!over && (sim.wonAt || !left())))) { step(); busy = true; } else active++; } }
     if (busy || dirty || ((finger || st?.wind) && !veil)) { draw(); dirty = false; } // 멈춰 있을 때는 그리지 않아 배터리를 아낀다
   }
   size(); requestAnimationFrame(loop);
-  const n = ALL.find(s => !info(s.id).ok); n === PRACTICE[0] ? play(n) : map();
+  const n = ALL.find(s => !info(s.id).ok); !ctx.demo && n === PRACTICE[0] ? play(n) : map();
   return { unmount() { abandon(); dead = true; ro.disconnect(); clearTimeout(sayT); document.removeEventListener('visibilitychange', onHide); sim?.destroy(); ac?.close(); box.remove(); }, debug: { get sim() { return sim; }, play: id => play(ID[id]) } };
 }
