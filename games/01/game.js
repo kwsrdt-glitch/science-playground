@@ -117,9 +117,9 @@ export async function mount(root, ctx) {
     if (skip) top.append(btn('건너뛰기', () => { abandon(); commit(st.id, 'skip', [], 0, 0); next(); }));
     meter = null;
     if (st !== BONUS && st.no) {
-      const m = el('div', 'meter'), fill = el('u'); m.append(fill);
+      const m = el('div', 'meter'), fill = el('u'), num = el('b', '', '0%'); m.append(fill, num);
       const ticks = st.goal.map((g, i) => { const t = el('s'); t.innerHTML = STAR; t.style.left = g + '%'; t.title = `별 ${i + 1}개 ${g}%`; m.append(t); return t; });
-      m.setAttribute('role', 'progressbar'); m.setAttribute('aria-label', '떨어뜨림'); top.append(m); meter = { el: m, fill, ticks }; gauge();
+      m.setAttribute('role', 'progressbar'); m.setAttribute('aria-label', '떨어뜨림'); top.append(m); meter = { el: m, fill, num, ticks }; gauge();
     }
     // 남은 포탄: 대포 아래 작은 점. 쓴 것은 흐리게
     ammoEl.replaceChildren(...(st.ammo ? Object.entries(ammo).map(([t, n]) => { const b = btn('', () => { if (ammo[t]) { type = t; hud(); } }, t === type ? 'on' : ''), many = Object.keys(ammo).length > 1;
@@ -138,7 +138,7 @@ export async function mount(root, ctx) {
   }
   // 위쪽의 '떨어뜨림' 막대. 세 눈금이 별 기준
   function gauge() {
-    if (!meter || !sim) return; const r = sim.ruin(); meter.fill.style.width = r + '%'; meter.el.setAttribute('aria-valuenow', r);
+    if (!meter || !sim) return; const r = sim.ruin(); meter.fill.style.width = meter.num.textContent = r + '%'; meter.el.setAttribute('aria-valuenow', r);
     meter.ticks.forEach((t, i) => t.classList.toggle('on', r >= st.goal[i]));
   }
   function finish() {
