@@ -248,7 +248,7 @@ export async function mount(root, ctx) {
       if (e.t === 'break') { chunks(e, e.glue); const c = DUST[e.glue === 'ice' || e.kind === 'G' ? 'I' : e.kind] || DUST.S; spray(5, i => ({ x: e.x, y: e.y, vx: rnd(9), vy: -Math.random() * 7, r: 4 + Math.random() * 7, a: Math.random() * 6, c: c[i % 2], t: 42 })); noise(.18, e.glue === 'ice' || 'IG'.includes(e.kind) ? 7000 : 1500, .35); if (e.glue === 'ice' || e.kind === 'G') tone(2600 + rnd(900), 1500, .12, .08, 'triangle'); if (e.glue === 'stone') { shake = Math.max(shake, 11); hitstop(170, .035); } }
       if (e.t === 'boom') { booms.push({ x: e.x, y: e.y, t: 0 }); shake = 18; hitstop(260, .05); noise(.8, 320, 1); tone(120, 35, .5, .7); spray(12, i => ({ x: e.x, y: e.y, vx: rnd(24), vy: rnd(24), r: 6 + Math.random() * 8, a: 0, c: ['#ffd36b', '#f0855d', '#5b5560'][i % 3], t: 34 })); }
       if (e.t === 'split') noise(.1, 3000, .2);
-      if (e.t === 'clink') { spray(5, () => ({ x: e.x, y: e.y, vx: rnd(8), vy: -Math.random() * 5, r: 5, a: 0, c: '#ffffff', t: 24 })); say2(e.kind === 'ice' ? '챙!' : '퉁!', e.x, e.y - 34, 28, '#e8f3fb', 30); tone(e.kind === 'ice' ? 2300 : 420, e.kind === 'ice' ? 2100 : 200, .16, .2, 'triangle'); }
+      if (e.t === 'clink') { const c = DUST[e.kind === 'ice' ? 'I' : 'S']; spray(e.crack ? 11 : 4, i => ({ x: e.x, y: e.y, vx: rnd(10) - 2, vy: -Math.random() * 6, r: 5 + Math.random() * 6, a: Math.random() * 6, c: c[i % 2], t: 32 })); if (e.crack) { shake = Math.max(shake, 9); noise(.2, 1200, .5); } say2(e.kind === 'ice' ? '쩍!' : e.crack ? '쩌적!' : '퉁!', e.x, e.y - 34, 28, '#e8f3fb', 30); tone(e.kind === 'ice' ? 2300 : 420, e.kind === 'ice' ? 2100 : 200, .16, .2, 'triangle'); }
       if (e.t === 'ko') { say2(e.why === 'fall' ? '으악!' : '퍽!', e.x, e.y - 48, 36, '#ffe08a'); tone(1100, 260, .42, .25, 'sawtooth'); if (e.why !== 'fall') { shake = Math.max(shake, 9); hitstop(160, .03); } }
       if (e.t === 'poof') { spray(9, () => ({ x: e.x + rnd(30), y: e.y + rnd(20), vx: rnd(5), vy: -Math.random() * 3 - .5, r: 16 + Math.random() * 14, puff: 1, a: 0, c: '#ffffff', t: 30 })); noise(.16, 900, .4); }
       if (e.t === 'pop' || e.t === 'cut' || e.t === 'warp' || e.t === 'boing') { const c = e.t === 'pop' ? ['#e8453c', '#ff8a80'] : e.t === 'cut' ? ['#c99a55', '#8a6130'] : ['#bfe6ff', '#ffffff']; spray(10, i => ({ x: e.x, y: e.y, vx: rnd(8), vy: -Math.random() * 6, r: 4 + Math.random() * 6, a: Math.random() * 6, c: c[i % 2], t: 36 })); noise(.12, e.t === 'pop' ? 5000 : e.t === 'warp' ? 2400 : 900, .35); }
@@ -341,7 +341,7 @@ export async function mount(root, ctx) {
     for (const b of sim.blocks) if (!b.gone && b.b.position.y > GY - S) shade(b.b.position.x, b.w * .65);
     gears(); // 밧줄이 바위 뒤에서 내려오도록 먼저
     for (const s of sim.statics) spr(s.ice ? img.I : img.rock, s.b.position.x, s.b.position.y, s.w, s.h);
-    for (const b of sim.blocks) if (!b.gone && !b.mon) { const a = b.b.angle; spr(img.skin[b.glue || b.was]?.[b.kind] || img[b.kind], b.b.position.x - Math.sin(a) * b.oy, b.b.position.y + Math.cos(a) * b.oy, b.w, b.h, a); } // 지붕은 무게중심이 그림 가운데보다 아래
+    for (const b of sim.blocks) if (!b.gone && !b.mon) { const a = b.b.angle; spr(img.skin[b.glue || b.was]?.[b.kind] || img[b.kind], b.b.position.x - Math.sin(a) * b.oy, b.b.position.y + Math.cos(a) * b.oy, b.w, b.h, a); if (b.crack) crack(b, a); } // 지붕은 무게중심이 그림 가운데보다 아래
     const shot = sim.balls[0]?.body.position, now = performance.now() / 1000;
     sim.monsters.forEach((m, i) => { if (m.gone) return; const p = m.b.position; g.save(); g.translate(p.x + (shot && !m.out ? Math.sin(now * 60 + i) * 1.4 : 0), p.y); g.rotate(m.b.angle);
       monster(g, i, { out: m.out, scared: !!shot, tease: tease > 0, t: now + i * 1.7, look: shot ? Math.atan2(shot.y - p.y, shot.x - p.x) - m.b.angle : null }); g.restore(); });
@@ -368,6 +368,12 @@ export async function mount(root, ctx) {
     for (const f of floats) { g.globalAlpha = Math.min(1, f.t / 14); word(f.text, f.x, f.y, f.size * (1 + .5 * Math.max(0, 1 - (f.max - f.t) / 7)), f.color); }
     if (combo?.t && combo.n >= (st.aim ? 2 : 3)) { g.globalAlpha = Math.min(1, combo.t / 16); word(combo.n + '연쇄!', W / 2, 250, Math.min(110, 58 + combo.n * 4) * (1 + .3 * Math.max(0, (combo.t - 72) / 8)), '#ffb52e'); }
     g.globalAlpha = 1;
+  }
+  // 금: 한 번 맞은 벽. 블록마다 모양이 조금씩 다르다
+  function crack(b, a) {
+    g.save(); g.translate(b.b.position.x, b.b.position.y); g.rotate(a + (b.home.x * 7 + b.home.y) % 4 * 1.57); g.lineCap = g.lineJoin = 'round';
+    for (const [c, w, o] of [['#ffffff90', 2, 1.5], ['#1c2233', 3.5, 0]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (const l of [[-30, -8, -14, -3, -4, 4, 9, -2, 30, 6], [-4, 4, -10, 17, -3, 30], [9, -2, 5, -16, 14, -30], [-14, -3, -20, -20]]) { g.moveTo(l[0] + o, l[1] + o); for (let i = 2; i < l.length; i += 2) g.lineTo(l[i] + o, l[i + 1] + o); } g.stroke(); }
+    g.restore();
   }
   function word(t, x, y, size, color) { g.font = `700 ${size}px 'Gowun Dodum',sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = size * .2; g.strokeStyle = '#33415c'; g.strokeText(t, x, y); g.fillStyle = color; g.fillText(t, x, y); }
   let last = 0, acc = 0;

@@ -21,8 +21,8 @@ export const STAGES = [
   { gear: '폭탄', shelves: [{ x: 870, y: 630, pad: [30, 30], map: ['.R-', 'BHH', 'BHH'] }], note: '폭발은 둘레를 밀어냄' },
   // 3 화약 창고: 톱니 지붕 아래 몬스터와 폭탄
   { gear: '몬스터', aim: 'monster', gust: 2, walls: [[610, 3]], shelves: [{ x: 800, y: 680, pad: [0, 0], map: ['.R-R-R-.', '[------]', 'ZBPZ.PBZ'] }], note: '폭발은 둘레를 밀어냄' },
-  // 4 두꺼운 돌벽 요새: 무거운 포탄으로만 뚫린다
-  { gear: '돌벽', aim: 'monster', gust: 2, ammo: { n: 2, h: 1 }, shelves: [{ x: 640, y: 690, glue: 'stone', pad: [0, 0], map: ['A..Z..A', '[-----]', 'AA...AA', 'AAZ.ZAA'] }], note: '질량이 클수록 큰 충격' },
+  // 4 두꺼운 돌벽 요새: 무거운 포탄은 한 번에 뚫고, 보통 포탄은 한 발에 한 칸. 위의 나무상자는 보통으로도 날아간다
+  { gear: '돌벽', aim: 'monster', gust: 2, ammo: { n: 2, h: 1 }, shelves: [{ x: 640, y: 690, glue: 'stone', pad: [0, 0], map: ['W..Z..W', '[-----]', 'AA...AA', 'AAZ.ZAA'] }], note: '질량이 클수록 큰 충격' },
   // 5 얼음 선반 + 담
   { gear: '얼음 바닥', walls: [[610, 2]], shelves: [{ x: 920, y: 670, ice: 1, pad: [40, 10], map: ['R-', 'NN', 'DA'] }], note: '마찰이 작으면 멈추기 어려움' },
   // 6 진자 쇠공 + 담 + 먼 선반

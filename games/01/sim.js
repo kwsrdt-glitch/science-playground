@@ -68,7 +68,7 @@ export function createSim(Matter, stage) {
     b.item = it; sim.blocks.push(it); placed.push([left, left + w, bottom - h]);
     it.guard = guard;
     if (o.monster) { it.mon = true; it.out = false; sim.monsters.push(it); }
-    else if (glue) { it.glue = glue; it.box = [left, bottom - h, left + w, bottom]; Body.setStatic(b, true); }
+    else if (glue && kind !== 'W') { it.glue = glue; it.box = [left, bottom - h, left + w, bottom]; Body.setStatic(b, true); } // 나무상자는 굳은 성 위에 그냥 얹혀 있다
   }
   function castle(c, floor = GY) {
     placed = []; const cols = Math.max(...c.map.map(r => r.length));
@@ -253,7 +253,10 @@ export function createSim(Matter, stage) {
         if (it.mon) { if (v > (ball ? 4 : 8.5) && !(a === it.b ? b : a).deck) later.push(() => knock(it, 'hit')); continue; }
         if (it.glue) {
           if (it.glue === 'stone' && shot?.type === 'h' && v > 5) { const pv = { ...shot.pv }; later.push(() => { smash(it); loosen(); Body.setVelocity(shot.body, { x: pv.x * .74, y: pv.y * .74 }); sim.used.add('무거운'); }); }
-          else if (shot && shot.type !== 'x') sim.events.push({ t: 'clink', kind: it.glue, x: c.supports[0]?.x ?? a.position.x, y: c.supports[0]?.y ?? a.position.y });
+          else if (shot && shot.type !== 'x' && v > 5 && sim.time - (it.hitAt || -99) > 30) { // 돌은 맞은 한 칸이 부서지고, 얼음은 금만 간다(두 번째에 부서짐)
+            it.hitAt = sim.time; it.crack = (it.crack || 0) + 1; if (it.glue === 'stone' || it.crack > 1) later.push(() => { smash(it); loosen(); });
+            sim.events.push({ t: 'clink', crack: 1, kind: it.glue, x: c.supports[0]?.x ?? a.position.x, y: c.supports[0]?.y ?? a.position.y });
+          } else if (shot && shot.type !== 'x' && v > 2.5) sim.events.push({ t: 'clink', kind: it.glue, x: c.supports[0]?.x ?? a.position.x, y: c.supports[0]?.y ?? a.position.y });
           continue;
         }
         if (it.was === 'ice' && v > 8) { bombs.push([it, 0]); continue; }
