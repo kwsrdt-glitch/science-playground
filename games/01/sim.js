@@ -18,6 +18,7 @@ export const KIND = {
   W: { w: S, h: S, density: .001, friction: .8 },
   I: { w: S, h: S, density: .0008, friction: .25 },
   B: { w: S, h: S, density: .001, friction: .8 },
+  G: { w: 40, h: 240, density: .0012, friction: .8 },     // 얇은 얼음벽: 어떤 포탄이든 닿으면 깨진다
   P: { w: 62, h: 132, density: .0012, friction: .8 },     // 기둥
   M: { w: 132, h: 62, density: .001, friction: .8 },      // 톱니 성벽 (두 칸)
   R: { w: 132, h: 120, density: .0006, friction: .8, roof: true }, // 빨간 지붕 (두 칸)
@@ -52,7 +53,7 @@ export function createSim(Matter, stage) {
   for (const [x, n, level] of stage.roofs || []) for (let i = 0; i < n; i++) rock(x + i * S, GY - S / 2 - level * S);
 
   // 조각을 위에서 떨어뜨리듯 아래에 있는 것 위에 얹는다. 높이가 서로 달라도 빈틈이 생기지 않는다.
-  let placed = [], shelfY = null, shelfD = null, glue = null; // [왼쪽, 오른쪽, 윗면], 지금 쌓는 성이 놓인 받침의 윗면
+  let placed = [], shelfY = null, shelfD = null, glue = null, guard = false; // [왼쪽, 오른쪽, 윗면], 지금 쌓는 성이 놓인 받침의 윗면
   function block(kind, left, w, floor) {
     const o = KIND[kind], h = o.h, x = left + w / 2;
     const bottom = Math.min(floor, ...placed.filter(p => p[0] < left + w - 2 && p[1] > left + 2).map(p => p[2]));
@@ -65,6 +66,7 @@ export function createSim(Matter, stage) {
     add(b);
     const it = { b, kind, w, h, oy, home: { x: b.position.x, y: b.position.y }, floor: shelfY, deck: shelfD, gone: false };
     b.item = it; sim.blocks.push(it); placed.push([left, left + w, bottom - h]);
+    it.guard = guard;
     if (o.monster) { it.mon = true; it.out = false; sim.monsters.push(it); }
     else if (glue) { it.glue = glue; it.box = [left, bottom - h, left + w, bottom]; Body.setStatic(b, true); }
   }
@@ -80,6 +82,7 @@ export function createSim(Matter, stage) {
     }
   }
   for (const c of stage.castles || []) castle(c);
+  guard = true; for (const c of stage.guards || []) castle(c); guard = false; // 길을 막는 것. 떨어뜨린 비율에는 넣지 않는다
   // 선반: 윗면이 y인 받침 위에 성을 올린다. 여기서 떨어진 블록만 센다.
   // pad [왼쪽, 오른쪽] 성 옆 빈자리, lip 앞턱 높이(칸), back 뒤턱 높이, ice 얼음 선반, hang 줄에 매달린 높이(천장 y)
   // move [거리, 걸리는 스텝] 좌우로 오감, pivot 가운데만 받쳐 건드리면 기우뚱, fuse 폭발에 부서지는 나무 기둥
@@ -215,13 +218,13 @@ export function createSim(Matter, stage) {
     for (const b of sim.balloons) { const p = balloonAt(b); if (Math.hypot(p.x - x, p.y - y) < 170) pop(b); }
     for (const o of sim.props) if (!o.gone && o.kind === 'B' && Math.hypot(o.b.position.x - x, o.b.position.y - y) < 200) bombs.push([o, 9]);
     const dist = o => Math.hypot(o.b.position.x - x, o.b.position.y - y);
-    if (sim.blocks.some(o => o.glue)) { for (const o of sim.blocks) if (o.glue && !o.gone) { const d = dist(o); if (d < (o.glue === 'ice' ? 115 : 70)) smash(o); else if (o.glue === 'ice' && d < 250) free(o); } loosen(); }
+    if (sim.blocks.some(o => o.glue)) { for (const o of sim.blocks) if (o.glue && !o.gone) { const d = dist(o); if (d < (o.glue === 'ice' ? 115 : 70)) smash(o); else if (o.glue === 'ice' && d < 150) free(o); } loosen(); }
     for (const o of sim.blocks) {
       if (o.gone || o.glue) continue;
       const p = o.b.position, dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
       if (d > 230) continue;
       if (o.kind === 'B') { bombs.push([o, 9]); continue; }
-      if (o.kind === 'I' || (o.kind === 'W' && d < 80)) { smash(o); continue; }
+      if (o.kind === 'I' || o.kind === 'G' || (o.kind === 'W' && d < 80)) { smash(o); continue; }
       if (o.mon && d < 150) knock(o, 'boom');
       const k = (1 - d / 260) * power * (o.kind === 'H' ? .45 : 1), v = o.b.velocity;
       Body.setVelocity(o.b, { x: v.x + dx / d * k, y: v.y + dy / d * k - k * .3 });
@@ -254,7 +257,8 @@ export function createSim(Matter, stage) {
           continue;
         }
         if (it.was === 'ice' && v > 8) { bombs.push([it, 0]); continue; }
-        if (it.kind === 'I' && v > (ball ? 4 : 6)) bombs.push([it, 0]);
+        if (it.kind === 'G' && v > (ball ? 3 : 9)) bombs.push([it, 0]);
+        else if (it.kind === 'I' && v > (ball ? 4 : 6)) bombs.push([it, 0]);
         else if (it.kind === 'B' && v > (ball ? 3 : 7)) bombs.push([it, 0]);
         else if (it.kind === 'W' && ball && v * ball.body.mass > 330) bombs.push([it, 0]);
       }
@@ -321,7 +325,7 @@ export function createSim(Matter, stage) {
   };
   sim.settled = () => !sim.balls.length && !bombs.length && (calm > 45 || sim.sinceShot > 60 * 12); // 잠깐 멈춘 것처럼 보여도 45스텝은 지켜본다
   // 무너진 정도(%): 부서졌거나 제자리에서 벗어난 블록의 비율
-  const stones = sim.blocks.filter(k => !k.mon);
+  const stones = sim.blocks.filter(k => !k.mon && !k.guard);
   sim.down = () => sim.monsters.length ? sim.monsters.filter(m => m.out).length : stones.filter(k => k.gone || k.b.position.y > k.floor + 4).length;
   sim.ruin = () => sim.monsters.length ? Math.floor(100 * sim.down() / sim.monsters.length) : Math.round(100 * stones.filter(k => k.gone || k.floor != null ? k.gone || k.b.position.y > k.floor + 4 : Math.hypot(k.b.position.x - k.home.x, k.b.position.y - k.home.y) > S * .5 || Math.abs(k.b.angle) > .5).length / stones.length);
   sim.destroy = () => { Events.off(engine); Composite.clear(engine.world, false); Engine.clear(engine); };

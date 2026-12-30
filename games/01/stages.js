@@ -22,13 +22,13 @@ export const STAGES = [
   // 3 화약 창고: 톱니 지붕 아래 몬스터와 폭탄
   { gear: '몬스터', aim: 'monster', gust: 2, walls: [[610, 3]], shelves: [{ x: 800, y: 680, pad: [0, 0], map: ['.R-R-R-.', '[------]', 'ZBPZ.PBZ'] }], note: '폭발은 둘레를 밀어냄' },
   // 4 두꺼운 돌벽 요새: 무거운 포탄으로만 뚫린다
-  { gear: '돌벽', aim: 'monster', gust: 2, ammo: { n: 1, h: 2 }, shelves: [{ x: 640, y: 690, glue: 'stone', pad: [0, 0], map: ['A..Z..A', '[-----]', 'AA...AA', 'AAZ.ZAA'] }], note: '질량이 클수록 큰 충격' },
+  { gear: '돌벽', aim: 'monster', gust: 2, ammo: { n: 2, h: 1 }, shelves: [{ x: 640, y: 690, glue: 'stone', pad: [0, 0], map: ['A..Z..A', '[-----]', 'AA...AA', 'AAZ.ZAA'] }], note: '질량이 클수록 큰 충격' },
   // 5 얼음 선반 + 담
   { gear: '얼음 바닥', walls: [[610, 2]], shelves: [{ x: 920, y: 670, ice: 1, pad: [40, 10], map: ['R-', 'NN', 'DA'] }], note: '마찰이 작으면 멈추기 어려움' },
   // 6 진자 쇠공 + 담 + 먼 선반
   { gear: '진자', goal: [60, 75, 100], walls: [[770, 3]], swings: [{ x: 910, y: 150, len: 360, a: 55, mass: 120, tie: [457, 233] }], shelves: [{ x: 890, y: 620, pad: [0, 0], map: ['U-', 'HH', 'HD'] }, { x: 1270, y: 570, pad: [0, 0], map: ['U-', 'NN'] }], note: '높은 곳의 쇠공: 위치 에너지가 운동 에너지로' },
-  // 7 꽁꽁 언 얼음 궁전: 폭발 포탄으로만 깨진다. 밑동을 깨면 위가 통째로 무너진다
-  { gear: '얼음 궁전', goal: [40, 70, 90], gust: 2, ammo: { n: 1, x: 2 }, shelves: [{ x: 850, y: 660, ice: 1, glue: 'ice', pad: [0, 0], map: ['..U-..', 'U-NNU-', 'NAAAAN', '[----]', 'P.PP.P'] }], note: '폭발의 힘은 가까울수록 큼' },
+  // 7 꽁꽁 언 얼음 궁전: 성은 폭발에만 깨지는데, 앞의 얇은 얼음벽에 닿으면 거기서 터져 버린다. 벽 열기 → 밑동 폭파 → 남은 것 밀어내기
+  { gear: '얼음 궁전', goal: [45, 70, 90], gust: 2, ammo: { n: 1, h: 1, x: 1 }, guards: [{ x: 540, base: 2, map: ['G'] }], shelves: [{ x: 900, y: 660, ice: 1, glue: 'ice', pad: [0, 0], map: ['..U-..', 'U-NNU-', 'NAAAAN', '[----]', '..PP..'] }], note: '충돌로 길 열기, 폭발로 받침 없애기' },
   // 8 얼음 선반 + 맞바람
   {gear: '바람', goal: [40, 70, 100], wind: -3, walls: [[720, 3]], shelves: [{x: 810, y: 630, ice: 1, pad: [20, 10], map: ['U-', 'NN', 'AA']}, {x: 1170, y: 650, ice: 1, pad: [0, 0], map: ['NN']}], note: '맞바람과 미끄러운 바닥'},
   // 9 풍선 선반 둘

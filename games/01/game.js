@@ -6,10 +6,10 @@ import { monster } from './monster.js';
 const here = f => new URL(f, import.meta.url).href;
 const ALL = [...PRACTICE, ...STAGES], ID = Object.fromEntries([...ALL, BONUS].map(s => [s.id, s]));
 const WORLD = { earth: '지구', moon: '달', jupiter: '목성' }, SCORE = [0, 20, 30, 40];
-const IMG = { barrel: 'barrel', carriage: 'carriage', W: 'wood', A: 'wall', N: 'window', D: 'door', H: 'stone', P: 'pillar', M: 'battlement', R: 'roof-red', U: 'roof-blue', I: 'ice', B: 'bomb', '=': 'beam', rock: 'rock', n: 'ball-n', h: 'ball-h', s: 'ball-s',
+const IMG = { barrel: 'barrel', carriage: 'carriage', W: 'wood', A: 'wall', N: 'window', D: 'door', H: 'stone', P: 'pillar', M: 'battlement', R: 'roof-red', U: 'roof-blue', I: 'ice', B: 'bomb', '=': 'beam', G: 'pillar', rock: 'rock', n: 'ball-n', h: 'ball-h', s: 'ball-s',
   rope: 'rope', iron: 'iron', balloon: 'balloon', pad: 'trampoline', blades: 'mill-blades', tower: 'mill-tower', base: 'seesaw-base', plank: 'plank', pin: 'portal-in', pout: 'portal-out' };
 // 새 장치가 처음 나올 때 한 줄 안내
-const GEAR = { '몬스터': '몬스터 모두 떨어뜨리기', '돌벽': '두꺼운 벽: 포탄 골라 쏘기', '얼음 궁전': '꽁꽁 언 성: 포탄 골라 쏘기', '폭탄': '폭탄 상자: 맞히면 폭발', '밧줄': '밧줄을 맞히면 끊어짐', '앞턱': '앞턱 너머로 높이 쏘기', '얼음 바닥': '미끄러운 얼음 선반', '진자': '쇠공을 묶은 줄 끊기', '시소': '시소의 들린 쪽 맞히기', '바람': '바람 방향: 날리는 나뭇잎', '풍선': '풍선 터뜨리기', '트램펄린': '트램펄린: 닿으면 튕김', '풍차': '도는 날개 사이로', '갈라지는 포탄': '초록 포탄: 날아갈 때 화면 톡 → 3개', '움직이는 선반': '선반이 오가는 때 맞추기', '기우뚱': '가운데만 받친 선반: 한쪽을 치면 기움', '기둥': '나무 기둥은 폭탄에 부서짐', '순간이동 문': '파란 문으로 들어가면 주황 문으로' };
+const GEAR = { '몬스터': '몬스터 모두 떨어뜨리기', '돌벽': '두꺼운 벽: 포탄 골라 쏘기', '얼음 궁전': '꽁꽁 언 성: 쏘는 순서 정하기', '폭탄': '폭탄 상자: 맞히면 폭발', '밧줄': '밧줄을 맞히면 끊어짐', '앞턱': '앞턱 너머로 높이 쏘기', '얼음 바닥': '미끄러운 얼음 선반', '진자': '쇠공을 묶은 줄 끊기', '시소': '시소의 들린 쪽 맞히기', '바람': '바람 방향: 날리는 나뭇잎', '풍선': '풍선 터뜨리기', '트램펄린': '트램펄린: 닿으면 튕김', '풍차': '도는 날개 사이로', '갈라지는 포탄': '초록 포탄: 날아갈 때 화면 톡 → 3개', '움직이는 선반': '선반이 오가는 때 맞추기', '기우뚱': '가운데만 받친 선반: 한쪽을 치면 기움', '기둥': '나무 기둥은 폭탄에 부서짐', '순간이동 문': '파란 문으로 들어가면 주황 문으로' };
 const DUST = { W: ['#d9a86c', '#a9744a'], S: ['#b8bfcb', '#8b93a3'], I: ['#dff3fc', '#9fd3ee'], '=': ['#d9a86c', '#a9744a'] };
 let assets;
 function loadAssets() {
@@ -24,6 +24,7 @@ async function skins(img) {
   const shine = (g, w, h) => { const l = g.createLinearGradient(0, 0, w, h); l.addColorStop(0, '#ffffffb0'); l.addColorStop(.35, '#ffffff10'); l.addColorStop(.5, '#ffffff66'); l.addColorStop(.62, '#ffffff00'); l.addColorStop(1, '#5fb4e855'); g.fillStyle = l; g.fillRect(0, 0, w, h); };
   img.skin = { ice: {}, stone: {} };
   for (const k of ['A', 'N', 'D', 'H', 'P', 'M', 'R', 'U', '=', 'W']) { img.skin.ice[k] = tint(img[k], '#9fdcfaa8', shine); img.skin.stone[k] = tint(img[k], '#3a405c80'); }
+  img.G = img.skin.ice.P;
   const x = new Image(); x.src = tint(img.h, '#e0402cb0', (g, w, h) => { const c = g.createRadialGradient(w * .36, h * .32, 0, w * .36, h * .32, w * .34); c.addColorStop(0, '#fff3c0'); c.addColorStop(1, '#ffb03000'); g.fillStyle = c; g.fillRect(0, 0, w, h); }).toDataURL(); await x.decode(); img.x = x;
   return img;
 }
@@ -244,7 +245,7 @@ export async function mount(root, ctx) {
   }
   function effects() {
     for (const e of sim.events.splice(0)) {
-      if (e.t === 'break') { chunks(e, e.glue); const c = DUST[e.glue === 'ice' ? 'I' : e.kind] || DUST.S; spray(5, i => ({ x: e.x, y: e.y, vx: rnd(9), vy: -Math.random() * 7, r: 4 + Math.random() * 7, a: Math.random() * 6, c: c[i % 2], t: 42 })); noise(.18, e.glue === 'ice' || e.kind === 'I' ? 7000 : 1500, .35); if (e.glue === 'ice') tone(2600 + rnd(900), 1500, .12, .08, 'triangle'); if (e.glue === 'stone') { shake = Math.max(shake, 11); hitstop(170, .035); } }
+      if (e.t === 'break') { chunks(e, e.glue); const c = DUST[e.glue === 'ice' || e.kind === 'G' ? 'I' : e.kind] || DUST.S; spray(5, i => ({ x: e.x, y: e.y, vx: rnd(9), vy: -Math.random() * 7, r: 4 + Math.random() * 7, a: Math.random() * 6, c: c[i % 2], t: 42 })); noise(.18, e.glue === 'ice' || 'IG'.includes(e.kind) ? 7000 : 1500, .35); if (e.glue === 'ice' || e.kind === 'G') tone(2600 + rnd(900), 1500, .12, .08, 'triangle'); if (e.glue === 'stone') { shake = Math.max(shake, 11); hitstop(170, .035); } }
       if (e.t === 'boom') { booms.push({ x: e.x, y: e.y, t: 0 }); shake = 18; hitstop(260, .05); noise(.8, 320, 1); tone(120, 35, .5, .7); spray(12, i => ({ x: e.x, y: e.y, vx: rnd(24), vy: rnd(24), r: 6 + Math.random() * 8, a: 0, c: ['#ffd36b', '#f0855d', '#5b5560'][i % 3], t: 34 })); }
       if (e.t === 'split') noise(.1, 3000, .2);
       if (e.t === 'clink') { spray(5, () => ({ x: e.x, y: e.y, vx: rnd(8), vy: -Math.random() * 5, r: 5, a: 0, c: '#ffffff', t: 24 })); say2(e.kind === 'ice' ? '챙!' : '퉁!', e.x, e.y - 34, 28, '#e8f3fb', 30); tone(e.kind === 'ice' ? 2300 : 420, e.kind === 'ice' ? 2100 : 200, .16, .2, 'triangle'); }
