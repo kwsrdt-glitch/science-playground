@@ -2,13 +2,14 @@
 import { createSim, starsOf, W, H, GY, S, PIVOT, SHOTS } from './sim.js';
 import { PRACTICE, STAGES, BONUS } from './stages.js';
 import { digest, notes } from './facts.js';
-import { monster } from './monster.js';
+import { monster, useMonsters } from './monster.js';
 import * as T from './things.js';
 const here = f => new URL(f, import.meta.url).href;
 const ALL = [...PRACTICE, ...STAGES], ID = Object.fromEntries([...ALL, BONUS].map(s => [s.id, s]));
 const WORLD = { earth: '지구', moon: '달', jupiter: '목성' }, SCORE = [0, 20, 30, 40];
 const IMG = { barrel: 'barrel', carriage: 'carriage', W: 'wood', A: 'wall', N: 'window', D: 'door', H: 'stone', P: 'pillar', M: 'battlement', R: 'roof-red', U: 'roof-blue', I: 'ice', B: 'bomb', '=': 'beam', G: 'pillar', rock: 'rock', n: 'ball-n', h: 'ball-h', s: 'ball-s',
-  rope: 'rope', iron: 'iron', balloon: 'balloon', pad: 'trampoline', blades: 'mill-blades', tower: 'mill-tower', base: 'seesaw-base', plank: 'plank', pin: 'portal-in', pout: 'portal-out' };
+  rope: 'rope', iron: 'iron', balloon: 'balloon', pad: 'trampoline', blades: 'mill-blades', tower: 'mill-tower', base: 'seesaw-base', plank: 'plank', pin: 'portal-in', pout: 'portal-out',
+  ...Object.fromEntries('mon00 mon01 mon02 mon10 mon11 mon12 mon20 mon21 mon22 cat00 cat01 cat02 cat10 cat11 cat12 cat20 cat21 cat22 crown gem icicle snow boulder cart basket cushion ship ball-r ball-k ball-x'.split(' ').map(n => [n, n])) };
 // 새 장치가 처음 나올 때 한 줄 안내
 const GEAR = { '도미노': '첫 기둥을 넘기면 줄줄이', '도개교': '줄을 끊으면 다리가 내려옴', '고드름': '천장의 고드름 떨어뜨리기', '돌공': '돌공을 굴려 왕관을 바구니로', '열기구': '풍선을 조금만 터뜨려 살살 내리기', '눈덩이': '구를수록 커지는 눈덩이', '고무': '도둑만 쫓고 보석은 남기기', '광차': '광차를 밀어 들이받기', '얼음 호수': '얇은 얼음판을 깨서 빠뜨리기', '저울': '기울여서 왕관을 바구니로', '해적선': '높은 뱃전 안쪽의 몬스터', '눈더미': '고양이를 눈더미 위로', '왕의 성': '지금까지 배운 것 모두 쓰기', '몬스터': '몬스터 모두 떨어뜨리기', '돌벽': '두꺼운 벽: 포탄 골라 쏘기', '얼음 궁전': '꽁꽁 언 성: 쏘는 순서 정하기', '폭탄': '폭탄 상자: 맞히면 폭발', '밧줄': '밧줄을 맞히면 끊어짐', '앞턱': '앞턱 너머로 높이 쏘기', '얼음 바닥': '미끄러운 얼음 선반', '진자': '쇠공을 묶은 줄 끊기', '시소': '시소의 들린 쪽 맞히기', '바람': '바람 방향: 날리는 나뭇잎', '풍선': '풍선 터뜨리기', '트램펄린': '트램펄린: 닿으면 튕김', '풍차': '도는 날개 사이로', '갈라지는 포탄': '초록 포탄: 날아갈 때 화면 톡 → 3개', '움직이는 선반': '선반이 오가는 때 맞추기', '기우뚱': '가운데만 받친 선반: 한쪽을 치면 기움', '기둥': '나무 기둥은 폭탄에 부서짐', '순간이동 문': '문으로 들어가 도둑만 쫓기' };
 const DUST = { W: ['#d9a86c', '#a9744a'], S: ['#b8bfcb', '#8b93a3'], I: ['#dff3fc', '#9fd3ee'], '=': ['#d9a86c', '#a9744a'] };
@@ -26,10 +27,8 @@ async function skins(img) {
   img.skin = { ice: {}, stone: {} };
   for (const k of ['A', 'N', 'D', 'H', 'P', 'M', 'R', 'U', '=', 'W']) { img.skin.ice[k] = tint(img[k], '#9fdcfaa8', shine); img.skin.stone[k] = tint(img[k], '#3a405c80'); }
   img.G = img.skin.ice.P;
-  img.d = tint(img.P, '#e8963c70'); const ball = async (k, from, color, more) => { const i = new Image(); i.src = tint(img[from], color, more).toDataURL(); await i.decode(); img[k] = i; };
-  await ball('r', 'n', '#f05a96b8', (g, w, h) => { g.strokeStyle = '#ffffffc8'; g.lineWidth = w * .09; g.beginPath(); g.arc(w * .1, h * .5, w * .42, -1.2, 1.2); g.stroke(); g.beginPath(); g.arc(w * .9, h * .5, w * .42, 1.94, 4.34); g.stroke(); });
-  await ball('k', 'n', '#8a4fd6c0', (g, w, h) => { g.fillStyle = '#d6b8ff'; for (const [x, y, q] of [[.32, .34, .1], [.62, .28, .06], [.6, .62, .12], [.3, .68, .07]]) { g.beginPath(); g.arc(w * x, h * y, w * q, 0, 7); g.fill(); } });
-  const x = new Image(); x.src = tint(img.h, '#e0402cb0', (g, w, h) => { const c = g.createRadialGradient(w * .36, h * .32, 0, w * .36, h * .32, w * .34); c.addColorStop(0, '#fff3c0'); c.addColorStop(1, '#ffb03000'); g.fillStyle = c; g.fillRect(0, 0, w, h); }).toDataURL(); await x.decode(); img.x = x;
+  img.d = tint(img.P, '#e8963c70'); img.r = img['ball-r']; img.k = img['ball-k']; img.x = img['ball-x'];
+  useMonsters(img); T.useThings(img);
   return img;
 }
 const STAR = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z"/></svg>';
@@ -340,7 +339,7 @@ export async function mount(root, ctx) {
     for (const p of sim.plates) if (!p.gone) { g.drawImage(img.I, p.b.position.x - p.w / 2, p.b.position.y - 9, p.w, 18); g.strokeStyle = '#6fb4dc'; g.lineWidth = 1.5; g.strokeRect(p.b.position.x - p.w / 2, p.b.position.y - 9, p.w, 18); }
     for (const q of sim.bridges) spr(img['='], q.b.position.x, q.b.position.y, 28, q.len, q.b.angle);
     for (const d of sim.decks) spr(img.plank, d.b.position.x, d.b.position.y, d.w, 26, d.b.angle);
-    for (const o of sim.props) if (!o.gone) { const p = o.b.position; if (o.kind === 'C') at(o.b, () => T.icicle(g, o.len)); else if (o.kind === 'S') at(o.b, () => T.snowball(g, o.r)); else if (o.kind === 'T') at(o.b, () => T.cart(g, img.iron, img.rock)); else if (o.kind === 'O') at(o.b, () => { g.beginPath(); g.arc(0, 0, o.r, 0, 7); g.save(); g.clip(); g.drawImage(img.rock, -o.r * 1.12, -o.r * 1.12, o.r * 2.24, o.r * 2.24); g.restore(); g.strokeStyle = '#5b6274'; g.lineWidth = 3; g.stroke(); }); else if (o.kind === 'B') spr(img.B, p.x, p.y, 60, 60, o.b.angle); else { const h = o.r * 2 * 170 / 130, a = o.b.angle, dy = -(h / 2 - o.r); spr(img.iron, p.x - Math.sin(a) * dy, p.y + Math.cos(a) * dy, o.r * 2, h, a); } }
+    for (const o of sim.props) if (!o.gone) { const p = o.b.position; if (o.kind === 'C') at(o.b, () => T.icicle(g, o.len)); else if (o.kind === 'S') at(o.b, () => T.snowball(g, o.r)); else if (o.kind === 'T') at(o.b, () => T.cart(g)); else if (o.kind === 'O') at(o.b, () => T.boulder(g, o.r)); else if (o.kind === 'B') spr(img.B, p.x, p.y, 60, 60, o.b.angle); else { const h = o.r * 2 * 170 / 130, a = o.b.angle, dy = -(h / 2 - o.r); spr(img.iron, p.x - Math.sin(a) * dy, p.y + Math.cos(a) * dy, o.r * 2, h, a); } }
   }
   function draw() {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); if (!sim) return;
@@ -359,7 +358,7 @@ export async function mount(root, ctx) {
     sim.monsters.forEach((m, i) => { if (m.gone) return; const p = m.b.position; g.save(); g.translate(p.x + (shot && !m.out ? Math.sin(now * 60 + i) * 1.4 : 0), p.y); g.rotate(m.b.angle);
       monster(g, i, { out: m.out, scared: !!shot, tease: tease > 0, t: now + i * 1.7, look: shot ? Math.atan2(shot.y - p.y, shot.x - p.x) - m.b.angle : null }); g.restore(); });
     sim.pets.forEach((p, i) => { if (!p.gone) at(p.b, () => T.cat(g, i, { out: p.out, saved: p.saved, scared: !!shot, t: now + i })); });
-    for (const p of sim.gems) if (!p.gone) at(p.b, () => T.gem(g)); if (sim.crown && !sim.crown.gone) at(sim.crown.b, () => T.crown(g)); if (sim.basket) T.basket(g, sim.basket, true);
+    for (const p of sim.gems) if (!p.gone) at(p.b, () => T.gem(g)); if (sim.crown && !sim.crown.gone) { const c = sim.crown.b, k2 = sim.basket, lift = sim.crown.in ? Math.max(0, c.position.y - (k2.y - k2.h + 14)) : 0; g.save(); g.translate(0, -lift); at(c, () => T.crown(g)); g.restore(); } if (sim.basket) T.basket(g, sim.basket, true);
     const w = sim.wind || 0;
     if (w) breeze(w);
     for (const b of sim.balls) spr(img[b.type], b.body.position.x, b.body.position.y, b.r * 2, b.r * 2, b.body.angle);
