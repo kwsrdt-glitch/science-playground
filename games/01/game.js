@@ -101,7 +101,7 @@ export async function mount(root, ctx) {
     closeVeil(); stopStage(); st = s; sim = createSim(M, s); over = 0; shots = []; trails = []; parts = []; booms = []; active = leaves = 0;
     ammo = { ...(s.ammo || { n: Infinity }) }; type = Object.keys(ammo)[0];
     bg.style.backgroundImage = `url(${here(`img/bg-${s.world || 'earth'}.webp`)})`; box.classList.toggle('dark', s.world === 'moon');
-    hud(); say(s.hint || (s === BONUS ? '포탄 3발로 얼마나 무너뜨릴 수 있을까요?' : ammo.s ? '초록 포탄은 날아갈 때 화면을 톡 치면 셋으로 갈라져요' : s.no === 1 ? '깃발을 떨어뜨리면 성공!' : ''));
+    hud(); say(s.hint || (s === BONUS ? '최대한 무너뜨리기' : ammo.s ? '초록 포탄: 날아갈 때 화면 톡 → 3개' : s.no === 1 ? '깃발 떨어뜨리기' : ''));
     if (s.id === 'p1' && !info('p1').ok) { finger = true; place('당겨서 놓기'); }
   }
   let sayT; function say(t) { clearTimeout(sayT); tip.textContent = t; tip.style.opacity = t ? 1 : 0; if (t && !st?.hint) sayT = setTimeout(() => tip.style.opacity = 0, 3500); }
@@ -117,14 +117,25 @@ export async function mount(root, ctx) {
   }
   function next() { const i = ALL.indexOf(st), n = ALL[i + 1]; st = null; n ? play(n) : map(); }
 
+  // 별 기준표: 이번 결과 칸을 강조
+  function starTable(s, star) {
+    const t = el('div', 'rule'), max = Object.values(s.ammo).reduce((a, b) => a + b, 0);
+    for (const x of [3, 2, 1]) {
+      const need = s.par + 3 - x; if (need > max) continue;
+      const c = el('div', x === star ? 'on' : '');
+      c.append(el('span', '', '★'.repeat(x)), el('b', '', `${need}발${x === 1 && max > need ? ' 이상' : ''}`), el('small', '', `${SCORE[x]}점`)); t.append(c);
+    }
+    return t;
+  }
+
   function finish() {
     const n = shots.length, extra = { d: active / 60, l: leaves, boom: sim.boomed }, s = st; let v;
     if (s === BONUS) {
       const ruin = sim.ruin(), score = Math.min(80, Math.round(ruin * 1.6)), best = info('bonus').sc, first = !info('bonus').c;
       commit(s.id, 'win', shots, 0, score, extra); v = openVeil();
       const list = el('ol'); v.append(el('h2', '', `${ruin}% 무너뜨림`), el('p', '', `${score}점` + (first ? '' : score > best ? ' · 새 기록!' : ` · 내 최고 ${best}점`)), list);
-      list.append(el('li', '', '반 순위를 불러오는 중…'));
-      ctx.rank('bonus').then(r => { if (r.err) throw 0; list.replaceChildren(...r.top.map(x => { const li = el('li'); li.append(el('span', '', x.place + '위'), el('span', '', x.name), el('span', '', x.v + '점')); return li; })); if (r.me > 5) list.append(el('li', '', `나는 ${r.me}위`)); }).catch(() => list.replaceChildren(el('li', '', '순위를 불러오지 못했어요')));
+      list.append(el('li', '', '순위 불러오는 중…'));
+      ctx.rank('bonus').then(r => { if (r.err) throw 0; list.replaceChildren(...r.top.map(x => { const li = el('li'); li.append(el('span', '', x.place + '위'), el('span', '', x.name), el('span', '', x.v + '점')); return li; })); if (r.me > 5) list.append(el('li', '', `나는 ${r.me}위`)); }).catch(() => list.replaceChildren(el('li', '', '순위 불러오기 실패')));
       const r = el('div', 'row'); r.append(btn('단계 고르기', map), btn('다시 도전', () => play(s), 'main')); v.append(r); return;
     }
     if (sim.won) {
@@ -132,11 +143,11 @@ export async function mount(root, ctx) {
       commit(s.id, 'win', shots, star, SCORE[star], extra); v = openVeil();
       if (s.no) { const x = el('div', 'stars'); for (let i = 0; i < star; i++) x.append(el('i', '', '★')); x.append('★'.repeat(3 - star)); v.append(x); }
       v.append(el('h2', '', s.no ? '성 함락!' : '성공!'), el('p', '', s.note));
-      if (s.no) v.append(el('p', '', star === 3 ? `포탄 ${n}발로 통과!` : `포탄 ${n}발 사용 · ${s.par}발이면 별 3개`));
+      if (s.no) v.append(starTable(s, star));
       const r = el('div', 'row'); if (s.no) r.append(btn('단계 고르기', map), btn('다시', () => play(s))); r.append(btn('다음', next, 'main')); v.append(r);
     } else {
       commit(s.id, 'fail', shots, 0, 0, extra); v = openVeil(); const f = info(s.id).f;
-      v.append(el('h2', '', '포탄을 다 썼어요'), el('p', '', '지난번 포탄 길을 떠올려 조금만 바꿔 보세요'));
+      v.append(el('h2', '', '실패'));
       const r = el('div', 'row'); r.append(btn('단계 고르기', map)); if (f >= 5 && !info(s.id).ok) r.append(btn('건너뛰기 (별 0개)', () => { commit(s.id, 'skip', [], 0, 0); next(); }));
       r.append(btn('다시 도전', () => play(s), 'main')); v.append(r);
     }
@@ -152,7 +163,7 @@ export async function mount(root, ctx) {
     if (!canAim()) return;
     const r = cv.getBoundingClientRect(), wx = (e.clientX - r.left - ox) / k, wy = (e.clientY - r.top - oy) / k;
     const [hx, hy] = hub();
-    if (Math.hypot(wx - hx, wy - hy) > GRAB) { finger = false; say('대포의 주황색 손잡이를 잡고 당겨요'); place('여기를 잡아요'); dirty = true; const s0 = st; setTimeout(() => { if (st === s0 && pid === null) { aimEl.textContent = ''; say(st.hint || ''); } }, 2000); return; }
+    if (Math.hypot(wx - hx, wy - hy) > GRAB) { finger = false; say('주황색 손잡이 당기기'); place('여기'); dirty = true; const s0 = st; setTimeout(() => { if (st === s0 && pid === null) { aimEl.textContent = ''; say(st.hint || ''); } }, 2000); return; }
     pid = e.pointerId; from = [e.clientX, e.clientY]; cv.setPointerCapture(pid); finger = false; aimEl.textContent = '';
   };
   cv.onpointermove = e => {
@@ -160,7 +171,7 @@ export async function mount(root, ctx) {
     const dx = from[0] - e.clientX, dy = e.clientY - from[1], len = Math.hypot(dx, dy); dirty = true;
     if (len < 14) { aim = null; aimEl.textContent = ''; return; } // 제자리로 되돌리면 취소
     let a = Math.round(Math.atan2(dy, dx) * 180 / Math.PI); // 알까기처럼 당긴 반대쪽, 모든 방향
-    let p = Math.max(20, Math.min(100, Math.round(len / (MAXPULL * k) * 20) * 5)); // 힘은 5씩 끊어 같은 힘으로 다시 쏘기 쉽게
+    let p = Math.max(20, Math.min(100, Math.round(len / (MAXPULL * k) * 100))); // 1씩 부드럽게
     if (st.lock?.angle) a = st.lock.angle; if (st.lock?.power) p = st.lock.power;
     aim = [a, p]; place(`${a}° · 힘 ${p}`);
   };

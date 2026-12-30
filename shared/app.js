@@ -7,8 +7,8 @@ let me = null, box = null, game = null, home = { open: {}, score: {} };
 if (ADMIN_URL) $('adm').href = ADMIN_URL;
 
 const ERR = {
-  input: '학번, 이름, 비밀번호(4자리 이상)를 모두 넣어 주세요.', who: '명단에 없어요. 학번과 이름을 확인해 주세요.', pw: '비밀번호가 달라요.',
-  wait: '여러 번 틀렸어요. 1분 뒤에 다시 해 주세요.', closed: '선생님이 닫은 게임이에요.', token: '다른 기기에서 로그인해서 여기서는 나갔어요.', offline: '인터넷 연결이 오래 끊겼어요. 연결을 확인해 주세요.',
+  input: '학번·이름·비밀번호(4자리 이상) 입력', who: '명단에 없음 · 학번과 이름 확인', pw: '비밀번호 오류',
+  wait: '여러 번 틀림 · 1분 뒤 다시', closed: '닫힌 게임', token: '다른 기기에서 로그인됨', offline: '인터넷 연결 확인',
 };
 $('f').onsubmit = async e => {
   e.preventDefault(); $('go').disabled = true; $('msg').textContent = '';
@@ -18,13 +18,13 @@ $('f').onsubmit = async e => {
     const r = await call('login', q);
     if (r.err === 'new') {
       const again = !$('spw2').hidden && q.pw2; $('spw2').hidden = false; $('spw2').value = ''; $('spw2').focus();
-      $('msg').textContent = again ? '두 비밀번호가 달라요. 다시 넣어 주세요.' : '첫 로그인이에요. 앞으로 쓸 비밀번호를 한 번 더 넣어 주세요.';
-    } else if (r.err) $('msg').textContent = ERR[r.err] || '다시 해 주세요.';
+      $('msg').textContent = again ? '비밀번호 불일치' : '첫 로그인 · 비밀번호 한 번 더';
+    } else if (r.err) $('msg').textContent = ERR[r.err] || '다시 시도';
     else {
       me = { id: q.id, token: r.token }; me.name = r.name; store.set('me', me); home = r;
       $('spw').value = $('spw2').value = ''; $('spw2').hidden = true; drawHome();
     }
-  } catch { $('msg').textContent = '연결이 안 돼요. 와이파이를 확인하고 다시 눌러 주세요.'; }
+  } catch { $('msg').textContent = '연결 실패 · 와이파이 확인'; }
   $('go').disabled = false;
 };
 $('sid').oninput = () => { $('spw2').hidden = true; };
@@ -44,10 +44,10 @@ function drawHome(note = '') {
     if (!on && !home.open[g.no]) { st.className = 'key'; st.setAttribute('aria-label', '잠김'); }
     b.className = `${g.area}${on ? ' open' : ''}`; b.disabled = !on; b.onclick = () => enter(g); return b;
   }));
-  $('note').textContent = note || (DEMO ? '체험판 · 기록은 이 기기에만 남아요' : ''); show('home');
+  $('note').textContent = note || (DEMO ? '체험판' : ''); show('home');
 }
 async function refresh(note) {
-  try { const r = await call('home', user()); if (r.err) return logout(ERR[r.err]); home = r; drawHome(note); } catch { drawHome(note || '연결이 불안정해요.'); }
+  try { const r = await call('home', user()); if (r.err) return logout(ERR[r.err]); home = r; drawHome(note); } catch { drawHome(note || '연결 불안정'); }
 }
 let lastHome = 0;
 setInterval(() => { if (me && !$('home').hidden && !document.hidden && Date.now() - lastHome > 20000) { lastHome = Date.now(); refresh($('note').textContent); } }, 5000);
@@ -73,7 +73,7 @@ async function enter(g) {
       rank: async stage => { for (let i = 0; i < 2 && mine.q.ev.length; i++) await mine.send(true); return call('rank', { ...user(), game: g.no, stage }); },
       exit: () => leave(),
     });
-  } catch (x) { console.error(x); leave(); $('note').textContent = '연결이 안 돼요. 잠시 뒤 다시 눌러 주세요.'; }
+  } catch (x) { console.error(x); leave(); $('note').textContent = '연결 실패 · 다시 누르기'; }
 }
 // 서버의 sync_ 와 같은 규칙
 function apply(d, e) {
@@ -87,7 +87,7 @@ async function leave(why) {
   if (g?.play) g.play.unmount();
   $('game').replaceChildren();
   if (why === 'token') return logout(ERR.token);
-  show('home'); $('note').textContent = '기록을 저장하는 중…';
+  show('home'); $('note').textContent = '저장 중…';
   if (b) { b.onStop = () => {}; b.dead = false; if (b.q.ev.length) await b.send(true); b.close(); }
   refresh(ERR[why]);
 }

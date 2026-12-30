@@ -36,3 +36,7 @@
 .g1 .map .cards button.lock{background:var(--soft);cursor:default;gap:8px}.g1 .map .cards .lock b{opacity:.55}
 .g1 .map .key{width:14px;height:11px;border-radius:2px;background:#b3bdc8;position:relative;margin-top:6px}
 .g1 .map .key::before{content:"";position:absolute;left:2px;top:-7px;width:6px;height:6px;border:2px solid #b3bdc8;border-bottom:0;border-radius:5px 5px 0 0}
+.g1 .rule{display:flex;gap:8px;margin-top:8px}
+.g1 .rule div{display:flex;flex-direction:column;gap:2px;min-width:104px;padding:8px 12px;border-radius:12px;background:#fff;opacity:.55}
+.g1 .rule div.on{opacity:1;outline:3px solid #f2a51e}
+.g1 .rule span{color:#f2a51e;font-size:20px;letter-spacing:2px}.g1 .rule b{font-size:22px}.g1 .rule small{font-size:15px;color:#566577;font-weight:500}

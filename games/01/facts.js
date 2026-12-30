@@ -7,16 +7,19 @@ export function digest(s, stage, shots, result, before, stars, booms) {
   if (!shots.length) return s;
   s.shots = (s.shots || 0) + shots.length; s.boom = (s.boom || 0) + (booms || 0);
   // 한 단계 안에서 하나만 고정하고 다른 하나를 연달아 바꾼 최대 횟수
+  // 힘과 각도는 1 단위라 3 안의 차이는 '같게 유지한 것'으로 본다. 처음 값(base)과 비교해 조금씩 밀려가는 것은 막는다.
   if (s.run?.id !== stage.id) s.run = { id: stage.id, last: null, a: 1, p: 1 };
   const r = s.run, locked = !!stage.lock;
   for (const [a, p] of shots) {
     if (r.last) {
-      r.a = p === r.last[1] ? r.a + (a !== r.last[0]) : 1;
-      r.p = a === r.last[0] ? r.p + (p !== r.last[1]) : 1;
+      const da = Math.abs(a - r.last[0]) > 3, dp = Math.abs(p - r.last[1]) > 3;
+      if (Math.abs(p - r.bp) <= 3) r.a += da; else { r.a = 1; r.bp = r.last[1]; if (Math.abs(p - r.bp) <= 3) r.a += da; else r.bp = p; }
+      if (Math.abs(a - r.ba) <= 3) r.p += dp; else { r.p = 1; r.ba = r.last[0]; if (Math.abs(a - r.ba) <= 3) r.p += dp; else r.ba = a; }
       const ka = locked ? 'prA' : 'runA', kp = locked ? 'prP' : 'runP';
       if (stage.lock?.angle == null) s[ka] = Math.max(s[ka] || 0, r.a);
       if (stage.lock?.power == null) s[kp] = Math.max(s[kp] || 0, r.p);
     }
+    else { r.ba = a; r.bp = p; }
     r.last = [a, p];
   }
   const st = (s.st ||= {})[stage.id] ||= { first: shots[0], n: 0 };
@@ -33,9 +36,9 @@ export function digest(s, stage, shots, result, before, stars, booms) {
 export function sentences(s, stages) {
   const out = [], st = s.st || {}, by = Object.fromEntries(stages.map(x => [x.id, x])), won = Object.keys(st).filter(k => st[k].win && by[k]?.no);
   const no = k => by[k].no + '단계';
-  if (s.runA >= 3) out.push(`발사하는 힘을 고정하고 각도를 연속 ${s.runA}가지로 바꾸어 포탄이 날아간 거리의 차이를 확인함.`);
+  if (s.runA >= 3) out.push(`발사하는 힘을 거의 같게 유지하고 각도를 연속 ${s.runA}가지로 바꾸어 포탄이 날아간 거리의 차이를 확인함.`);
   else if (s.prA >= 3) out.push(`연습에서 힘이 고정된 상태로 각도를 ${s.prA}가지로 바꾸어 포물선 경로의 차이를 확인함.`);
-  if (s.runP >= 3) out.push(`발사 각도를 고정하고 힘을 연속 ${s.runP}가지로 바꾸어 도달 거리의 차이를 확인함.`);
+  if (s.runP >= 3) out.push(`발사 각도를 거의 같게 유지하고 힘을 연속 ${s.runP}가지로 바꾸어 도달 거리의 차이를 확인함.`);
   else if (s.prP >= 3) out.push(`연습에서 각도가 고정된 상태로 힘을 ${s.prP}가지로 바꾸어 도달 거리의 차이를 확인함.`);
   const both = won.find(k => st[k].low && st[k].high);
   if (both) out.push(`${no(both)}를 낮은 각도(${st[both].low}°)와 높은 각도(${st[both].high}°)로 모두 통과하여 서로 다른 포물선 경로로 같은 목표에 도달함.`);

@@ -21,11 +21,11 @@ textarea{width:100%;height:110px;border:1px solid #c6d0da;border-radius:9px;padd
 <body>
 <main>
 <header><h1>과학 놀이터 관리자</h1><span id="msg" role="status">불러오는 중…</span></header>
-<h2>차시 열기</h2><p>누르면 열리고, 다시 누르면 닫힙니다. 닫는 것을 잊어도 3시간 뒤에는 저절로 닫힙니다.</p><div id="games"></div>
+<h2>차시 열기</h2><p>누르면 열림/닫힘 · 3시간 뒤 자동 닫힘</p><div id="games"></div>
 <h2>학생 현황</h2>
 <div class="bar"><select id="pick" aria-label="차시"></select><button id="xls">엑셀 내려받기</button></div>
 <div class="scroll"><table><thead><tr><th>학번</th><th>이름</th><th>점수</th><th>별</th><th>단계</th><th>도전</th><th>시간</th><th>화면이탈</th><th>생활기록부 참고 (실제로 한 조작)</th><th>관리</th></tr></thead><tbody id="list"></tbody></table></div>
-<h2>학생 명단 넣기</h2><p>엑셀에서 학번과 이름 두 칸을 복사해 붙여 넣으세요. 이미 있는 학번은 이름만 바뀝니다. 비밀번호는 학생이 처음 로그인할 때 정합니다.</p>
+<h2>학생 명단 넣기</h2><p>엑셀의 학번·이름 두 칸 붙여넣기</p>
 <textarea id="names" placeholder="10101 홍길동&#10;10102 김하늘" aria-label="학생 명단"></textarea><div class="bar"><button id="add">명단 저장</button></div>
 </main>
 <script>
@@ -41,7 +41,7 @@ function call(op,a){
 async function act(op,a,done){
   busy++;$('msg').textContent=op==='state'?$('msg').textContent:'저장하는 중…';
   try{const r=await call(op,a);if(r.students){S=r;draw()}$('msg').textContent=done||(window.google&&google.script?'':'체험판 · 이 기기의 연습 자료입니다');return r}
-  catch(e){$('msg').textContent='실패했습니다. 다시 눌러 주세요. ('+(e.message||e)+')'}finally{busy--}
+  catch(e){$('msg').textContent='실패 · 다시 누르기 ('+(e.message||e)+')'}finally{busy--}
 }
 const stage=id=>id==='bonus'?'보너스':id[0]==='p'?'연습 '+id.slice(1):id.slice(1)+'단계';
 const min=s=>Math.round((s||0)/60)+'분';
