@@ -6,4 +6,4 @@ export const GAMES = [
   ['백혈구 디펜스', '면역'], ['세대 진화 생존', '자연선택'], ['감염병 막기', '전파·백신'], ['내진 탑 쌓기', '지진·구조'],
   ['행성 궤도 새총', '만유인력'], ['과학수사대', '증거 분석'],
 // 칸 색: p 물리(파랑), e 지구(주황), c 화학(보라), b 생물(초록), m 융합(빨강)
-].map(([title, about, ready], i) => ({ no: i + 1, area: 'ppppeppcecccbbbppm'[i], title, about, ready: !!ready, path: `games/${String(i + 1).padStart(2, '0')}/game.js` }));
+].map(([title, about, ready], i) => ({ no: i + 1, area: 'ppppeppcecccbbbppm'[i], title, about, ready: !!ready, stars: i ? 0 : 69, path: `games/${String(i + 1).padStart(2, '0')}/game.js` }));

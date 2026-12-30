@@ -38,10 +38,16 @@ function drawHome(note = '') {
   $('grid').replaceChildren(...GAMES.map(g => {
     const b = document.createElement('button'), on = home.open[g.no] && g.ready, sc = s[g.no];
     const add = (t, x, c) => { const n = document.createElement(t); n.textContent = x; if (c) n.className = c; b.append(n); return n; };
-    const head = add('span', '', 'head'), no = document.createElement('span'), title = document.createElement('b');
-    no.className = 'no'; no.dataset.unit = '차시'; no.textContent = g.no; title.textContent = g.title; head.append(no, title); add('small', g.about);
-    if (sc) add('span', `★ ${sc.stars} · ${sc.total}점`, 'sc');
-    const st = add('em', on ? (sc ? '이어하기' : '시작하기') : home.open[g.no] ? '준비 중' : '');
+    // 위: 색 머리띠(번호·제목·개념) / 아래: 별·점수·단추
+    const head = add('span', '', 'head'), no = document.createElement('span'), name = document.createElement('span'), title = document.createElement('b'), about = document.createElement('small');
+    no.className = 'no'; no.textContent = g.no; title.textContent = g.title; about.textContent = g.about; name.append(title, about); head.append(no, name);
+    const body = add('span', '', 'body'), put = (t, x, c) => { const n = add(t, x, c); body.append(n); return n; };
+    if (on && g.stars) {
+      const n = put('span', '', 'sc'), max = document.createElement('small'); max.textContent = ` / ${g.stars}`; n.append(`★ ${sc?.stars || 0}`, max);
+      const bar = put('span', '', 'bar'), fill = document.createElement('i'); fill.style.width = `${Math.min(100, (sc?.stars || 0) / g.stars * 100)}%`; bar.append(fill);
+      put('span', `${sc?.total || 0}점`, 'pt');
+    }
+    const st = put('em', on ? (sc ? '이어하기' : '시작하기') : home.open[g.no] ? '준비 중' : '');
     if (!on && !home.open[g.no]) { st.className = 'key'; st.setAttribute('aria-label', '잠김'); }
     b.className = `${g.area}${on ? ' open' : ''}`; b.disabled = !on; b.onclick = () => enter(g); return b;
   }));
@@ -68,7 +74,7 @@ async function enter(g) {
     const mod = await import(new URL('../' + g.path, import.meta.url));
     const root = $('game'); root.replaceChildren(); show('game');
     game.play = await mod.mount(root, {
-      data, store: { get: (k, d) => store.get(`g${g.no}-${me.id}-${k}`, d), set: (k, v) => store.set(`g${g.no}-${me.id}-${k}`, v) },
+      demo: DEMO, data, store: { get: (k, d) => store.get(`g${g.no}-${me.id}-${k}`, d), set: (k, v) => store.set(`g${g.no}-${me.id}-${k}`, v) },
       // e: {s 단계, r win|fail|quit|skip, st 별, sc 점수, d 걸린 초, l 화면이탈, sh 과정}
       record(e, stats, facts) { apply(data, e); data.stats = stats; mine.add(e, { stats, facts }); },
       rank: async stage => { for (let i = 0; i < 2 && mine.q.ev.length; i++) await mine.send(true); return call('rank', { ...user(), game: g.no, stage }); },
