@@ -32,7 +32,7 @@ export async function mount(root, ctx) {
   box.append(bg, cv, top, ammoEl, tip, aimEl); root.append(box);
   const g = cv.getContext('2d');
   let k = 1, ox = 0, oy = 0, dpr = 1, dead = false;
-  let st = null, sim = null, ammo = {}, type = 'n', shots = [], trails = [], aim = null, ghost = null, parts = [], booms = [], shake = 0, over = 0, dirty = true;
+  let st = null, sim = null, ammo = {}, type = 'n', shots = [], aim = null, ghost = null, parts = [], booms = [], shake = 0, over = 0, dirty = true;
   let active = 0, leaves = 0, veil = null, finger = false, sound = ctx.store.get('sound', false), ac;
 
   const info = id => data.stages[id] || { b: 0, sc: 0, c: 0, f: 0, ok: 0 };
@@ -98,17 +98,17 @@ export async function mount(root, ctx) {
 
   function stopStage() { sim?.destroy(); sim = null; st = null; aim = ghost = snap = null; recoil = 0; shotAngle = 45; finger = false; top.replaceChildren(); ammoEl.replaceChildren(); tip.textContent = aimEl.textContent = ''; dirty = true; }
   function play(s) {
-    closeVeil(); stopStage(); st = s; sim = createSim(M, s); over = 0; shots = []; trails = []; parts = []; booms = []; active = leaves = 0;
+    closeVeil(); stopStage(); st = s; sim = createSim(M, s); over = 0; shots = []; parts = []; booms = []; active = leaves = 0;
     ammo = { ...(s.ammo || { n: Infinity }) }; type = Object.keys(ammo)[0];
     bg.style.backgroundImage = `url(${here(`img/bg-${s.world || 'earth'}.webp`)})`; box.classList.toggle('dark', s.world === 'moon');
-    hud(); say(s.hint || (s === BONUS ? '최대한 무너뜨리기' : ammo.s ? '초록 포탄: 날아갈 때 화면 톡 → 3개' : s.no === 1 ? '깃발 떨어뜨리기' : ''));
+    hud(); say(s.hint || (s === BONUS ? '최대한 무너뜨리기' : ammo.s ? '초록 포탄: 날아갈 때 화면 톡 → 3개' : sim.flags.length > 1 ? `깃발 ${sim.flags.length}개 모두 떨어뜨리기` : s.no === 1 ? '깃발 떨어뜨리기' : ''));
     if (s.id === 'p1' && !info('p1').ok) { finger = true; place('당겨서 놓기'); }
   }
   let sayT; function say(t) { clearTimeout(sayT); tip.textContent = t; tip.style.opacity = t ? 1 : 0; if (t && !st?.hint) sayT = setTimeout(() => tip.style.opacity = 0, 3500); }
   const left = () => Object.values(ammo).reduce((a, b) => a + b, 0);
   function hud() {
-    const w = st.wind || 0, soundB = icon(sound ? 'on' : 'off', sound ? '소리 끄기' : '소리 켜기', () => { sound = !sound; ctx.store.set('sound', sound); hud(); noise(.2, 900, .3); });
-    const title = el('span', 'title', [st === BONUS ? '보너스' : st.no ? `${st.no}단계` : `연습 ${st.id.slice(1)}`, ...(st.world ? [WORLD[st.world]] : []), ...(w ? [`바람 ${w > 0 ? '→' : '←'} ${Math.abs(w)}`] : [])].join('  ·  '));
+    const soundB = icon(sound ? 'on' : 'off', sound ? '소리 끄기' : '소리 켜기', () => { sound = !sound; ctx.store.set('sound', sound); hud(); noise(.2, 900, .3); });
+    const title = el('span', 'title', [st === BONUS ? '보너스' : st.no ? `${st.no}단계` : `연습 ${st.id.slice(1)}`, ...(st.world ? [WORLD[st.world]] : [])].join('  ·  '));
     top.replaceChildren(icon('menu', '단계 고르기', map), title, el('span', 'sp'),
       ...(st.no ? [icon('restart', '처음부터', () => { abandon(); play(st); })] : []), soundB);
     const skip = st.no ? info(st.id).f >= 5 && !info(st.id).ok : !info(st.id).ok && st !== BONUS && shots.length >= 12;
@@ -182,7 +182,7 @@ export async function mount(root, ctx) {
     shots.push([a, p, type]); ammo[type]--; keep();
     shotAngle = a; recoil = 1; snap = { a, p, t: 8 };
     ghost = st.world ? { pts: path(a, p, type, 0, 'earth', 400, 4), t: 0 } : null;
-    const b = sim.fire(a, p, type); trails.push({ b, a, p }); if (trails.length > 3) trails.shift();
+    sim.fire(a, p, type);
     if (!ammo[type]) type = Object.keys(ammo).find(t => ammo[t]) || type;
     if (!st.hint) say(''); hud(); noise(.35, 500, .7);
   }
@@ -238,11 +238,19 @@ export async function mount(root, ctx) {
     g.restore();
   }
   function dots(pts, color, r, fade) { g.fillStyle = color; pts.forEach(([x, y], i) => { g.globalAlpha = fade ? 1 - i / pts.length * .7 : .55; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }); g.globalAlpha = 1; }
+  // 바람은 글자 대신 날리는 나뭇잎으로 보여 준다. 셀수록 많고 빠르다
+  function breeze(w) {
+    const t = performance.now() / 1000, n = 4 + Math.abs(w) * 5, speed = Math.abs(w) * 75, wrap = (v, m) => ((v % m) + m) % m;
+    for (let i = 0; i < n; i++) {
+      const x = wrap(i * 397 + Math.sign(w) * t * speed * (.8 + i % 5 * .1), W + 200) - 100, y = 90 + i * 211 % 600 + Math.sin(t * 2 + i) * 16;
+      g.strokeStyle = '#ffffffb0'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x - Math.sign(w) * speed * .12, y - 7, x - Math.sign(w) * speed * .25, y); g.stroke();
+      g.fillStyle = ['#8cbf6a', '#b9cf63', '#e0b45c'][i % 3]; g.beginPath(); g.ellipse(x + Math.sign(w) * 8, y, 9, 4.5, t * w + i, 0, 7); g.fill();
+    }
+  }
   function draw() {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); if (!sim) return;
     const q = shake > .5 ? shake : 0, d = dpr * k; g.setTransform(d, 0, 0, d, ox * dpr + (Math.random() - .5) * q * d, oy * dpr + (Math.random() - .5) * q * d);
-    const dark = st.world === 'moon', ink = dark ? '#ffffff' : '#35557a';
-    trails.forEach((t, i) => { dots(t.b.trail, i === trails.length - 1 ? '#e8785a' : ink, 3.2); const apex = t.b.trail.reduce((m, p) => !m || p[1] < m[1] ? p : m, null); if (apex && !sim.balls.includes(t.b)) { g.fillStyle = ink; g.font = '700 21px sans-serif'; g.textAlign = 'center'; g.fillText(`${t.a}° · ${t.p}`, apex[0], Math.max(110, apex[1] - 14)); } });
+    const dark = st.world === 'moon';
     if (ghost) { const p = ghost.pts.slice(0, Math.ceil(ghost.t / 4)); dots(p, dark ? '#9fd8ff' : '#2f7fb8', 4); const e = ghost.pts[ghost.pts.length - 1]; if (e && p.length === ghost.pts.length) { g.font = '700 22px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#1f4f7c'; g.fillText('지구였다면', Math.min(1500, e[0]), GY + 38); } }
     // 땅에 닿은 것 아래에 그림자
     g.fillStyle = '#1d2d4026';
@@ -252,7 +260,9 @@ export async function mount(root, ctx) {
     for (const b of sim.blocks) if (!b.gone && b.b.position.y > GY - S) shade(b.b.position.x, b.w * .65);
     for (const s of sim.statics) spr(img.rock, s.b.position.x, s.b.position.y, s.w, s.h);
     for (const b of sim.blocks) if (!b.gone) spr(img[b.kind], b.b.position.x, b.b.position.y, b.w, b.h, b.b.angle);
-    if (sim.flag) { const f = sim.flag; g.save(); g.translate(f.b.position.x, f.b.position.y); g.rotate(f.b.angle); g.drawImage(img.flag, f.dx - f.w / 2, -f.h / 2, f.w, f.h); g.restore(); }
+    const w = st.wind || 0;
+    for (const f of sim.flags) { g.save(); g.translate(f.b.position.x, f.b.position.y); g.rotate(f.b.angle); if (w) g.scale(Math.sign(w) * (1 + Math.abs(w) / 60 * Math.sin(performance.now() / (150 - Math.abs(w) * 18))), 1); g.drawImage(img.flag, f.dx - f.w / 2, -f.h / 2, f.w, f.h); g.restore(); }
+    if (w) breeze(w);
     for (const b of sim.balls) spr(img[b.type], b.body.position.x, b.body.position.y, b.r * 2, b.r * 2, b.body.angle);
     // 조준하는 동안 대포는 돌지 않는다. 놓는 순간의 방향으로 돌아가며 발사하고, 뒤로 밀렸다가 돌아온다.
     const rad = shotAngle * Math.PI / 180, back = recoil * 26, bx = -Math.cos(rad) * back, by = Math.sin(rad) * back * .3;
@@ -277,7 +287,7 @@ export async function mount(root, ctx) {
     if (document.hidden) { last = 0; return; }
     acc += Math.min(t - (last || t), 80); last = t; let busy = false;
     while (acc >= 1000 / 60) { acc -= 1000 / 60; if (sim && !veil) { if (shots.length && (sim.balls.length || parts.length || booms.length || shake > .5 || !sim.settled() || (!over && (sim.won || !left())))) { step(); busy = true; } else active++; } }
-    if (busy || dirty || (finger && !veil)) { draw(); dirty = false; } // 멈춰 있을 때는 그리지 않아 배터리를 아낀다
+    if (busy || dirty || ((finger || st?.wind) && !veil)) { draw(); dirty = false; } // 멈춰 있을 때는 그리지 않아 배터리를 아낀다
   }
   size(); requestAnimationFrame(loop);
   const n = ALL.find(s => !info(s.id).ok); n === PRACTICE[0] ? play(n) : map();
