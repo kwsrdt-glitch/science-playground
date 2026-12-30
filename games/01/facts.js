@@ -55,6 +55,6 @@ export function sentences(s, stages) {
   const hard = won.filter(k => st[k].at >= 4).sort((a, b) => st[b].at - st[a].at)[0];
   if (hard) out.push(`${no(hard)}를 ${st[hard].at}번째 도전에서 통과하였으며, 첫 발의 각도 ${st[hard].first[0]}°·힘 ${eul(st[hard].first[1])} ${st[hard].win[0]}°·${ro(st[hard].win[1])} 조정함.`);
   const up = won.filter(k => st[k].up).length;
-  if (up) out.push(`이미 통과한 ${up}개 단계에 다시 도전하여 더 적은 포탄으로 통과함.`);
+  if (up) out.push(`이미 통과한 ${up}개 단계에 다시 도전하여 무너뜨린 비율을 높임.`);
   return out;
 }

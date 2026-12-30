@@ -26,7 +26,7 @@ export function createSim(Matter, stage) {
   const world = stage.world || 'earth';
   const engine = Engine.create({ positionIterations: 10, velocityIterations: 6 });
   engine.gravity.y = GRAVITY[world];
-  const sim = { engine, blocks: [], statics: [], balls: [], flags: [], events: [], won: false, time: 0, hits: 0, boomed: 0 };
+  const sim = { engine, blocks: [], statics: [], balls: [], events: [], time: 0, hits: 0, boomed: 0 };
   const bombs = [];
   const add = b => (Composite.add(engine.world, b), b);
   add(Bodies.rectangle(W / 2, GY + 100, 6000, 200, { isStatic: true, friction: 1, label: 'ground' }));
@@ -54,15 +54,12 @@ export function createSim(Matter, stage) {
       for (let i = 0; i < row.length; i++) {
         const ch = row[i], cx = c.x + S * (i + .5);
         if (ch === '[') { const j = row.indexOf(']', i), n = j - i + 1; block('=', c.x + S * (i + n / 2), y - h / 2, S * n, h); i = j; }
-        else if (ch === 'F') {
-          const b = add(Bodies.rectangle(cx, y - 50, 42, 100, { density: .0006, friction: .8, label: 'flag' }));
-          sim.flags.push({ b, w: 63, h: 100, dx: 24, home: { x: cx, y: y - 50 }, down: false });
-        } else if (KIND[ch]) block(ch, cx, y - h / 2, S, S);
+        else if (KIND[ch]) block(ch, cx, y - h / 2, S, S);
       }
       y -= h;
     }
   }
-  const bodies = () => [...sim.blocks.filter(k => !k.gone).map(k => k.b), ...sim.flags.map(f => f.b)];
+  const bodies = () => sim.blocks.filter(k => !k.gone).map(k => k.b);
   // 블록은 재우지 않는다. 재우면 받침이 빠져도 공중에 멈춰 있다.
   let calm = 0;
 
@@ -76,7 +73,7 @@ export function createSim(Matter, stage) {
     const { x, y } = it.b.position;
     it.gone = true; Composite.remove(engine.world, it.b); sim.boomed++;
     sim.events.push({ t: 'boom', x, y });
-    for (const o of [...sim.blocks, ...sim.flags]) {
+    for (const o of sim.blocks) {
       if (o.gone) continue;
       const p = o.b.position, dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
       if (d > 230) continue;
@@ -95,7 +92,7 @@ export function createSim(Matter, stage) {
       const ball = a.shot || b.shot;
       if (ball) {
         ball.touched = true;
-        if (a.item || b.item || a.label === 'flag' || b.label === 'flag') sim.hits++;
+        if (a.item || b.item) sim.hits++;
       }
       sim.events.push({ t: 'hit', v, x: c.supports[0]?.x ?? a.position.x, y: c.supports[0]?.y ?? a.position.y });
       for (const it of [a.item, b.item]) {
@@ -116,7 +113,7 @@ export function createSim(Matter, stage) {
   }
   sim.fire = (angle, power, type) => {
     const s = SHOTS[type]; sim.sinceShot = 0;
-    sim.won || sim.events.push({ t: 'fire' });
+    sim.events.push({ t: 'fire' });
     return ballAt(type, launch(angle, power, type), s.r, s.mass);
   };
   // 공중에서 셋으로 갈라짐. 이미 부딪힌 뒤에는 갈라지지 않는다.
@@ -148,9 +145,6 @@ export function createSim(Matter, stage) {
       return !out;
     });
     calm = !sim.balls.length && !bombs.length && bodies().every(b => b.speed < .25 && b.angularSpeed < .005) ? calm + 1 : 0;
-    // 깃발을 모두 떨어뜨리면 성공
-    for (const f of sim.flags) if (!f.down && (Math.hypot(f.b.position.x - f.home.x, f.b.position.y - f.home.y) > 80 || Math.abs(f.b.angle) > 1)) f.down = true;
-    if (!sim.won && sim.flags.length && sim.flags.every(f => f.down)) sim.won = true;
   };
   sim.settled = () => !sim.balls.length && !bombs.length && (calm > 45 || sim.sinceShot > 60 * 12); // 잠깐 멈춘 것처럼 보여도 45스텝은 지켜본다
   // 무너진 정도(%): 부서졌거나 제자리에서 벗어난 블록의 비율

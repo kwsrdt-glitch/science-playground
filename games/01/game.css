@@ -40,3 +40,9 @@
 .g1 .rule div{display:flex;flex-direction:column;gap:2px;min-width:104px;padding:8px 12px;border-radius:12px;background:#fff;opacity:.55}
 .g1 .rule div.on{opacity:1;outline:3px solid #f2a51e}
 .g1 .rule span{color:#f2a51e;font-size:20px;letter-spacing:2px}.g1 .rule b{font-size:22px}.g1 .rule small{font-size:15px;color:#566577;font-weight:500}
+.g1 .meter{position:absolute;left:50%;top:52px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;font-size:17px;pointer-events:none}
+.g1 .meter i{position:relative;width:min(300px,30vw);height:12px;border-radius:6px;background:#1d335026;font-style:normal}.g1.dark .meter i{background:#ffffff40}
+.g1 .meter u{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:6px;background:#e8785a;transition:width .2s}
+.g1 .meter s{position:absolute;top:8px;transform:translateX(-50%);text-decoration:none;font-size:19px;color:#8a99a8}.g1 .meter s.on{color:#f2a51e}
+.g1 .meter b{min-width:3.2em}
+.g1 .tip{top:17%}

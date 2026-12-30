@@ -5,7 +5,7 @@ import { digest, sentences } from './facts.js';
 const here = f => new URL(f, import.meta.url).href;
 const ALL = [...PRACTICE, ...STAGES], ID = Object.fromEntries([...ALL, BONUS].map(s => [s.id, s]));
 const WORLD = { earth: '지구', moon: '달', jupiter: '목성' }, SCORE = [0, 20, 30, 40];
-const IMG = { barrel: 'barrel', carriage: 'carriage', flag: 'flag', W: 'wood', S: 'stone', I: 'ice', B: 'bomb', '=': 'beam', rock: 'rock', n: 'ball-n', h: 'ball-h', s: 'ball-s' };
+const IMG = { barrel: 'barrel', carriage: 'carriage', W: 'wood', S: 'stone', I: 'ice', B: 'bomb', '=': 'beam', rock: 'rock', n: 'ball-n', h: 'ball-h', s: 'ball-s' };
 const DUST = { W: ['#d9a86c', '#a9744a'], S: ['#b8bfcb', '#8b93a3'], I: ['#dff3fc', '#9fd3ee'], '=': ['#d9a86c', '#a9744a'] };
 let assets;
 function loadAssets() {
@@ -33,7 +33,7 @@ export async function mount(root, ctx) {
   const g = cv.getContext('2d');
   let k = 1, ox = 0, oy = 0, dpr = 1, dead = false;
   let st = null, sim = null, ammo = {}, type = 'n', shots = [], aim = null, parts = [], booms = [], shake = 0, over = 0, dirty = true;
-  let active = 0, leaves = 0, veil = null, finger = false, sound = ctx.store.get('sound', false), ac;
+  let active = 0, leaves = 0, meter = null, veil = null, finger = false, sound = ctx.store.get('sound', false), ac;
 
   const info = id => data.stages[id] || { b: 0, sc: 0, c: 0, f: 0, ok: 0 };
   const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
@@ -101,7 +101,7 @@ export async function mount(root, ctx) {
     closeVeil(); stopStage(); st = s; sim = createSim(M, s); over = 0; shots = []; parts = []; booms = []; active = leaves = 0;
     ammo = { ...(s.ammo || { n: Infinity }) }; type = Object.keys(ammo)[0];
     bg.style.backgroundImage = `url(${here(`img/bg-${s.world || 'earth'}.webp`)})`; box.classList.toggle('dark', s.world === 'moon');
-    hud(); say(s.hint || (s === BONUS ? '최대한 무너뜨리기' : ammo.s ? '초록 포탄: 날아갈 때 화면 톡 → 3개' : sim.flags.length > 1 ? `깃발 ${sim.flags.length}개 모두 떨어뜨리기` : s.no === 1 ? '깃발 떨어뜨리기' : ''));
+    hud(); say(s.hint || (s === BONUS ? '최대한 무너뜨리기' : ammo.s ? '초록 포탄: 날아갈 때 화면 톡 → 3개' : s.no === 1 ? `${s.goal[0]}% 이상 무너뜨리기` : ''));
     if (s.id === 'p1' && !info('p1').ok) { finger = true; place('당겨서 놓기'); }
   }
   let sayT; function say(t) { clearTimeout(sayT); tip.textContent = t; tip.style.opacity = t ? 1 : 0; if (t && !st?.hint) sayT = setTimeout(() => tip.style.opacity = 0, 3500); }
@@ -113,21 +113,27 @@ export async function mount(root, ctx) {
       ...(st.no ? [icon('restart', '처음부터', () => { abandon(); play(st); })] : []), soundB);
     const skip = st.no ? info(st.id).f >= 5 && !info(st.id).ok : !info(st.id).ok && st !== BONUS && shots.length >= 12;
     if (skip) top.append(btn('건너뛰기', () => { abandon(); commit(st.id, 'skip', [], 0, 0); next(); }));
+    meter = null;
+    if (st !== BONUS && st.no) {
+      const m = el('div', 'meter'), bar = el('i'), text = el('b'); m.append(el('span', '', '무너뜨림'), bar, text);
+      const fill = el('u'); bar.append(fill); const ticks = st.goal.map((g, i) => { const t = el('s', '', '★'); t.style.left = g + '%'; t.title = `별 ${i + 1}개 ${g}%`; bar.append(t); return t; });
+      top.append(m); meter = { fill, text, ticks }; gauge();
+    }
     ammoEl.replaceChildren(...(st.ammo ? Object.entries(ammo).map(([t, n]) => { const b = btn('', () => { if (ammo[t]) { type = t; hud(); } }, t === type ? 'on' : ''), i = img[t].cloneNode(); i.alt = SHOTS[t].name; b.append(i, `× ${n}`); if (Object.keys(ammo).length > 1) b.append(' ' + SHOTS[t].name.replace(' 포탄', '')); b.disabled = !n; return b; }) : []));
   }
   function next() { const i = ALL.indexOf(st), n = ALL[i + 1]; st = null; n ? play(n) : map(); }
 
-  // 별 기준표: 이번 결과 칸을 강조
+  // 별 기준표: 무너뜨린 비율. 이번 결과 칸을 강조
   function starTable(s, star) {
-    const t = el('div', 'rule'), max = Object.values(s.ammo).reduce((a, b) => a + b, 0);
-    for (const x of [3, 2, 1]) {
-      const need = s.par + 3 - x; if (need > max) continue;
-      const c = el('div', x === star ? 'on' : '');
-      c.append(el('span', '', '★'.repeat(x)), el('b', '', `${need}발${x === 1 && max > need ? ' 이상' : ''}`), el('small', '', `${SCORE[x]}점`)); t.append(c);
-    }
+    const t = el('div', 'rule');
+    for (const x of [3, 2, 1]) { const c = el('div', x === star ? 'on' : ''); c.append(el('span', '', '★'.repeat(x)), el('b', '', `${s.goal[x - 1]}%`), el('small', '', `${SCORE[x]}점`)); t.append(c); }
     return t;
   }
-
+  // 위쪽의 '무너뜨림' 막대. 세 눈금이 별 기준
+  function gauge() {
+    if (!meter || !sim) return; const r = sim.ruin(); meter.fill.style.width = r + '%'; meter.text.textContent = `${r}%`;
+    meter.ticks.forEach((t, i) => t.classList.toggle('on', r >= st.goal[i]));
+  }
   function finish() {
     const n = shots.length, extra = { d: active / 60, l: leaves, boom: sim.boomed }, s = st; let v;
     if (s === BONUS) {
@@ -138,16 +144,17 @@ export async function mount(root, ctx) {
       ctx.rank('bonus').then(r => { if (r.err) throw 0; list.replaceChildren(...r.top.map(x => { const li = el('li'); li.append(el('span', '', x.place + '위'), el('span', '', x.name), el('span', '', x.v + '점')); return li; })); if (r.me > 5) list.append(el('li', '', `나는 ${r.me}위`)); }).catch(() => list.replaceChildren(el('li', '', '순위 불러오기 실패')));
       const r = el('div', 'row'); r.append(btn('단계 고르기', map), btn('다시 도전', () => play(s), 'main')); v.append(r); return;
     }
-    if (sim.won) {
-      const star = !s.no ? 0 : n <= s.par ? 3 : n === s.par + 1 ? 2 : 1;
+    const ruin = sim.ruin(), got = s.goal.filter(x => ruin >= x).length;
+    if (got) {
+      const star = s.no ? got : 0;
       commit(s.id, 'win', shots, star, SCORE[star], extra); v = openVeil();
       if (s.no) { const x = el('div', 'stars'); for (let i = 0; i < star; i++) x.append(el('i', '', '★')); x.append('★'.repeat(3 - star)); v.append(x); }
-      v.append(el('h2', '', s.no ? '성 함락!' : '성공!'), el('p', '', s.note));
+      v.append(el('h2', '', s.no ? `${ruin}% 함락!` : '성공!'), el('p', '', s.note));
       if (s.no) v.append(starTable(s, star));
       const r = el('div', 'row'); if (s.no) r.append(btn('단계 고르기', map), btn('다시', () => play(s))); r.append(btn('다음', next, 'main')); v.append(r);
     } else {
       commit(s.id, 'fail', shots, 0, 0, extra); v = openVeil(); const f = info(s.id).f;
-      v.append(el('h2', '', '실패'));
+      v.append(el('h2', '', `${ruin}% · 실패`)); if (s.no) v.append(starTable(s, 0));
       const r = el('div', 'row'); r.append(btn('단계 고르기', map)); if (f >= 5 && !info(s.id).ok) r.append(btn('건너뛰기 (별 0개)', () => { commit(s.id, 'skip', [], 0, 0); next(); }));
       r.append(btn('다시 도전', () => play(s), 'main')); v.append(r);
     }
@@ -156,7 +163,7 @@ export async function mount(root, ctx) {
   // ── 조작 ── 아무 곳이나 누르고 뒤로 당겼다 놓기. 손가락 하나만 받는다.
   const toScreen = (x, y) => [ox + x * k, oy + y * k];
   let pid = null, from = null, shotAngle = 45, recoil = 0, snap = null;
-  const canAim = () => st && sim && !veil && !over && !sim.won && !sim.balls.length && left() > 0;
+  const canAim = () => st && sim && !veil && !over && !sim.balls.length && left() > 0;
   cv.onpointerdown = e => {
     if (pid !== null) return; e.preventDefault();
     if (sim?.balls.length) { sim.split(); return; }
@@ -205,7 +212,9 @@ export async function mount(root, ctx) {
     for (const b of booms) b.t++; booms = booms.filter(b => b.t < 26); shake *= .86; recoil *= .85; if (snap && --snap.t <= 0) snap = null;
     if (over || !shots.length) return;
     // 성공하면 무너지는 모습을 잠깐 보여 주고, 실패는 모두 멈춘 뒤에 정한다
-    if (sim.won) { if (!sim.wonAt) sim.wonAt = sim.time; if (sim.time - sim.wonAt > 85) { over = 1; finish(); } }
+    // 별 3개 목표를 넘기면 바로, 아니면 포탄을 다 쓰고 모두 멈춘 뒤에 끝낸다
+    gauge();
+    if (st !== BONUS && sim.ruin() >= st.goal[2]) { sim.wonAt ||= sim.time; if (sim.time - sim.wonAt > 85) { over = 1; finish(); } }
     else if (!left() && sim.settled()) { over = 1; finish(); }
   }
   function spr(i, x, y, w, h, a) { g.save(); g.translate(x, y); if (a) g.rotate(a); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); }
@@ -213,7 +222,8 @@ export async function mount(root, ctx) {
   const RING = 38, HD = 58, MAXPULL = 170; // 화면 왼쪽·아래 여백 안에서 끝까지 당길 수 있는 길이
   const GRAB = 140; // 손잡이에서 이 거리 안을 눌러야 잡힌다
   // 손잡이는 포신 위에 있다. 마지막으로 쏜 방향을 따라 포신과 함께 움직인다
-  const hub = () => [PIVOT.x + HD * Math.cos(shotAngle * Math.PI / 180), PIVOT.y - HD * Math.sin(shotAngle * Math.PI / 180)];
+  const facing = () => aim ? aim[0] : shotAngle; // 조준하는 동안 포신이 따라간다
+  const hub = () => [PIVOT.x + HD * Math.cos(facing() * Math.PI / 180), PIVOT.y - HD * Math.sin(facing() * Math.PI / 180)];
   const glow = (x, y, r, rgb, a) => { const c = g.createRadialGradient(x, y, 0, x, y, r); c.addColorStop(0, `rgba(${rgb},${a})`); c.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
   const handle = (x, y) => { glow(x, y, 44, '255,150,60', .9); glow(x, y, 24, '255,255,255', 1); const c = g.createRadialGradient(x - 5, y - 6, 2, x, y, 17); c.addColorStop(0, '#ffd27a'); c.addColorStop(1, '#ee7b2b'); g.fillStyle = c; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill(); };
   function band([a, p]) {
@@ -257,12 +267,11 @@ export async function mount(root, ctx) {
     for (const s of sim.statics) spr(img.rock, s.b.position.x, s.b.position.y, s.w, s.h);
     for (const b of sim.blocks) if (!b.gone) spr(img[b.kind], b.b.position.x, b.b.position.y, b.w, b.h, b.b.angle);
     const w = st.wind || 0;
-    for (const f of sim.flags) { g.save(); g.translate(f.b.position.x, f.b.position.y); g.rotate(f.b.angle); if (w) g.scale(Math.sign(w) * (1 + Math.abs(w) / 60 * Math.sin(performance.now() / (150 - Math.abs(w) * 18))), 1); g.drawImage(img.flag, f.dx - f.w / 2, -f.h / 2, f.w, f.h); g.restore(); }
     if (w) breeze(w);
     for (const b of sim.balls) spr(img[b.type], b.body.position.x, b.body.position.y, b.r * 2, b.r * 2, b.body.angle);
-    // 조준하는 동안 대포는 돌지 않는다. 놓는 순간의 방향으로 돌아가며 발사하고, 뒤로 밀렸다가 돌아온다.
-    const rad = shotAngle * Math.PI / 180, back = recoil * 26, bx = -Math.cos(rad) * back, by = Math.sin(rad) * back * .3;
-    const flip = Math.cos(rad) < 0 ? -1 : 1, tilt = flip < 0 ? 180 - shotAngle : shotAngle; // 왼쪽으로 쏠 때는 대포를 뒤집는다
+    // 포신은 조준 방향을 따라 돌고, 쏘면 뒤로 밀렸다가 돌아온다.
+    const rad = facing() * Math.PI / 180, back = recoil * 26, bx = -Math.cos(rad) * back, by = Math.sin(rad) * back * .3;
+    const flip = Math.cos(rad) < 0 ? -1 : 1, tilt = flip < 0 ? 180 - facing() : facing(); // 왼쪽으로 쏠 때는 대포를 뒤집는다
     g.save(); g.translate(PIVOT.x + bx, PIVOT.y + by); g.scale(flip, 1); g.rotate((20 - tilt) * Math.PI / 180); g.drawImage(img.barrel, -90, -61, 200, 101); g.restore();
     g.save(); g.translate(PIVOT.x + bx * .6, 0); g.scale(flip, 1); g.drawImage(img.carriage, -86, 700, 160, 88); g.restore();
     if (aim) band(aim);
@@ -282,7 +291,7 @@ export async function mount(root, ctx) {
     if (dead) return; requestAnimationFrame(loop);
     if (document.hidden) { last = 0; return; }
     acc += Math.min(t - (last || t), 80); last = t; let busy = false;
-    while (acc >= 1000 / 60) { acc -= 1000 / 60; if (sim && !veil) { if (shots.length && (sim.balls.length || parts.length || booms.length || shake > .5 || !sim.settled() || (!over && (sim.won || !left())))) { step(); busy = true; } else active++; } }
+    while (acc >= 1000 / 60) { acc -= 1000 / 60; if (sim && !veil) { if (shots.length && (sim.balls.length || parts.length || booms.length || shake > .5 || !sim.settled() || (!over && (sim.wonAt || !left())))) { step(); busy = true; } else active++; } }
     if (busy || dirty || ((finger || st?.wind) && !veil)) { draw(); dirty = false; } // 멈춰 있을 때는 그리지 않아 배터리를 아낀다
   }
   size(); requestAnimationFrame(loop);
