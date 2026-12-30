@@ -1,6 +1,6 @@
 // 체험판: 진짜 서버 코드(server/Code.gs)를 브라우저 안의 가짜 구글 시트 위에서 그대로 돌린다.
 const KEY = 'pg-demo-sheets';
-export async function demoServer(load) {
+export async function demoServer(load, anyone) {
   const src = await load();
   let db = {}; try { db = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
@@ -25,5 +25,9 @@ export async function demoServer(load) {
   };
   const m = new Function(...Object.keys(g), src + '\nreturn { doPost, admin };')(...Object.values(g));
   if (!db['학생']) { m.admin('roster', { text: '10101 홍길동\n10102 김하늘\n10103 이바다' }); m.admin('open', { game: 1, on: true }); }
-  return { post: q => { read(); return JSON.parse(m.doPost({ postData: { contents: JSON.stringify(q) } }).t); }, admin: (op, a) => { read(); return m.admin(op, a); } };
+  return { post: q => {
+    read();
+    // 체험판에서는 아무 학번과 이름이나 명단에 넣어 준다 (진짜 서버는 선생님 명단만 통과)
+    if (anyone && q.op === 'login' && /^\S+$/.test(q.id) && q.name && !db['학생'].some(r => String(r[0]) === q.id && r[1] === q.name)) m.admin('roster', { text: q.id + ' ' + q.name });
+    return JSON.parse(m.doPost({ postData: { contents: JSON.stringify(q) } }).t); }, admin: (op, a) => { read(); return m.admin(op, a); } };
 }

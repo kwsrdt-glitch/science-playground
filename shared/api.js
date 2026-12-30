@@ -4,7 +4,7 @@ export const DEMO = !API_URL;
 let demo;
 export async function call(op, q = {}) {
   if (DEMO) {
-    demo ||= import('./demo-server.js').then(m => m.demoServer(() => fetch(new URL('../server/Code.gs', import.meta.url)).then(r => r.text())));
+    demo ||= import('./demo-server.js').then(m => m.demoServer(() => fetch(new URL('../server/Code.gs', import.meta.url)).then(r => r.text()), true));
     return (await demo).post({ op, ...q });
   }
   const c = new AbortController(), t = setTimeout(() => c.abort(), 30000);
