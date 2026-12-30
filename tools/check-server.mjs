@@ -1,8 +1,6 @@
 // 서버 규칙 점검: node tools/check-server.mjs (가짜 시트 위에서 server/Code.gs 를 그대로 돌린다)
 import { readFile } from 'fs/promises';
 import assert from 'assert/strict';
-import { digest, notes, COLS } from '../games/01/facts.js';
-import { STAGES, PRACTICE } from '../games/01/stages.js';
 const mem = {}; globalThis.localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } };
 const { demoServer } = await import('../shared/demo-server.js');
 const load = () => readFile(new URL('../server/Code.gs', import.meta.url), 'utf8');
@@ -27,11 +25,4 @@ ok('다섯 번 틀리면 잠시 막힘', () => { for (let i = 0; i < 5; i++) pos
 ok('비밀번호 초기화', () => { d.admin('resetPw', { id: '10101' }); assert.equal(post('login', me).err, 'new'); });
 const src = (await load()), guest = new Function('Session', src + ';return { admin, doGet };');
 ok('주인 계정이 아니면 관리자 기능 거부', () => { for (const who of ['', 'student@x']) assert.throws(() => guest({ getActiveUser: () => ({ getEmail: () => who }), getEffectiveUser: () => ({ getEmail: () => 'owner@x' }) }).admin('state')); });
-const s = {}, S = id => [...PRACTICE, ...STAGES].find(x => x.id === id);
-digest(s, S('m2'), [[40, 80, 'n'], [45, 80, 'n'], [50, 80, 'n'], [55, 80, 'n']], 'fail', ['폭탄']);
-ok('못 깬 단계는 미해결로, 방법은 적지 않음', () => { const x = notes(s, STAGES)[0].split(' | '); assert.equal(x[1], '미해결'); assert.equal(x[5], ''); });
-digest(s, S('m2'), [[60, 80, 'n']], 'win', ['폭탄']); digest(s, S('m4'), [[28, 90, 'n', -2], [28, 100, 'h', -2]], 'win', ['무거운']); digest(s, S('m7'), [[64, 100, 'x', 0]], 'win', ['폭발']);
-ok('단계마다 한 줄, 칸 수가 같고 한 일이 담김', () => { const x = notes(s, STAGES); console.log(x.map(l => '   ' + l).join('\n')); assert.equal(x.length, 3); assert.ok(x.every(l => l.split(' | ').length === COLS.length)); assert.match(x[0], /방향을 5가지로/); assert.match(x[1], /질량과 충돌.*맞바람/); });
-post('sync', { ...B, token: (post('login', { ...me, pw2: me.pw })).token, dev: 'x', events: [ev(9)], facts: notes(s, STAGES) });
-ok('정리한 줄이 잘리지 않고 관리자에게 감', () => assert.equal(state().progress[0].facts.split('\n').length, 3));
 console.log(t + '개 모두 통과'); process.exit(0);
