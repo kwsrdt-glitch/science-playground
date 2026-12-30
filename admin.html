@@ -24,7 +24,7 @@ textarea{width:100%;height:110px;border:1px solid #c6d0da;border-radius:9px;padd
 <h2>차시 열기</h2><p>누르면 열림/닫힘 · 3시간 뒤 자동 닫힘</p><div id="games"></div>
 <h2>학생 현황</h2>
 <div class="bar"><select id="pick" aria-label="차시"></select><button id="xls">엑셀 내려받기</button></div>
-<div class="scroll"><table><thead><tr><th>학번</th><th>이름</th><th>점수</th><th>별</th><th>단계</th><th>도전</th><th>시간</th><th>화면이탈</th><th>생활기록부 참고 (실제로 한 조작)</th><th>관리</th></tr></thead><tbody id="list"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>학번</th><th>이름</th><th>점수</th><th>별</th><th>단계</th><th>도전</th><th>시간</th><th>화면이탈</th><th>해결한 문제 · 다룬 개념</th><th>관리</th></tr></thead><tbody id="list"></tbody></table></div>
 <h2>학생 명단 넣기</h2><p>엑셀의 학번·이름 두 칸 붙여넣기</p>
 <textarea id="names" placeholder="10101 홍길동&#10;10102 김하늘" aria-label="학생 명단"></textarea><div class="bar"><button id="add">명단 저장</button></div>
 </main>
@@ -47,13 +47,16 @@ const stage=id=>id==='bonus'?'보너스':id[0]==='p'?'연습 '+id.slice(1):id.sl
 const min=s=>Math.round((s||0)/60)+'분';
 // 위험한 버튼은 두 번 눌러야 실행
 function twice(b,f){b.onclick=()=>{if(b.dataset.sure)return f();const t=b.textContent;b.dataset.sure=1;b.textContent='정말? 한 번 더';setTimeout(()=>{delete b.dataset.sure;b.textContent=t},3000)};return b}
+// 기록 한 줄: 단계 | 결과 | 시도 | 문제 상황 | 관련 힘과 개념 | 사용한 방법 | 첫 발 | 성공한 발 | 바꾼 것 | 조건
+const lines=p=>String(p&&p.facts||'').split('\n').filter(x=>x.includes(' | ')).map(x=>x.split(' | '));
+const brief=p=>{const a=lines(p).filter(x=>x[1]==='해결');return[a.length+'개 해결',[...new Set(a.flatMap(x=>x[4].split(', ')))].join(', ')]};
 function draw(){
   $('games').replaceChildren(...GAMES.map((t,i)=>{const n=i+1,u=S.open[n],b=el('button',n+'차시 '+t,u?'on':'');b.append(el('small',u?'열림 · '+new Date(u).toTimeString().slice(0,5)+'까지':'닫힘'));b.onclick=()=>act('open',{game:n,on:!u});return b}));
   const g=+$('pick').value;
   $('list').replaceChildren(...S.students.map(s=>{
     const p=S.progress.find(x=>x.id===s.id&&x.game===g)||{},tr=el('tr'),ok=Object.keys(p.stages||{}).filter(k=>k[0]==='s'&&p.stages[k].ok).length,fresh=p.at&&Date.now()-p.at<300000;
     [s.id,s.name,p.total??'-',p.stars??'-',p.stages?ok+(fresh?' · 하는 중':''):'-',p.tries??'-',p.sec?min(p.sec):'-',(p.leave||0)+(p.check?' · 점수 확인 필요':'')].forEach(x=>tr.append(el('td',x,'n')));
-    tr.append(el('td',p.facts||'','f'));const td=el('td'),al=s.allow[g]>Date.now(),a=el('button',al?'따로 열기 취소':'이 학생만 열기',al?'on':'');a.onclick=()=>act('allow',{id:s.id,game:g,on:!al});td.append(a);
+    tr.append(el('td',p.facts?brief(p).join(' · '):'','f'));const td=el('td'),al=s.allow[g]>Date.now(),a=el('button',al?'따로 열기 취소':'이 학생만 열기',al?'on':'');a.onclick=()=>act('allow',{id:s.id,game:g,on:!al});td.append(a);
     if(s.pw)td.append(twice(el('button','비밀번호 초기화'),()=>act('resetPw',{id:s.id},s.name+' 비밀번호를 초기화했습니다')));
     if(p.stages)td.append(twice(el('button','기록 지우기'),()=>act('clear',{id:s.id,game:g})));
     td.append(twice(el('button','명단에서 빼기'),()=>act('remove',{id:s.id})));tr.append(td);return tr}));
@@ -86,10 +89,12 @@ function xlsx(sheets){
   ...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,`${H}<worksheet xmlns="${N}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${s.rows[0].map((_,j)=>`<col min="${j+1}" max="${j+1}" width="${(s.w||[])[j]||11}" customWidth="1"/>`).join('')}</cols><sheetData>${s.rows.map((r,a)=>`<row r="${a+1}">${r.map((v,j)=>typeof v==='number'?`<c r="${col(j)}${a+1}" s="${a?0:1}"><v>${v}</v></c>`:`<c r="${col(j)}${a+1}" s="${a?0:1}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`])]);
 }
 const RES={win:'통과',fail:'실패',quit:'중단',skip:'건너뜀'},num=v=>Number(v)||0;
+const tries=x=>parseInt(x[2])||0,most=p=>{const a=lines(p).filter(x=>x[1]==='해결').sort((a,b)=>tries(b)-tries(a)),m=a[0];return[m&&tries(m)>1?`${m[0]}: ${m[3]} → ${m[5]} (${m[2]})`:'',a.filter(x=>x[8]).slice(0,3).map(x=>x[0]+': '+x[8]).join(' / ')]};
 function book(g,log){
   const by=(s,n)=>S.progress.find(p=>p.id===s.id&&p.game===n),ids=['p1','p2','p3','p4'];const used=[...new Set(S.progress.filter(p=>p.game===g).flatMap(p=>Object.keys(p.stages)))].sort((a,b)=>'psb'.indexOf(a[0])-'psb'.indexOf(b[0])||num(a.slice(1))-num(b.slice(1)));
   return xlsx([
-    {name:'생활기록부 참고',w:[9,10,8,7,9,9,9,9,9,90],rows:[['학번','이름','점수','별','통과 단계','도전 횟수','시간(분)','보너스','화면이탈','실제로 한 조작'],...S.students.map(s=>{const p=by(s,g);return p?[s.id,s.name,num(p.total),num(p.stars),Object.keys(p.stages).filter(k=>k[0]==='s'&&p.stages[k].b).length,num(p.tries),Math.round(num(p.sec)/60),(p.stages.bonus||{}).sc||0,num(p.leave),p.facts]:[s.id,s.name,'','','','','','','','기록 없음']})]},
+    {name:'학생별 요약',w:[9,10,8,7,9,9,9,9,9,60,44,44],rows:[['학번','이름','점수','별','통과 단계','도전 횟수','시간(분)','보너스','화면이탈','다룬 힘과 개념','가장 여러 번 시도해 해결한 문제','비교하며 바꾼 것'],...S.students.map(s=>{const p=by(s,g);return p?[s.id,s.name,num(p.total),num(p.stars),Object.keys(p.stages).filter(k=>k[0]==='s'&&p.stages[k].b).length,num(p.tries),Math.round(num(p.sec)/60),(p.stages.bonus||{}).sc||0,num(p.leave),brief(p)[1],...most(p)]:[s.id,s.name,'','','','','','','','기록 없음','','']})]},
+    {name:'해결 과정',w:[9,10,8,8,20,36,24,42,16,16,40,20],rows:[['학번','이름','단계','결과','시도','문제 상황','관련 힘과 개념','사용한 방법','첫 발','성공한 발','시도하며 바꾼 것','조건'],...S.students.flatMap(s=>lines(by(s,g)).map(x=>[s.id,s.name,...x]))]},
     {name:'단계별',rows:[['학번','이름',...used.map(stage)],...S.students.map(s=>{const p=by(s,g);return[s.id,s.name,...used.map(k=>{const v=p&&p.stages[k];return v?(k[0]==='s'?(v.ok?'★'+v.b:'미통과')+' ('+v.c+'회)':k==='bonus'?v.sc+'점 ('+v.c+'회)':v.ok?'완료':'미통과'):''})]})]},
     {name:'전체 차시 점수',w:[9,10],rows:[['학번','이름','총점',...GAMES.map((t,i)=>(i+1)+'차시')],...S.students.map(s=>{const v=GAMES.map((_,i)=>{const p=by(s,i+1);return p?num(p.total):''});return[s.id,s.name,v.reduce((a,b)=>a+num(b),0),...v]})]},
     {name:'도전 기록',w:[20,9,10,7,9,8,6,7,9,9,70],rows:[['시각','학번','이름','차시','단계','결과','별','점수','시간(초)','화면이탈','과정 (종류 각도/힘)'],...log.map(r=>r.map((v,i)=>i===1?String(v):i===4?stage(String(v)):i===5?RES[v]||v:v))]},

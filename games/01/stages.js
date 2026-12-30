@@ -2,7 +2,7 @@
 // A 돌벽, N 창문, D 성문, H 무거운 돌, W 나무상자, I 얼음, B 폭탄, P 기둥(두 칸 높이)
 // M- 톱니 성벽, R- 빨간 지붕, U- 파란 지붕 (두 칸 너비), [--] 들보, . 빈칸
 // walls: [x, 높이] 부서지지 않는 바위 담, roofs: [x, 칸수, 높이] 바위 지붕, base: 성 아래 바위 언덕 높이
-// ammo: 포탄 수 (n 보통, h 무거운, s 갈라지는)
+// ammo: 포탄 수 (n 보통, h 무거운, s 갈라지는, x 폭발)
 // goal: 별 1·2·3개를 받는 '선반에서 떨어뜨린 비율(%)'. tools/check-stages.mjs 로 자동 발사해 정한다.
 export const PRACTICE = [
   { id: 'p1', title: '쏴 보기', note: '중력 때문에 휘는 길', shelves: [{ x: 640, y: 670, pad: [0, 0], map: ['M-', 'AA'] }], hint: '성을 선반에서 떨어뜨리기' },
@@ -12,22 +12,23 @@ export const PRACTICE = [
 ];
 // shelves 선반: 떨어진 블록만 센다. pad 옆 빈자리, lip 앞턱, ice 얼음, hang 줄에 매달기. swings 진자 쇠공
 // move [거리, 걸리는 스텝] 오가는 선반, pivot 가운데만 받친 선반, fuse 폭발에 부서지는 나무 기둥
+// aim 'monster': 몬스터를 모두 떨어뜨리기(별: 하나 남기면 1, 모두 2, 포탄을 남기고 모두 3), glue 굳은 성(stone 무거운 포탄, ice 폭발 포탄에만), gust 무작위 바람의 최대 세기
 // 장치: ropes 밧줄에 매단 쇠구슬·폭탄, seesaws 시소, balloons 풍선 성, pads 트램펄린, mills 풍차, portals 순간이동 문, 성의 ice 얼음 바닥
 export const STAGES = [
   // 1 선반
   { shelves: [{ x: 760, y: 650, pad: [-10, -10], map: ['R-', 'NN', 'AA', 'DA'] }], hint: '성을 선반에서 떨어뜨리기', note: '방향과 힘이 정하는 길' },
   // 2 선반 + 폭탄: 무거운 돌이라 직접 맞혀서는 떨어지지 않는다
   { gear: '폭탄', shelves: [{ x: 870, y: 630, pad: [30, 30], map: ['.R-', 'BHH', 'BHH'] }], note: '폭발은 둘레를 밀어냄' },
-  // 3 매달린 선반: 줄을 끊어 기울이기
-  { gear: '밧줄', shelves: [{ x: 1030, y: 520, hang: 90, pad: [40, 40], map: ['U-R-', 'HNNH', 'HDAH'] }], note: '기울면 미끄러짐: 중력과 마찰' },
-  // 4 앞턱 있는 선반 + 먼 선반
-  { gear: '앞턱', goal: [35, 70, 100], shelves: [{ x: 850, y: 670, lip: 1, pad: [0, 0], map: ['R-', 'NN', 'DA'] }, { x: 1150, y: 640, pad: [0, 0], map: ['R-', 'NN'] }], note: '높이 쏘면 위에서 아래로' },
+  // 3 화약 창고: 톱니 지붕 아래 몬스터와 폭탄
+  { gear: '몬스터', aim: 'monster', gust: 2, walls: [[610, 3]], shelves: [{ x: 800, y: 680, pad: [0, 0], map: ['.R-R-R-.', '[------]', 'ZBPZ.PBZ'] }], note: '폭발은 둘레를 밀어냄' },
+  // 4 두꺼운 돌벽 요새: 무거운 포탄으로만 뚫린다
+  { gear: '돌벽', aim: 'monster', gust: 2, ammo: { n: 1, h: 2 }, shelves: [{ x: 640, y: 690, glue: 'stone', pad: [0, 0], map: ['A..Z..A', '[-----]', 'AA...AA', 'AAZ.ZAA'] }], note: '질량이 클수록 큰 충격' },
   // 5 얼음 선반 + 담
   { gear: '얼음 바닥', walls: [[610, 2]], shelves: [{ x: 920, y: 670, ice: 1, pad: [40, 10], map: ['R-', 'NN', 'DA'] }], note: '마찰이 작으면 멈추기 어려움' },
   // 6 진자 쇠공 + 담 + 먼 선반
   { gear: '진자', goal: [60, 75, 100], walls: [[770, 3]], swings: [{ x: 910, y: 150, len: 360, a: 55, mass: 120, tie: [457, 233] }], shelves: [{ x: 890, y: 620, pad: [0, 0], map: ['U-', 'HH', 'HD'] }, { x: 1270, y: 570, pad: [0, 0], map: ['U-', 'NN'] }], note: '높은 곳의 쇠공: 위치 에너지가 운동 에너지로' },
-  // 7 시소로 쇠공 날려 선반 비우기
-  {gear: '시소', goal: [30, 65, 100], walls: [[780, 5]], seesaws: [{x: 570, len: 360, to: [10.5, 14.5]}], shelves: [{x: 1020, y: 630, pad: [0, 0], map: ['M-', 'HH', 'DA']}, {x: 1340, y: 580, pad: [0, 0], map: ['U-']}], note: '지레로 던진 쇠공'},
+  // 7 꽁꽁 언 얼음 궁전: 폭발 포탄으로만 깨진다. 밑동을 깨면 위가 통째로 무너진다
+  { gear: '얼음 궁전', goal: [40, 70, 90], gust: 2, ammo: { n: 1, x: 2 }, shelves: [{ x: 850, y: 660, ice: 1, glue: 'ice', pad: [0, 0], map: ['..U-..', 'U-NNU-', 'NAAAAN', '[----]', 'P.PP.P'] }], note: '폭발의 힘은 가까울수록 큼' },
   // 8 얼음 선반 + 맞바람
   {gear: '바람', goal: [40, 70, 100], wind: -3, walls: [[720, 3]], shelves: [{x: 810, y: 630, ice: 1, pad: [20, 10], map: ['U-', 'NN', 'AA']}, {x: 1170, y: 650, ice: 1, pad: [0, 0], map: ['NN']}], note: '맞바람과 미끄러운 바닥'},
   // 9 풍선 선반 둘
@@ -60,7 +61,7 @@ export const STAGES = [
   {gear: '순간이동 문', goal: [70, 85, 100], ammo: {n: 2}, world: 'moon', walls: [[910, 9]], roofs: [[910, 1, 9], [910, 1, 10], [910, 1, 11], [910, 1, 12]], mills: [{x: 710, y: 400, len: 110, v: 0.02}], portals: [{x: 730, y: 400, to: [1030, 500], dir: 20}], balloons: [{x: 1240, y: 570, n: 2, r: 32, sway: 40, up: 300, map: ['.R-.', 'NNNN']}], shelves: [{x: 510, y: 690, pad: [0, 0], map: ['NN']}], note: '긴 길도 같은 법칙'},
   // 23 선반 셋: 갈라지는 포탄, 폭탄과 기둥, 풍선, 얼음
   {gear: '갈라지는 포탄', goal: [75, 90, 100], ammo: {s: 1, n: 1}, shelves: [{x: 650, y: 660, fuse: 1, pad: [0, 0], map: ['M-', 'BN']}, {x: 1300, y: 640, ice: 1, pad: [0, 0], map: ['M-']}], balloons: [{x: 920, y: 570, n: 2, r: 48, sway: 25, up: 270, map: ['R-R-', 'NBBN']}], note: '배운 힘과 운동을 모두'},
-].map((s, i) => ({ id: 's' + (i + 1), no: i + 1, ch: Math.min(4, 1 + Math.floor(i / 6)), castles: [], ammo: { n: 3 }, goal: [50, 70, 100], ...s }));
+].map((s, i) => ({ id: 's' + (i + 1), no: i + 1, ch: Math.min(4, 1 + Math.floor(i / 6)), castles: [], ammo: { n: 3 }, goal: s.aim ? [66, 100, 100] : [50, 70, 100], ...s }));
 for (const p of PRACTICE) p.goal = [50, 50, 50];
 export const BONUS = { id: 'bonus', title: '보너스', castles: [], shelves: [
   { x: 600, y: 660, pad: [0, 0], map: ['R-', 'NN', 'HH'] },

@@ -60,3 +60,10 @@
 /* 소리 단추: 단계 이름과 같은 흰 바탕, 가는 선 */
 .g1 .top .ico{width:44px;height:44px;min-height:44px;padding:11px;border-radius:50%;background:#ffffffc8;color:#3a5375}
 .g1 .top .ico svg{stroke-width:1.8}
+/* 남은 몬스터 얼굴. 떨어뜨리면 흐려진다 */
+.g1 .foes{position:absolute;left:50%;top:6px;transform:translateX(-50%);display:flex;gap:6px;pointer-events:none}
+.g1 .foes canvas{position:static;width:44px;height:44px;transition:opacity .3s,transform .3s}
+.g1 .foes canvas.off{opacity:.25;filter:grayscale(1);transform:scale(.8)}
+/* 실패: 무너진 모습을 가리지 않고 아래에 작게 */
+.g1 .veil.soft{background:linear-gradient(#f3f9fd00 45%,#f3f9fdf0 80%);justify-content:flex-end;padding-bottom:5%}
+.g1 .again{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);animation:g1in .25s}

@@ -17,6 +17,7 @@ for (const s of [...PRACTICE, ...STAGES]) {
     while (left.length && m.ruin() < s.goal[2]) {
       const t = left.splice(rnd() * left.length | 0, 1)[0], a = Math.round(rnd() * 85), p = Math.round(30 + rnd() * 70), wait = m.live ? rnd() * 200 | 0 : 0, cut = 15 + rnd() * 45 | 0;
       for (let j = 0; j < wait; j++) m.step();
+      if (s.gust) m.wind = Math.round((rnd() * 2 - 1) * s.gust);
       m.fire(a, p, t); log.push(`${t}${a}/${p}${wait ? '@' + wait : ''}`);
       let n = 0; do { m.step(); if (++n === cut && t === 's') m.split(); } while (!m.settled() && n < 900);
     }

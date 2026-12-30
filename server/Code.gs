@@ -128,7 +128,7 @@ function sync_(q) {
     d.stats = q.stats || d.stats || {};
     const all = Object.keys(d.stages).map(k => d.stages[k]), sum = k => all.reduce((a, g) => a + g[k], 0);
     p['총점'] = Math.min(1000, sum('sc')); p['별'] = sum('b'); p['도전'] = sum('c');
-    p['문장'] = text_((q.facts || []).slice(0, 12).map(x => String(x).slice(0, 200)).join('\n'), 3000);
+    p['문장'] = text_((q.facts || []).slice(0, 40).map(x => String(x).slice(0, 500)).join('\n'), 20000);
     p['자료'] = JSON.stringify(d).slice(0, 45000); p['갱신'] = new Date();
     put_('진행', p);
     const r = sheet_('기록'); r.getRange(r.getLastRow() + 1, 1, log.length, log[0].length).setValues(log);

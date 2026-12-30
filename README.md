@@ -22,7 +22,7 @@
 
 ## 새 차시 추가
 `games/NN/game.js`에서 `export async function mount(root, ctx)`를 만들고 `shared/games.js`에 `ready: true`로 표시한다.
-`ctx.record({ s: 단계, r: 'win'|'fail'|'quit'|'skip', st: 별 0~3, sc: 점수, d: 초, l: 화면이탈, sh: 과정 }, stats, 문장배열)`을 단계가 끝날 때 부르면 저장, 점수 합산, 엑셀까지 이어진다. 게임 총점은 1000점이 최고. `{ unmount() }`을 돌려준다.
+`ctx.record({ s: 단계, r: 'win'|'fail'|'quit'|'skip', st: 별 0~3, sc: 점수, d: 초, l: 화면이탈, sh: 과정 }, stats, 정리배열)` (한 줄 = 단계·결과·문제 상황·관련 개념·방법 등을 ' | '로 이은 글)을 단계가 끝날 때 부르면 저장, 점수 합산, 엑셀까지 이어진다. 게임 총점은 1000점이 최고. `{ unmount() }`을 돌려준다.
 
 ## 1차시의 꼼수와 대비
 | 꼼수 | 대비 |
