@@ -69,6 +69,7 @@ export async function mount(root, ctx) {
     const r = box.getBoundingClientRect(); if (!r.width) return;
     dpr = Math.min(devicePixelRatio || 1, 1400 / r.width); cv.width = r.width * dpr; cv.height = r.height * dpr;
     k = Math.min(r.width / W, r.height / H); ox = (r.width - W * k) / 2; oy = r.height - H * k; dirty = true;
+    ammoEl.style.cssText = `--cx:${ox + (PIVOT.x - 6) * k}px;--lx:${ox + (PIVOT.x - 92) * k}px;top:${oy + (GY + 10) * k}px`; // 바퀴 바로 아래
     // 배경 땅과 물리 땅의 높이를 맞춘다
     // 그림이 화면 맨 위까지 덮어야 한다. 모자라면 땅 그림이 위에 되풀이된다.
     const bk = Math.max(r.width / W, (r.height - (H - GY) * k) / GY); bg.style.backgroundSize = `${W * bk}px ${H * bk}px`; bg.style.backgroundPosition = `center bottom ${(H - GY) * k - (H - GY) * bk}px`;
