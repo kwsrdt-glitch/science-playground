@@ -17,8 +17,13 @@ function loadAssets() {
     ...Object.entries(IMG).map(async ([k, f]) => { const i = new Image(); i.src = here(`img/${f}.webp`); await i.decode(); return [k, i]; }),
   ]).then(([, ...a]) => Object.fromEntries(a)).catch(e => { assets = null; throw e; });
 }
-// 그림 단추 (game.css 의 배경 그림)
-const pic = (cls, label, fn) => { const b = btn('', fn, 'pic ' + cls); b.setAttribute('aria-label', label); return b; };
+const STAR = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z"/></svg>';
+const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ICON = {
+  on: 'M4 9h3.5L12 5v14l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11',
+  off: 'M4 9h3.5L12 5v14l-4.5-4H4zM16 9.5l5 5M21 9.5l-5 5',
+};
+const icon = (name, label, fn) => { const b = btn('', fn, 'ico ' + name); b.innerHTML = svg(ICON[name]); b.setAttribute('aria-label', label); return b; };
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const btn = (text, fn, cls) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
 
@@ -104,15 +109,16 @@ export async function mount(root, ctx) {
   let sayT; function say(t) { clearTimeout(sayT); if (t) tip.replaceChildren(el('span', '', t)); tip.style.opacity = t ? 1 : 0; if (t && !st?.hint) sayT = setTimeout(() => tip.style.opacity = 0, 3500); }
   const left = () => Object.values(ammo).reduce((a, b) => a + b, 0);
   function hud() {
-    const soundB = pic('snd ' + (sound ? 'on' : 'off'), sound ? '소리 끄기' : '소리 켜기', () => { sound = !sound; ctx.store.set('sound', sound); hud(); noise(.2, 900, .3); });
+    const soundB = icon(sound ? 'on' : 'off', sound ? '소리 끄기' : '소리 켜기', () => { sound = !sound; ctx.store.set('sound', sound); hud(); noise(.2, 900, .3); });
     const title = [st === BONUS ? '보너스' : st.no ? `${st.no}단계` : `연습 ${st.id.slice(1)}`, ...(st.world ? [WORLD[st.world]] : [])].join(' · ');
-    top.replaceChildren(pic('back', '단계 고르기', map), el('span', 'name', title), el('span', 'sp'), soundB);
+    const back = btn(title, map, 'back'); back.setAttribute('aria-label', '단계 고르기');
+    top.replaceChildren(back, el('span', 'sp'), soundB);
     const skip = st.no ? info(st.id).f >= 5 && !info(st.id).ok : !info(st.id).ok && st !== BONUS && shots.length >= 12;
     if (skip) top.append(btn('건너뛰기', () => { abandon(); commit(st.id, 'skip', [], 0, 0); next(); }));
     meter = null;
     if (st !== BONUS && st.no) {
       const m = el('div', 'meter'), fill = el('u'); m.append(fill);
-      const ticks = st.goal.map((g, i) => { const t = el('s'); t.style.left = g + '%'; t.title = `별 ${i + 1}개 ${g}%`; m.append(t); return t; });
+      const ticks = st.goal.map((g, i) => { const t = el('s'); t.innerHTML = STAR; t.style.left = g + '%'; t.title = `별 ${i + 1}개 ${g}%`; m.append(t); return t; });
       m.setAttribute('role', 'progressbar'); m.setAttribute('aria-label', st.shelves ? '떨어뜨림' : '무너뜨림'); top.append(m); meter = { el: m, fill, ticks }; gauge();
     }
     // 남은 포탄: 대포 아래 작은 점. 쓴 것은 흐리게
@@ -149,7 +155,7 @@ export async function mount(root, ctx) {
     if (got) {
       const star = s.no ? got : 0;
       commit(s.id, 'win', shots, star, SCORE[star], extra); v = openVeil();
-      if (s.no) { const x = el('div', 'stars'); for (let i = 0; i < 3; i++) x.append(el('i', i < star ? 'on' : '')); v.append(x); }
+      if (s.no) { const x = el('div', 'stars'); for (let i = 0; i < star; i++) x.append(el('i', '', '★')); x.append('★'.repeat(3 - star)); v.append(x); }
       v.append(el('h2', '', s.no ? `${ruin}% 함락!` : '성공!'), el('p', '', s.note));
       if (s.no) v.append(starTable(s, star));
       const r = el('div', 'row'); if (s.no) r.append(btn('단계 고르기', map), btn('다시', () => play(s))); r.append(btn('다음', next, 'main')); v.append(r);
