@@ -13,11 +13,12 @@ export async function mount(root, ctx) {
   const img = {}, star = new Path2D(STAR);
   await Promise.all(NAMES.map(n => new Promise(ok => { const i = img[n] = new Image(); i.onload = i.onerror = ok; i.src = here(`img/${n}.webp`); })));
 
-  const level = LEVELS[0];
+  const num = () => LEVELS.indexOf(level) + 1, solved = l => !!ctx.data.stages[l.id]?.ok;
+  let level = LEVELS.find(l => !solved(l)) || LEVELS[0], map = null;
   const box = el('div', 'g1'), cv = el('canvas'), g = cv.getContext('2d');
-  const back = el('button', 'back', '1단계'); back.onclick = () => ctx.exit(); back.setAttribute('aria-label', '나가기');
+  const back = el('button', 'back'); back.onclick = () => openMap(); back.setAttribute('aria-label', '단계 고르기');
   const retry = el('button', 'ico'); retry.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8M6 2.5v4h4"/></svg>'; retry.onclick = () => restart(); retry.setAttribute('aria-label', '다시');
-  const hud = starRow('got'), tip = el('span', '', level.hint), hint = el('div', 'hint', tip);
+  const hud = starRow('got'), tip = el('span'), hint = el('div', 'hint', tip);
   box.append(cv, el('div', 'top', back, retry), hud, hint);
   root.append(box);
 
@@ -30,22 +31,37 @@ export async function mount(root, ctx) {
   let sim, sparks, trail, endAt, end, saved, spent, leaves, last = 0, acc = 0, raf, dead = false;
   const tried = () => ctx.data.stages[level.id]?.c || 0;
 
+  // 단계 고르기. 수업에서는 앞 단계를 깨야 다음이 열린다(체험판은 모두 열림)
+  function openMap() {
+    if (sim) save('quit'); saved = true; finger = null;
+    map?.remove();
+    const out = el('button', 'back', '나가기'); out.onclick = () => ctx.exit();
+    const cards = LEVELS.map((l, i) => {
+      const b = el('button', 'card', el('b', '', String(i + 1))), st = ctx.data.stages[l.id]?.b || 0, row = starRow('mini');
+      [...row.children].forEach((x, k) => x.classList.toggle('on', k < st)); b.append(row);
+      b.disabled = !ctx.demo && i > 0 && !solved(LEVELS[i - 1]); b.onclick = () => { level = l; map.remove(); map = null; restart(); };
+      return b;
+    });
+    map = el('div', 'map', el('div', 'top', out), el('div', 'cards', ...cards)); box.append(map);
+  }
+
   // 끊은 판만 기록한다. 중간에 나가거나 다시 하면 '중단'으로 남는다
   function save(result) {
     if (saved || !sim.cuts) return; saved = true;
     const won = result === 'win', st = won ? sim.got : 0, n = tried() + 1;
-    const line = ['1단계', won || ctx.data.stages[level.id]?.ok ? '해결' : '미해결', n + '번', level.problem, level.force, won ? level.how : '', '', '', '', '', '', ''].join(' | ');
+    const line = [num() + '단계', won || ctx.data.stages[level.id]?.ok ? '해결' : '미해결', n + '번', level.problem, level.force, won ? level.how : '', '', '', '', '', '', ''].join(' | ');
     ctx.record({ s: level.id, r: result, st, sc: won ? 4 + st * 12 : 0, d: Math.round(spent), l: leaves, sh: `끊기 ${sim.cuts}, 별 ${sim.got}` }, {}, [line]);
   }
   function restart() {
     if (sim) save('quit');
-    end?.remove(); end = null; sim = createSim(level); sparks = []; trail = []; endAt = 0; saved = false; spent = 0; leaves = 0; hint.hidden = tried() > 0;
+    end?.remove(); end = null; sim = createSim(level); sparks = []; trail = []; endAt = 0; saved = false; spent = 0; leaves = 0; back.textContent = num() + '단계'; tip.textContent = level.hint || ''; hint.hidden = !level.hint || tried() > 0;
   }
   function finish() {
     const stars = starRow('stars'); [...stars.children].forEach((x, i) => x.classList.toggle('on', i < sim.got));
-    const out = el('button', '', '나가기'), again = el('button', 'main', '다시');
-    out.onclick = () => ctx.exit(); again.onclick = () => restart();
-    end = el('div', 'end', stars, el('div', 'btns', out, again));
+    const next = LEVELS[num()], out = el('button', '', '단계'), again = el('button', next ? '' : 'main', '다시'), go = next && el('button', 'main', '다음');
+    if (go) go.onclick = () => { level = next; restart(); };
+    out.onclick = () => openMap(); again.onclick = () => restart();
+    end = el('div', 'end', stars, el('div', 'btns', out, again, ...(go ? [go] : [])));
     box.append(end);
   }
 
@@ -92,7 +108,7 @@ export async function mount(root, ctx) {
     if (dead) return; raf = requestAnimationFrame(frame);
     const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t;
     for (acc += dt; acc >= STEP; acc -= STEP) step(sim);
-    if (sim.state === 'play') spent += dt;
+    if (sim.state === 'play' && !map) spent += dt;
     for (const e of sim.events.splice(0)) {
       if (e.t === 'star') burst(e.x, e.y, '#f5a623', 6);
       if (e.t === 'cut') burst(e.x, e.y, '#c9945a', 4);
