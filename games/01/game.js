@@ -151,7 +151,8 @@ export async function mount(root, ctx) {
     if (sim?.balls.length) { sim.split(); return; }
     if (!canAim()) return;
     const r = cv.getBoundingClientRect(), wx = (e.clientX - r.left - ox) / k, wy = (e.clientY - r.top - oy) / k;
-    if (Math.hypot(wx - PIVOT.x, wy - CY) > GRAB) { finger = false; say('대포의 주황색 손잡이를 잡고 당겨요'); place('여기를 잡아요'); dirty = true; const s0 = st; setTimeout(() => { if (st === s0 && pid === null) { aimEl.textContent = ''; say(st.hint || ''); } }, 2000); return; }
+    const [hx, hy] = hub();
+    if (Math.hypot(wx - hx, wy - hy) > GRAB) { finger = false; say('대포의 주황색 손잡이를 잡고 당겨요'); place('여기를 잡아요'); dirty = true; const s0 = st; setTimeout(() => { if (st === s0 && pid === null) { aimEl.textContent = ''; say(st.hint || ''); } }, 2000); return; }
     pid = e.pointerId; from = [e.clientX, e.clientY]; cv.setPointerCapture(pid); finger = false; aimEl.textContent = '';
   };
   cv.onpointermove = e => {
@@ -199,27 +200,29 @@ export async function mount(root, ctx) {
   }
   function spr(i, x, y, w, h, a) { g.save(); g.translate(x, y); if (a) g.rotate(a); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); }
   // 알까기식 조준: 대포의 손잡이를 잡고 당긴다. 원은 세기만큼 차오르고, 손가락까지 빛줄기가 이어진다
-  const RING = 58, CY = PIVOT.y + 8, MAXPULL = 170; // 화면 왼쪽·아래 여백 안에서 끝까지 당길 수 있는 길이
+  const RING = 58, HD = 58, MAXPULL = 170; // 화면 왼쪽·아래 여백 안에서 끝까지 당길 수 있는 길이
   const GRAB = 140; // 손잡이에서 이 거리 안을 눌러야 잡힌다
+  // 손잡이는 포신 위에 있다. 마지막으로 쏜 방향을 따라 포신과 함께 움직인다
+  const hub = () => [PIVOT.x + HD * Math.cos(shotAngle * Math.PI / 180), PIVOT.y - HD * Math.sin(shotAngle * Math.PI / 180)];
   const glow = (x, y, r, rgb, a) => { const c = g.createRadialGradient(x, y, 0, x, y, r); c.addColorStop(0, `rgba(${rgb},${a})`); c.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
   const handle = (x, y) => { glow(x, y, 44, '255,150,60', .9); glow(x, y, 24, '255,255,255', 1); const c = g.createRadialGradient(x - 5, y - 6, 2, x, y, 17); c.addColorStop(0, '#ffd27a'); c.addColorStop(1, '#ee7b2b'); g.fillStyle = c; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill(); };
   function band([a, p]) {
-    const r = a * Math.PI / 180, far = MAXPULL * p / 100, x = PIVOT.x - Math.cos(r) * far, y = CY + Math.sin(r) * far;
+    const r = a * Math.PI / 180, far = MAXPULL * p / 100, [hx, hy] = hub(), x = hx - Math.cos(r) * far, y = hy + Math.sin(r) * far;
     const rgb = p > 75 ? '226,82,44' : p > 45 ? '244,136,44' : '250,180,48', top = -Math.PI / 2, end = top + Math.PI * 2 * p / 100;
     g.save(); g.lineCap = 'round';
     // 원 둘레의 번지는 빛
-    const halo = g.createRadialGradient(PIVOT.x, CY, RING - 18, PIVOT.x, CY, RING + 18);
+    const halo = g.createRadialGradient(hx, hy, RING - 18, hx, hy, RING + 18);
     halo.addColorStop(0, `rgba(${rgb},0)`); halo.addColorStop(.5, `rgba(${rgb},.28)`); halo.addColorStop(1, `rgba(${rgb},0)`);
-    g.fillStyle = halo; g.beginPath(); g.arc(PIVOT.x, CY, RING + 18, 0, 7); g.arc(PIVOT.x, CY, RING - 18, 0, 7, true); g.fill();
-    g.lineWidth = 4; g.strokeStyle = '#ffffffb0'; g.beginPath(); g.arc(PIVOT.x, CY, RING, 0, 7); g.stroke();
-    g.shadowColor = `rgb(${rgb})`; g.shadowBlur = 12; g.lineWidth = 8; g.strokeStyle = `rgb(${rgb})`; g.beginPath(); g.arc(PIVOT.x, CY, RING, top, end); g.stroke();
+    g.fillStyle = halo; g.beginPath(); g.arc(hx, hy, RING + 18, 0, 7); g.arc(hx, hy, RING - 18, 0, 7, true); g.fill();
+    g.lineWidth = 4; g.strokeStyle = '#ffffffb0'; g.beginPath(); g.arc(hx, hy, RING, 0, 7); g.stroke();
+    g.shadowColor = `rgb(${rgb})`; g.shadowBlur = 12; g.lineWidth = 8; g.strokeStyle = `rgb(${rgb})`; g.beginPath(); g.arc(hx, hy, RING, top, end); g.stroke();
     g.shadowBlur = 0;
-    glow(PIVOT.x + Math.cos(end) * RING, CY + Math.sin(end) * RING, 12, '255,255,255', 1);
+    glow(hx + Math.cos(end) * RING, hy + Math.sin(end) * RING, 12, '255,255,255', 1);
     // 당긴 곳으로 모이는 가는 빛줄기
-    const face = Math.atan2(y - CY, x - PIVOT.x), line = g.createLinearGradient(PIVOT.x, CY, x, y);
+    const face = Math.atan2(y - hy, x - hx), line = g.createLinearGradient(hx, hy, x, y);
     line.addColorStop(0, `rgba(${rgb},.25)`); line.addColorStop(1, `rgba(${rgb},1)`);
     g.strokeStyle = line; g.lineWidth = 3.5;
-    if (far > RING + 8) for (const d of [-1.05, 1.05]) { g.beginPath(); g.moveTo(PIVOT.x + Math.cos(face + d) * RING, CY + Math.sin(face + d) * RING); g.lineTo(x, y); g.stroke(); }
+    if (far > RING + 8) for (const d of [-1.05, 1.05]) { g.beginPath(); g.moveTo(hx + Math.cos(face + d) * RING, hy + Math.sin(face + d) * RING); g.lineTo(x, y); g.stroke(); }
     handle(x, y);
     g.restore();
   }
@@ -251,11 +254,11 @@ export async function mount(root, ctx) {
     if (aim) band(aim);
     else if (snap) band([snap.a, snap.p * snap.t / 8]);
     else if (finger) { // 첫 판: 손잡이를 잡고 뒤로 당기는 손가락을 반복해서 보여 줌
-      const t = (performance.now() % 1800) / 1800, p = 100 * Math.min(1, t * 1.5), r = 45 * Math.PI / 180, far = MAXPULL * p / 100;
+      const t = (performance.now() % 1800) / 1800, p = 100 * Math.min(1, t * 1.5), r = 45 * Math.PI / 180, far = MAXPULL * p / 100, [hx, hy] = hub();
       band([45, p]);
-      glow(PIVOT.x - Math.cos(r) * far, CY + Math.sin(r) * far, 52, '255,255,255', .85); handle(PIVOT.x - Math.cos(r) * far, CY + Math.sin(r) * far);
+      glow(hx - Math.cos(r) * far, hy + Math.sin(r) * far, 52, '255,255,255', .85); handle(hx - Math.cos(r) * far, hy + Math.sin(r) * far);
     }
-    else if (canAim()) { g.lineWidth = 4; g.strokeStyle = '#ffffffc0'; g.beginPath(); g.arc(PIVOT.x, CY, 27, 0, 7); g.stroke(); handle(PIVOT.x, CY); } // 잡는 곳
+    else if (canAim()) { g.lineWidth = 4; g.strokeStyle = '#ffffffc0'; g.beginPath(); g.arc(...hub(), 27, 0, 7); g.stroke(); handle(...hub()); } // 잡는 곳
     for (const p of parts) { g.globalAlpha = Math.min(1, p.t / 20); g.fillStyle = p.c; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillRect(-p.r / 2, -p.r / 2, p.r, p.r); g.restore(); }
     for (const b of booms) { const t = b.t / 26, r = 40 + 170 * (1 - (1 - t) ** 3), c = g.createRadialGradient(b.x, b.y, r * .1, b.x, b.y, r); c.addColorStop(0, '#fffbe6'); c.addColorStop(.45, '#ffd36b'); c.addColorStop(.8, '#f0855d'); c.addColorStop(1, '#f0855d00'); g.globalAlpha = 1 - t; g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.fill(); }
     g.globalAlpha = 1;
