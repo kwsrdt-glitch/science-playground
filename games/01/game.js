@@ -5,7 +5,7 @@ import { digest, sentences } from './facts.js';
 const here = f => new URL(f, import.meta.url).href;
 const ALL = [...PRACTICE, ...STAGES], ID = Object.fromEntries([...ALL, BONUS].map(s => [s.id, s]));
 const WORLD = { earth: '지구', moon: '달', jupiter: '목성' }, SCORE = [0, 20, 30, 40];
-const IMG = { barrel: 'barrel', carriage: 'carriage', W: 'wood', S: 'stone', I: 'ice', B: 'bomb', '=': 'beam', rock: 'rock', n: 'ball-n', h: 'ball-h', s: 'ball-s' };
+const IMG = { barrel: 'barrel', carriage: 'carriage', W: 'wood', A: 'wall', N: 'window', D: 'door', H: 'stone', P: 'pillar', M: 'battlement', R: 'roof-red', U: 'roof-blue', I: 'ice', B: 'bomb', '=': 'beam', rock: 'rock', n: 'ball-n', h: 'ball-h', s: 'ball-s' };
 const DUST = { W: ['#d9a86c', '#a9744a'], S: ['#b8bfcb', '#8b93a3'], I: ['#dff3fc', '#9fd3ee'], '=': ['#d9a86c', '#a9744a'] };
 let assets;
 function loadAssets() {
@@ -265,7 +265,7 @@ export async function mount(root, ctx) {
     for (const s of sim.statics) if (s.b.position.y > GY - S) shade(s.b.position.x, s.w * .65);
     for (const b of sim.blocks) if (!b.gone && b.b.position.y > GY - S) shade(b.b.position.x, b.w * .65);
     for (const s of sim.statics) spr(img.rock, s.b.position.x, s.b.position.y, s.w, s.h);
-    for (const b of sim.blocks) if (!b.gone) spr(img[b.kind], b.b.position.x, b.b.position.y, b.w, b.h, b.b.angle);
+    for (const b of sim.blocks) if (!b.gone) { const a = b.b.angle; spr(img[b.kind], b.b.position.x - Math.sin(a) * b.oy, b.b.position.y + Math.cos(a) * b.oy, b.w, b.h, a); } // 지붕은 무게중심이 그림 가운데보다 아래
     const w = st.wind || 0;
     if (w) breeze(w);
     for (const b of sim.balls) spr(img[b.type], b.body.position.x, b.body.position.y, b.r * 2, b.r * 2, b.body.angle);

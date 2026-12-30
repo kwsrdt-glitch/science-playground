@@ -8,11 +8,20 @@ export const SHOTS = {
   h: { name: '무거운 포탄', r: 20, mass: 32, v: .8 },
   s: { name: '갈라지는 포탄', r: 17, mass: 10.9, v: 1 },
 };
-const KIND = {
-  W: { density: .001, friction: .8 },
-  S: { density: .0028, friction: .9 },
-  I: { density: .0008, friction: .25 },
-  B: { density: .001, friction: .8 },
+// 성 조각. w·h 는 화면 크기(px), W 나무상자 · I 얼음 · B 폭탄 · H 무거운 돌
+export const KIND = {
+  A: { w: S, h: S, density: .0012, friction: .8 },        // 돌벽
+  N: { w: S, h: S, density: .0011, friction: .8 },        // 창문 벽
+  D: { w: S, h: S, density: .0012, friction: .8 },        // 성문
+  H: { w: S, h: S, density: .003, friction: .9 },         // 무거운 돌
+  W: { w: S, h: S, density: .001, friction: .8 },
+  I: { w: S, h: S, density: .0008, friction: .25 },
+  B: { w: S, h: S, density: .001, friction: .8 },
+  P: { w: 62, h: 132, density: .0012, friction: .8 },     // 기둥
+  M: { w: 132, h: 62, density: .001, friction: .8 },      // 톱니 성벽 (두 칸)
+  R: { w: 132, h: 120, density: .0006, friction: .8, roof: true }, // 빨간 지붕 (두 칸)
+  U: { w: 132, h: 120, density: .0006, friction: .8, roof: true }, // 파란 지붕 (두 칸)
+  '=': { w: S, h: BEAM, density: .001, friction: .8 },    // 나무 들보
 };
 
 // 발사 순간의 위치와 속도
@@ -39,24 +48,30 @@ export function createSim(Matter, stage) {
   // 지붕: x부터 가로로 n칸, 바닥에서 level칸 높이 (동굴 입구 모양)
   for (const [x, n, level] of stage.roofs || []) for (let i = 0; i < n; i++) rock(x + i * S, GY - S / 2 - level * S);
 
-  function block(kind, x, y, w, h) {
-    const o = KIND[kind === '=' ? 'W' : kind];
-    const b = add(Bodies.rectangle(x, y, w - .5, h, { ...o, label: 'block' }));
-    const it = { b, kind, w, h, home: { x, y }, gone: false };
-    b.item = it; sim.blocks.push(it); return it;
+  // 조각을 위에서 떨어뜨리듯 아래에 있는 것 위에 얹는다. 높이가 서로 달라도 빈틈이 생기지 않는다.
+  const placed = []; // [왼쪽, 오른쪽, 윗면]
+  function block(kind, left, w, floor) {
+    const o = KIND[kind], h = o.h, x = left + w / 2;
+    const bottom = Math.min(floor, ...placed.filter(p => p[0] < left + w - 2 && p[1] > left + 2).map(p => p[2]));
+    const opt = { density: o.density, friction: o.friction, label: 'block' };
+    let b, oy = 0;
+    if (o.roof) { // 삼각형 지붕. 무게중심은 밑변에서 높이의 1/3
+      b = Bodies.fromVertices(x, bottom - h / 3, [[{ x: -w / 2, y: h / 3 }, { x: w / 2, y: h / 3 }, { x: 0, y: -h * 2 / 3 }]], opt); oy = -h / 6;
+    } else b = Bodies.rectangle(x, bottom - h / 2, w - .5, h, opt);
+    add(b);
+    const it = { b, kind, w, h, oy, home: { x: b.position.x, y: b.position.y }, gone: false };
+    b.item = it; sim.blocks.push(it); placed.push([left, left + w, bottom - h]);
   }
   for (const c of stage.castles) {
     const cols = Math.max(...c.map.map(r => r.length));
-    let y = GY;
-    if (c.base) { for (let i = 0; i < cols; i++) for (let j = 0; j < c.base; j++) rock(c.x + S * (i + .5), GY - S / 2 - j * S); y -= c.base * S; }
+    let floor = GY;
+    if (c.base) { for (let i = 0; i < cols; i++) for (let j = 0; j < c.base; j++) rock(c.x + S * (i + .5), GY - S / 2 - j * S); floor -= c.base * S; }
     for (const row of [...c.map].reverse()) {
-      const beam = row.includes('['), h = beam ? BEAM : S;
       for (let i = 0; i < row.length; i++) {
-        const ch = row[i], cx = c.x + S * (i + .5);
-        if (ch === '[') { const j = row.indexOf(']', i), n = j - i + 1; block('=', c.x + S * (i + n / 2), y - h / 2, S * n, h); i = j; }
-        else if (KIND[ch]) block(ch, cx, y - h / 2, S, S);
+        const ch = row[i], left = c.x + S * i;
+        if (ch === '[') { const j = row.indexOf(']', i), n = j - i + 1; block('=', left, S * n, floor); i = j; }
+        else if (KIND[ch]) block(ch, left, KIND[ch].w > S ? KIND[ch].w : S, floor);
       }
-      y -= h;
     }
   }
   const bodies = () => sim.blocks.filter(k => !k.gone).map(k => k.b);
@@ -79,7 +94,7 @@ export function createSim(Matter, stage) {
       if (d > 230) continue;
       if (o.kind === 'B') { bombs.push([o, 9]); continue; }
       if (o.kind === 'I' || (o.kind === 'W' && d < 80)) { smash(o); continue; }
-      const k = (1 - d / 260) * 13 * (o.kind === 'S' ? .45 : 1), v = o.b.velocity;
+      const k = (1 - d / 260) * 13 * (o.kind === 'H' ? .45 : 1), v = o.b.velocity;
       Body.setVelocity(o.b, { x: v.x + dx / d * k, y: v.y + dy / d * k - k * .3 });
       Body.setAngularVelocity(o.b, o.b.angularVelocity + dx / d * .06);
     }
