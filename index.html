@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>과학 놀이터</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<!-- /science-playground 처럼 끝에 / 가 없는 주소로 열려도 파일을 찾도록 -->
+<script>(function(p){if(!/\/$|\.html$/.test(p)){var b=document.createElement('base');b.href=p+'/';document.head.appendChild(b)}})(location.pathname)</script>
+<meta name="theme-color" content="#cfe8f4">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="shared/style.css">
+</head>
+<body>
+<main id="login" class="page">
+  <form id="f" autocomplete="off">
+    <h1>과학 놀이터</h1>
+    <input id="sid" inputmode="numeric" placeholder="학번" aria-label="학번" maxlength="20" required>
+    <input id="sname" placeholder="이름" aria-label="이름" maxlength="20" required>
+    <input id="spw" type="password" placeholder="비밀번호 (4자리 이상)" aria-label="비밀번호" minlength="4" maxlength="30" required>
+    <input id="spw2" type="password" placeholder="비밀번호 한 번 더" aria-label="비밀번호 한 번 더" maxlength="30" hidden>
+    <p id="msg" role="status"></p>
+    <button id="go">들어가기</button>
+    <a id="adm" href="admin.html">관리자 로그인</a>
+  </form>
+</main>
+<main id="home" class="page" hidden>
+  <header><strong>과학 놀이터</strong><span id="who"></span><button id="out" class="link">로그아웃</button></header>
+  <div id="grid"></div>
+  <p id="note" role="status"></p>
+</main>
+<main id="game" hidden></main>
+<div id="turn">태블릿을 가로로 돌려 주세요</div>
+<script type="module" src="shared/app.js"></script>
+</body>
+</html>

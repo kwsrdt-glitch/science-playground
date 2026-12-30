@@ -1,0 +1,99 @@
+import { call, store, Box, DEMO } from './api.js';
+import { ADMIN_URL } from './config.js';
+import { GAMES } from './games.js';
+const $ = i => document.getElementById(i);
+const show = id => { for (const p of ['login', 'home', 'game']) $(p).hidden = p !== id; $('turn').className = id === 'game' ? 'on' : ''; };
+let me = null, box = null, game = null, home = { open: {}, score: {} };
+if (ADMIN_URL) $('adm').href = ADMIN_URL;
+
+const ERR = {
+  input: '학번, 이름, 비밀번호(4자리 이상)를 모두 넣어 주세요.', who: '명단에 없어요. 학번과 이름을 확인해 주세요.', pw: '비밀번호가 달라요.',
+  wait: '여러 번 틀렸어요. 1분 뒤에 다시 해 주세요.', closed: '선생님이 닫은 게임이에요.', token: '다른 기기에서 로그인해서 여기서는 나갔어요.', offline: '인터넷 연결이 오래 끊겼어요. 연결을 확인해 주세요.',
+};
+$('f').onsubmit = async e => {
+  e.preventDefault(); $('go').disabled = true; $('msg').textContent = '';
+  const q = { id: $('sid').value.trim(), name: $('sname').value.trim(), pw: $('spw').value };
+  if (!$('spw2').hidden) q.pw2 = $('spw2').value;
+  try {
+    const r = await call('login', q);
+    if (r.err === 'new') {
+      const again = !$('spw2').hidden && q.pw2; $('spw2').hidden = false; $('spw2').value = ''; $('spw2').focus();
+      $('msg').textContent = again ? '두 비밀번호가 달라요. 다시 넣어 주세요.' : '첫 로그인이에요. 앞으로 쓸 비밀번호를 한 번 더 넣어 주세요.';
+    } else if (r.err) $('msg').textContent = ERR[r.err] || '다시 해 주세요.';
+    else {
+      me = { id: q.id, token: r.token }; me.name = r.name; store.set('me', me); home = r;
+      $('spw').value = $('spw2').value = ''; $('spw2').hidden = true; drawHome();
+    }
+  } catch { $('msg').textContent = '연결이 안 돼요. 와이파이를 확인하고 다시 눌러 주세요.'; }
+  $('go').disabled = false;
+};
+$('sid').oninput = () => { $('spw2').hidden = true; };
+function logout(why) { me = null; store.set('me', null); $('msg').textContent = why || ''; show('login'); }
+$('out').onclick = () => logout();
+const user = () => ({ id: me.id, token: me.token });
+
+function drawHome(note = '') {
+  const s = home.score, sum = Object.values(s).reduce((a, x) => a + (Number(x.total) || 0), 0);
+  $('who').textContent = `${me.id} ${me.name} · 총점 ${sum}점`;
+  $('grid').replaceChildren(...GAMES.map(g => {
+    const b = document.createElement('button'), on = home.open[g.no] && g.ready, sc = s[g.no];
+    const add = (t, x) => { const n = document.createElement(t); n.textContent = x; b.append(n); };
+    add('small', g.no + '차시'); add('b', g.title); add('small', g.about);
+    add('em', on ? (sc ? `★ ${sc.stars} · ${sc.total}점 · 이어하기` : '시작하기') : sc ? `★ ${sc.stars} · ${sc.total}점` : home.open[g.no] ? '준비 중' : '잠김');
+    b.className = on ? 'open' : ''; b.disabled = !on; b.onclick = () => enter(g); return b;
+  }));
+  $('note').textContent = note || (DEMO ? '체험판 · 기록은 이 기기에만 남아요' : ''); show('home');
+}
+async function refresh(note) {
+  try { const r = await call('home', user()); if (r.err) return logout(ERR[r.err]); home = r; drawHome(note); } catch { drawHome(note || '연결이 불안정해요.'); }
+}
+let lastHome = 0;
+setInterval(() => { if (me && !$('home').hidden && !document.hidden && Date.now() - lastHome > 20000) { lastHome = Date.now(); refresh($('note').textContent); } }, 5000);
+
+async function enter(g) {
+  if (game) return; game = g; $('note').textContent = '여는 중…';
+  try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch {}
+  try {
+    const u = user(), old = new Box(u, g.no, () => {});
+    if (old.q.ev.length) await old.send(true); // 지난번에 못 보낸 기록부터
+    old.close();
+    const r = await call('enter', { ...u, game: g.no });
+    if (r.err) { game = null; return r.err === 'token' ? logout(ERR.token) : refresh(ERR[r.err]); }
+    const mine = box = new Box(u, g.no, why => leave(why));
+    // 아직 전송되지 않은 기록이 남았으면 화면에도 반영
+    const data = { stages: {}, stats: {}, ...r.data }; for (const e of box.q.ev) apply(data, e); if (box.q.ev.length && box.q.stats) data.stats = box.q.stats;
+    const mod = await import(new URL('../' + g.path, import.meta.url));
+    const root = $('game'); root.replaceChildren(); show('game');
+    game.play = await mod.mount(root, {
+      data, store: { get: (k, d) => store.get(`g${g.no}-${me.id}-${k}`, d), set: (k, v) => store.set(`g${g.no}-${me.id}-${k}`, v) },
+      // e: {s 단계, r win|fail|quit|skip, st 별, sc 점수, d 걸린 초, l 화면이탈, sh 과정}
+      record(e, stats, facts) { apply(data, e); data.stats = stats; mine.add(e, { stats, facts }); },
+      rank: async stage => { for (let i = 0; i < 2 && mine.q.ev.length; i++) await mine.send(true); return call('rank', { ...user(), game: g.no, stage }); },
+      exit: () => leave(),
+    });
+  } catch (x) { console.error(x); leave(); $('note').textContent = '연결이 안 돼요. 잠시 뒤 다시 눌러 주세요.'; }
+}
+// 서버의 sync_ 와 같은 규칙
+function apply(d, e) {
+  const g = d.stages[e.s] ||= { b: 0, sc: 0, c: 0, f: 0, ok: 0 };
+  if (e.r !== 'skip') { if (!g.c) g.first = e.sc; g.c++; }
+  if (e.r === 'fail') g.f++; if (e.r === 'win' || e.r === 'skip') g.ok = 1;
+  g.b = Math.max(g.b, e.st); g.sc = Math.max(g.sc, e.sc);
+}
+async function leave(why) {
+  const g = game, b = box; game = box = null;
+  if (g?.play) g.play.unmount();
+  $('game').replaceChildren();
+  if (why === 'token') return logout(ERR.token);
+  show('home'); $('note').textContent = '기록을 저장하는 중…';
+  if (b) { b.onStop = () => {}; b.dead = false; if (b.q.ev.length) await b.send(true); b.close(); }
+  refresh(ERR[why]);
+}
+// 게임 중에도 1분마다 '아직 열려 있는지' 확인
+setInterval(() => { if (box && !box.dead && Date.now() - box.lastSend > 55000) box.send(true); }, 10000);
+addEventListener('online', () => box?.send(true));
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+me = store.get('me', null);
+if (me) { show('home'); refresh(); } else show('login');

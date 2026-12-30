@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>과학 놀이터 관리자</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light;--ink:#1d2d40;--mute:#566577;--point:#b8472a}
+*{box-sizing:border-box}body{margin:0;background:#f4f7f9;color:var(--ink);font:15px/1.5 Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif}
+main{max-width:1180px;margin:auto;padding:18px 16px 60px}h1{font-size:24px;margin:0}h2{font-size:18px;margin:26px 0 8px}
+header{display:flex;gap:14px;align-items:center;flex-wrap:wrap}#msg{color:var(--mute)}
+button,select,textarea,input{font:inherit;color:inherit}button{border:1px solid #c6d0da;background:#fff;border-radius:9px;padding:7px 13px;cursor:pointer}
+button.on{background:var(--point);border-color:var(--point);color:#fff;font-weight:700}
+#games{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px}#games button{text-align:left;padding:9px 12px}#games small{display:block}
+.scroll{overflow-x:auto;background:#fff;border-radius:12px}table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #e6ebef;vertical-align:top}th{font-size:13px;color:var(--mute);white-space:nowrap}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}td.f{min-width:300px;white-space:pre-line;font-size:14px}td button{padding:3px 9px;font-size:13px;margin:1px}
+textarea{width:100%;height:110px;border:1px solid #c6d0da;border-radius:9px;padding:9px}select{padding:7px;border-radius:9px;border:1px solid #c6d0da;background:#fff}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}p{margin:4px 0;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>과학 놀이터 관리자</h1><span id="msg" role="status">불러오는 중…</span></header>
+<h2>차시 열기</h2><p>누르면 열리고, 다시 누르면 닫힙니다. 닫는 것을 잊어도 3시간 뒤에는 저절로 닫힙니다.</p><div id="games"></div>
+<h2>학생 현황</h2>
+<div class="bar"><select id="pick" aria-label="차시"></select><button id="xls">엑셀 내려받기</button></div>
+<div class="scroll"><table><thead><tr><th>학번</th><th>이름</th><th>점수</th><th>별</th><th>단계</th><th>도전</th><th>시간</th><th>화면이탈</th><th>생활기록부 참고 (실제로 한 조작)</th><th>관리</th></tr></thead><tbody id="list"></tbody></table></div>
+<h2>학생 명단 넣기</h2><p>엑셀에서 학번과 이름 두 칸을 복사해 붙여 넣으세요. 이미 있는 학번은 이름만 바뀝니다. 비밀번호는 학생이 처음 로그인할 때 정합니다.</p>
+<textarea id="names" placeholder="10101 홍길동&#10;10102 김하늘" aria-label="학생 명단"></textarea><div class="bar"><button id="add">명단 저장</button></div>
+</main>
+<script>
+const GAMES=['성 무너뜨리기','다리 건설','달 착륙','줄 끊기 퍼즐','지층 발굴','험지 주행','레이저 퍼즐','상태 변신 미로','물길 그리기','별 속 핵융합','실험실 액션','회로 연결','백혈구 디펜스','세대 진화 생존','감염병 막기','내진 탑 쌓기','행성 궤도 새총','과학수사대'];
+const $=i=>document.getElementById(i),el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n};
+let S={open:{},students:[],progress:[]},demo,busy=0;
+// 구글 안에서 열리면 진짜 시트, 사이트에서 열리면 체험판 자료를 쓴다
+function call(op,a){
+  if(window.google&&google.script&&google.script.run)return new Promise((ok,no)=>google.script.run.withSuccessHandler(r=>ok(JSON.parse(r))).withFailureHandler(no).admin(op,a||{}));
+  demo=demo||import(new URL('shared/demo-server.js',location.href).href).then(m=>m.demoServer(()=>fetch('server/Code.gs').then(r=>r.text())));
+  return demo.then(d=>JSON.parse(d.admin(op,a||{})));
+}
+async function act(op,a,done){
+  busy++;$('msg').textContent=op==='state'?$('msg').textContent:'저장하는 중…';
+  try{const r=await call(op,a);if(r.students){S=r;draw()}$('msg').textContent=done||(window.google&&google.script?'':'체험판 · 이 기기의 연습 자료입니다');return r}
+  catch(e){$('msg').textContent='실패했습니다. 다시 눌러 주세요. ('+(e.message||e)+')'}finally{busy--}
+}
+const stage=id=>id==='bonus'?'보너스':id[0]==='p'?'연습 '+id.slice(1):id.slice(1)+'단계';
+const min=s=>Math.round((s||0)/60)+'분';
+// 위험한 버튼은 두 번 눌러야 실행
+function twice(b,f){b.onclick=()=>{if(b.dataset.sure)return f();const t=b.textContent;b.dataset.sure=1;b.textContent='정말? 한 번 더';setTimeout(()=>{delete b.dataset.sure;b.textContent=t},3000)};return b}
+function draw(){
+  $('games').replaceChildren(...GAMES.map((t,i)=>{const n=i+1,u=S.open[n],b=el('button',n+'차시 '+t,u?'on':'');b.append(el('small',u?'열림 · '+new Date(u).toTimeString().slice(0,5)+'까지':'닫힘'));b.onclick=()=>act('open',{game:n,on:!u});return b}));
+  const g=+$('pick').value;
+  $('list').replaceChildren(...S.students.map(s=>{
+    const p=S.progress.find(x=>x.id===s.id&&x.game===g)||{},tr=el('tr'),ok=Object.keys(p.stages||{}).filter(k=>k[0]==='s'&&p.stages[k].ok).length,fresh=p.at&&Date.now()-p.at<300000;
+    [s.id,s.name,p.total??'-',p.stars??'-',p.stages?ok+(fresh?' · 하는 중':''):'-',p.tries??'-',p.sec?min(p.sec):'-',(p.leave||0)+(p.check?' · 점수 확인 필요':'')].forEach(x=>tr.append(el('td',x,'n')));
+    tr.append(el('td',p.facts||'','f'));const td=el('td'),al=s.allow[g]>Date.now(),a=el('button',al?'따로 열기 취소':'이 학생만 열기',al?'on':'');a.onclick=()=>act('allow',{id:s.id,game:g,on:!al});td.append(a);
+    if(s.pw)td.append(twice(el('button','비밀번호 초기화'),()=>act('resetPw',{id:s.id},s.name+' 비밀번호를 초기화했습니다')));
+    if(p.stages)td.append(twice(el('button','기록 지우기'),()=>act('clear',{id:s.id,game:g})));
+    td.append(twice(el('button','명단에서 빼기'),()=>act('remove',{id:s.id})));tr.append(td);return tr}));
+}
+GAMES.forEach((t,i)=>{const o=el('option',(i+1)+'차시 '+t);o.value=i+1;$('pick').append(o)});$('pick').onchange=draw;
+$('add').onclick=async()=>{const t=$('names').value;if(!t.trim())return;const r=await act('roster',{text:t.replace(/\t/g,' ')},'명단을 저장했습니다');if(r)$('names').value=''};
+
+// ── 엑셀(xlsx) 만들기: 외부 도구 없이 압축 없는 zip 으로 묶는다 ──
+const crcT=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?n>>>1^0xEDB88320:n>>>1;return n>>>0});
+const crc=b=>{let c=~0;for(const x of b)c=crcT[(c^x)&255]^c>>>8;return~c>>>0};
+function zip(files){
+  const enc=new TextEncoder(),out=[],dir=[];let off=0;
+  for(const[name,str]of files){
+    const n=enc.encode(name),d=enc.encode(str),h=new DataView(new ArrayBuffer(30)),c=new DataView(new ArrayBuffer(46)),k=crc(d);
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint16(12,0x21,true);h.setUint32(14,k,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,n.length,true);
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x800,true);c.setUint16(14,0x21,true);c.setUint32(16,k,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,n.length,true);c.setUint32(42,off,true);
+    out.push(h,n,d);dir.push(c,n);off+=30+n.length+d.length;
+  }
+  const e=new DataView(new ArrayBuffer(22)),size=dir.reduce((a,x)=>a+x.byteLength,0);
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,size,true);e.setUint32(16,off,true);
+  return new Blob([...out,...dir,e],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function xlsx(sheets){
+  const x=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),col=i=>(i>25?String.fromCharCode(64+Math.floor(i/26)):'')+String.fromCharCode(65+i%26),H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',N='http://schemas.openxmlformats.org/',R=N+'officeDocument/2006/relationships';
+  return zip([['[Content_Types].xml',`${H}<Types xmlns="${N}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+  ['_rels/.rels',`${H}<Relationships xmlns="${N}package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+  ['xl/workbook.xml',`${H}<workbook xmlns="${N}spreadsheetml/2006/main" xmlns:r="${R}"><sheets>${sheets.map((s,i)=>`<sheet name="${x(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+  ['xl/_rels/workbook.xml.rels',`${H}<Relationships xmlns="${N}package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+  ['xl/styles.xml',`${H}<styleSheet xmlns="${N}spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf xfId="0" fontId="1" applyFont="1"/></cellXfs></styleSheet>`],
+  ...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,`${H}<worksheet xmlns="${N}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${s.rows[0].map((_,j)=>`<col min="${j+1}" max="${j+1}" width="${(s.w||[])[j]||11}" customWidth="1"/>`).join('')}</cols><sheetData>${s.rows.map((r,a)=>`<row r="${a+1}">${r.map((v,j)=>typeof v==='number'?`<c r="${col(j)}${a+1}" s="${a?0:1}"><v>${v}</v></c>`:`<c r="${col(j)}${a+1}" s="${a?0:1}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`])]);
+}
+const RES={win:'통과',fail:'실패',quit:'중단',skip:'건너뜀'},num=v=>Number(v)||0;
+function book(g,log){
+  const by=(s,n)=>S.progress.find(p=>p.id===s.id&&p.game===n),ids=['p1','p2','p3','p4'];const used=[...new Set(S.progress.filter(p=>p.game===g).flatMap(p=>Object.keys(p.stages)))].sort((a,b)=>'psb'.indexOf(a[0])-'psb'.indexOf(b[0])||num(a.slice(1))-num(b.slice(1)));
+  return xlsx([
+    {name:'생활기록부 참고',w:[9,10,8,7,9,9,9,9,9,90],rows:[['학번','이름','점수','별','통과 단계','도전 횟수','시간(분)','보너스','화면이탈','실제로 한 조작'],...S.students.map(s=>{const p=by(s,g);return p?[s.id,s.name,num(p.total),num(p.stars),Object.keys(p.stages).filter(k=>k[0]==='s'&&p.stages[k].b).length,num(p.tries),Math.round(num(p.sec)/60),(p.stages.bonus||{}).sc||0,num(p.leave),p.facts]:[s.id,s.name,'','','','','','','','기록 없음']})]},
+    {name:'단계별',rows:[['학번','이름',...used.map(stage)],...S.students.map(s=>{const p=by(s,g);return[s.id,s.name,...used.map(k=>{const v=p&&p.stages[k];return v?(k[0]==='s'?(v.ok?'★'+v.b:'미통과')+' ('+v.c+'회)':k==='bonus'?v.sc+'점 ('+v.c+'회)':v.ok?'완료':'미통과'):''})]})]},
+    {name:'전체 차시 점수',w:[9,10],rows:[['학번','이름','총점',...GAMES.map((t,i)=>(i+1)+'차시')],...S.students.map(s=>{const v=GAMES.map((_,i)=>{const p=by(s,i+1);return p?num(p.total):''});return[s.id,s.name,v.reduce((a,b)=>a+num(b),0),...v]})]},
+    {name:'도전 기록',w:[20,9,10,7,9,8,6,7,9,9,70],rows:[['시각','학번','이름','차시','단계','결과','별','점수','시간(초)','화면이탈','과정 (종류 각도/힘)'],...log.map(r=>r.map((v,i)=>i===1?String(v):i===4?stage(String(v)):i===5?RES[v]||v:v))]},
+  ]);
+}
+$('xls').onclick=async()=>{const g=+$('pick').value,r=await act('export',{game:g});if(!r)return;const d=new Date(),a=el('a');a.href=URL.createObjectURL(book(g,r.log));a.download=`과학놀이터_${g}차시_${d.getMonth()+1}월${d.getDate()}일.xlsx`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
+act('state');setInterval(()=>{if(!busy&&!document.hidden&&!document.querySelector('[data-sure]'))act('state')},20000);
+</script>
+</body>
+</html>

@@ -1,0 +1,215 @@
+// 1차시 '성 무너뜨리기' 화면과 조작. 물리는 sim.js, 단계는 stages.js, 기록 문장은 facts.js
+import { createSim, path, W, H, GY, S, PIVOT, SHOTS } from './sim.js';
+import { PRACTICE, STAGES, BONUS, CHAPTERS } from './stages.js';
+import { digest, sentences } from './facts.js';
+const here = f => new URL(f, import.meta.url).href;
+const ALL = [...PRACTICE, ...STAGES], ID = Object.fromEntries([...ALL, BONUS].map(s => [s.id, s]));
+const WORLD = { earth: '지구', moon: '달', jupiter: '목성' }, SCORE = [0, 20, 30, 40];
+const IMG = { barrel: 'barrel', carriage: 'carriage', flag: 'flag', W: 'wood', S: 'stone', I: 'ice', B: 'bomb', '=': 'beam', rock: 'rock', n: 'ball-n', h: 'ball-h', s: 'ball-s' };
+const DUST = { W: ['#d9a86c', '#a9744a'], S: ['#b8bfcb', '#8b93a3'], I: ['#dff3fc', '#9fd3ee'], '=': ['#d9a86c', '#a9744a'] };
+let assets;
+function loadAssets() {
+  return assets ||= Promise.all([
+    window.Matter || new Promise((ok, no) => { const s = document.createElement('script'); s.src = here('../../vendor/matter-0.20.0.min.js'); s.onload = ok; s.onerror = no; document.head.append(s); }),
+    ...Object.entries(IMG).map(async ([k, f]) => { const i = new Image(); i.src = here(`img/${f}.webp`); await i.decode(); return [k, i]; }),
+  ]).then(([, ...a]) => Object.fromEntries(a)).catch(e => { assets = null; throw e; });
+}
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const btn = (text, fn, cls) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
+
+export async function mount(root, ctx) {
+  const img = await loadAssets(), M = window.Matter, data = ctx.data, stats = data.stats;
+  if (!document.querySelector('link[data-g1]')) await new Promise(r => { const l = el('link'); l.rel = 'stylesheet'; l.href = here('game.css'); l.dataset.g1 = 1; l.onload = l.onerror = r; document.head.append(l); });
+  const box = el('div', 'g1'), bg = el('div', 'bg'), cv = el('canvas'), top = el('div', 'top'), ammoEl = el('div', 'ammo'), tip = el('div', 'tip'), aimEl = el('div', 'aim');
+  box.append(bg, cv, top, ammoEl, tip, aimEl); root.append(box);
+  const g = cv.getContext('2d');
+  let k = 1, ox = 0, oy = 0, dpr = 1, dead = false;
+  let st = null, sim = null, ammo = {}, type = 'n', shots = [], trails = [], aim = null, ghost = null, parts = [], booms = [], shake = 0, over = 0, dirty = true;
+  let active = 0, leaves = 0, veil = null, finger = null, sound = ctx.store.get('sound', false), ac;
+
+  const info = id => data.stages[id] || { b: 0, sc: 0, c: 0, f: 0, ok: 0 };
+  const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+  const unlocked = s => { if (s === BONUS) return !!info('s14').ok; const i = ALL.indexOf(s); return i === 0 || !!info(ALL[i - 1].id).ok || !!info(s.id).ok; };
+
+  // ── 소리 (기본 꺼짐) ──
+  function noise(dur, freq, vol) {
+    if (!sound) return;
+    try {
+      ac ||= new AudioContext(); const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * dur | 0, ac.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+      const f = ac.createBiquadFilter(), v = ac.createGain(); f.type = 'lowpass'; f.frequency.value = freq; v.gain.value = vol; n.buffer = b; n.connect(f).connect(v).connect(ac.destination); n.start();
+    } catch {}
+  }
+
+  // ── 도전 기록 ── 쏘는 순간 기기에 저장하므로 새로고침해도 쏜 포탄은 기록에 남는다
+  const code = a => a.map(([x, p, t]) => t + x + '/' + p).join(' ');
+  function commit(id, r, sh, star, score, extra = {}) {
+    const s = ID[id], before = info(id).b;
+    digest(stats, s, sh, r, before, star, extra.boom);
+    ctx.record({ s: id, r, st: star, sc: score, d: Math.round(extra.d || 0), l: extra.l || 0, sh: code(sh) }, stats, sentences(stats, [...ALL, BONUS]));
+    ctx.store.set('try', null);
+  }
+  const old = ctx.store.get('try', null);
+  if (old && ID[old.id] && old.shots.length) commit(old.id, 'quit', old.shots, 0, 0, old);
+  const keep = () => ctx.store.set('try', { id: st.id, shots, d: active / 60, l: leaves, boom: sim.boomed });
+  function abandon() { if (st && !over && shots.length) commit(st.id, 'quit', shots, 0, 0, { d: active / 60, l: leaves, boom: sim.boomed }); over = over || 1; }
+
+  // ── 화면 ──
+  function size() {
+    const r = box.getBoundingClientRect(); if (!r.width) return;
+    dpr = Math.min(devicePixelRatio || 1, 1400 / r.width); cv.width = r.width * dpr; cv.height = r.height * dpr;
+    k = Math.min(r.width / W, r.height / H); ox = (r.width - W * k) / 2; oy = r.height - H * k; dirty = true;
+    // 배경 땅과 물리 땅의 높이를 맞춘다
+    const bk = Math.max(r.width / W, r.height / H); bg.style.backgroundSize = `${W * bk}px ${H * bk}px`; bg.style.backgroundPosition = `center bottom ${(H - GY) * k - (H - GY) * bk}px`;
+  }
+  const ro = new ResizeObserver(size); ro.observe(box);
+  function closeVeil() { veil?.remove(); veil = null; }
+  function openVeil(cls = '') { closeVeil(); veil = el('div', 'veil ' + cls); box.append(veil); return veil; }
+
+  function map() {
+    abandon(); stopStage(); const v = openVeil('map'), h = el('header');
+    bg.style.backgroundImage = `url(${here('img/bg-earth.webp')})`; box.classList.remove('dark');
+    const total = Object.values(data.stages).reduce((a, x) => a + x.sc, 0), sum = Object.values(data.stages).reduce((a, x) => a + x.b, 0);
+    h.append(btn('나가기', () => ctx.exit()), el('b', '', '성 무너뜨리기'), el('span', '', `★ ${sum} / 69`), el('span', '', `${Math.min(1000, total)}점`)); v.append(h);
+    const next = ALL.find(s => !info(s.id).ok);
+    const row = (name, list) => {
+      const s = el('section'); s.append(el('h3', '', name));
+      for (const t of list) {
+        const i = info(t.id), b = btn(t === BONUS ? '포탄 3발' : t.no ? String(t.no) : t.title, () => play(t)), sm = el('small');
+        if (t.no && i.ok) { sm.append(el('i', '', '★'.repeat(i.b)), '☆'.repeat(3 - i.b)); } else sm.textContent = t === BONUS ? (i.c ? `최고 ${i.sc}점` : '반 순위 도전') : i.ok ? '완료' : ' ';
+        b.append(sm); b.disabled = !unlocked(t); if (t === next) b.className = 'next'; s.append(b);
+      }
+      v.append(s);
+    };
+    row('연습', PRACTICE); for (let c = 1; c <= 4; c++) row(CHAPTERS[c], STAGES.filter(s => s.ch === c)); row('보너스', [BONUS]);
+  }
+
+  function stopStage() { sim?.destroy(); sim = null; st = null; aim = ghost = null; finger?.remove(); finger = null; top.replaceChildren(); ammoEl.replaceChildren(); tip.textContent = aimEl.textContent = ''; dirty = true; }
+  function play(s) {
+    closeVeil(); stopStage(); st = s; sim = createSim(M, s); over = 0; shots = []; trails = []; parts = []; booms = []; active = leaves = 0;
+    ammo = { ...(s.ammo || { n: Infinity }) }; type = Object.keys(ammo)[0];
+    bg.style.backgroundImage = `url(${here(`img/bg-${s.world || 'earth'}.webp`)})`; box.classList.toggle('dark', s.world === 'moon');
+    hud(); say(s.hint || (s === BONUS ? '포탄 3발로 얼마나 무너뜨릴 수 있을까요?' : ammo.s ? '초록 포탄은 날아갈 때 화면을 톡 치면 셋으로 갈라져요' : s.no === 1 ? '깃발을 떨어뜨리면 성공!' : ''));
+    if (s.id === 'p1' && !info('p1').ok) { finger = el('div', 'finger'); box.append(finger); const p = toScreen(PIVOT.x + 200, PIVOT.y - 170); finger.style.left = p[0] + 'px'; finger.style.top = p[1] + 'px'; }
+  }
+  let sayT; function say(t) { clearTimeout(sayT); tip.textContent = t; tip.style.opacity = t ? 1 : 0; if (t && !st?.hint) sayT = setTimeout(() => tip.style.opacity = 0, 3500); }
+  const left = () => Object.values(ammo).reduce((a, b) => a + b, 0);
+  function hud() {
+    const w = st.wind || 0, soundB = btn(sound ? '소리 켬' : '소리 끔', () => { sound = !sound; ctx.store.set('sound', sound); soundB.textContent = sound ? '소리 켬' : '소리 끔'; noise(.2, 900, .3); });
+    top.replaceChildren(btn('단계', map), el('span', '', st === BONUS ? '보너스' : st.no ? `${st.no}단계` : `연습 · ${st.title}`),
+      ...(st.world ? [el('span', '', WORLD[st.world])] : []), ...(w ? [el('span', '', `바람 ${w > 0 ? '→' : '←'} ${Math.abs(w)}`)] : []), el('span', 'sp'), soundB,
+      ...(st.no ? [btn('처음부터', () => { abandon(); play(st); })] : []));
+    const skip = st.no ? info(st.id).f >= 5 && !info(st.id).ok : !info(st.id).ok && st !== BONUS && shots.length >= 12;
+    if (skip) top.append(btn('건너뛰기', () => { abandon(); commit(st.id, 'skip', [], 0, 0); next(); }));
+    ammoEl.replaceChildren(...(st.ammo ? Object.entries(ammo).map(([t, n]) => { const b = btn('', () => { if (ammo[t]) { type = t; hud(); } }, t === type ? 'on' : ''), i = img[t].cloneNode(); i.alt = SHOTS[t].name; b.append(i, `× ${n}`); if (Object.keys(ammo).length > 1) b.append(' ' + SHOTS[t].name.replace(' 포탄', '')); b.disabled = !n; return b; }) : []));
+  }
+  function next() { const i = ALL.indexOf(st), n = ALL[i + 1]; st = null; n ? play(n) : map(); }
+
+  function finish() {
+    const n = shots.length, extra = { d: active / 60, l: leaves, boom: sim.boomed }, s = st; let v;
+    if (s === BONUS) {
+      const ruin = sim.ruin(), score = Math.min(80, Math.round(ruin * 1.6)), best = info('bonus').sc, first = !info('bonus').c;
+      commit(s.id, 'win', shots, 0, score, extra); v = openVeil();
+      const list = el('ol'); v.append(el('h2', '', `${ruin}% 무너뜨림`), el('p', '', `${score}점` + (first ? '' : score > best ? ' · 새 기록!' : ` · 내 최고 ${best}점`)), list);
+      list.append(el('li', '', '반 순위를 불러오는 중…'));
+      ctx.rank('bonus').then(r => { if (r.err) throw 0; list.replaceChildren(...r.top.map(x => { const li = el('li'); li.append(el('span', '', x.place + '위'), el('span', '', x.name), el('span', '', x.v + '점')); return li; })); if (r.me > 5) list.append(el('li', '', `나는 ${r.me}위`)); }).catch(() => list.replaceChildren(el('li', '', '순위를 불러오지 못했어요')));
+      const r = el('div', 'row'); r.append(btn('단계 고르기', map), btn('다시 도전', () => play(s), 'main')); v.append(r); return;
+    }
+    if (sim.won) {
+      const star = !s.no ? 0 : n <= s.par ? 3 : n === s.par + 1 ? 2 : 1;
+      commit(s.id, 'win', shots, star, SCORE[star], extra); v = openVeil();
+      if (s.no) { const x = el('div', 'stars'); for (let i = 0; i < star; i++) x.append(el('i', '', '★')); x.append('★'.repeat(3 - star)); v.append(x); }
+      v.append(el('h2', '', s.no ? '성 함락!' : '성공!'), el('p', '', s.note));
+      if (s.no) v.append(el('p', '', star === 3 ? `포탄 ${n}발로 통과!` : `포탄 ${n}발 사용 · ${s.par}발이면 별 3개`));
+      const r = el('div', 'row'); if (s.no) r.append(btn('단계 고르기', map), btn('다시', () => play(s))); r.append(btn('다음', next, 'main')); v.append(r);
+    } else {
+      commit(s.id, 'fail', shots, 0, 0, extra); v = openVeil(); const f = info(s.id).f;
+      v.append(el('h2', '', '포탄을 다 썼어요'), el('p', '', f === 3 ? '이제부터 점선이 더 길게 보여요' : '지난번 포탄 길을 떠올려 조금만 바꿔 보세요'));
+      const r = el('div', 'row'); r.append(btn('단계 고르기', map)); if (f >= 5 && !info(s.id).ok) r.append(btn('건너뛰기 (별 0개)', () => { commit(s.id, 'skip', [], 0, 0); next(); }));
+      r.append(btn('다시 도전', () => play(s), 'main')); v.append(r);
+    }
+  }
+
+  // ── 조작 ── 아무 곳이나 누르고 뒤로 당겼다 놓기. 손가락 하나만 받는다.
+  const toScreen = (x, y) => [ox + x * k, oy + y * k];
+  let pid = null, from = null, lastAim = [45, 70];
+  const canAim = () => st && sim && !veil && !over && !sim.won && !sim.balls.length && left() > 0;
+  cv.onpointerdown = e => {
+    if (pid !== null) return; e.preventDefault();
+    if (sim?.balls.length) { sim.split(); return; }
+    if (!canAim()) return;
+    pid = e.pointerId; from = [e.clientX, e.clientY]; cv.setPointerCapture(pid); finger?.remove(); finger = null;
+  };
+  cv.onpointermove = e => {
+    if (e.pointerId !== pid) return;
+    const dx = from[0] - e.clientX, dy = e.clientY - from[1], len = Math.hypot(dx, dy); dirty = true;
+    if (len < 14) { aim = null; aimEl.textContent = ''; return; } // 제자리로 되돌리면 취소
+    let a = Math.round(Math.max(5, Math.min(85, Math.atan2(dy, Math.max(dx, .01)) * 180 / Math.PI)));
+    let p = Math.max(20, Math.min(100, Math.round(len / (W * k * .24) * 20) * 5)); // 힘은 5씩 끊어 같은 힘으로 다시 쏘기 쉽게
+    if (st.lock?.angle) a = st.lock.angle; if (st.lock?.power) p = st.lock.power;
+    aim = lastAim = [a, p]; aimEl.textContent = `${a}° · 힘 ${p}`; const q = toScreen(PIVOT.x - 150, PIVOT.y - 215); aimEl.style.left = Math.max(10, q[0]) + 'px'; aimEl.style.top = q[1] + 'px';
+  };
+  cv.onpointerup = e => { if (e.pointerId !== pid) return; pid = null; const a = aim; aim = null; aimEl.textContent = ''; dirty = true; if (a && canAim()) fire(...a); };
+  cv.onpointercancel = e => { if (e.pointerId === pid) { pid = null; aim = null; aimEl.textContent = ''; dirty = true; } };
+  function fire(a, p) {
+    shots.push([a, p, type]); ammo[type]--; keep();
+    ghost = st.world ? { pts: path(a, p, type, 0, 'earth', 400, 4), t: 0 } : null;
+    const b = sim.fire(a, p, type); trails.push({ b, a, p }); if (trails.length > 3) trails.shift();
+    if (!ammo[type]) type = Object.keys(ammo).find(t => ammo[t]) || type;
+    if (!st.hint) say(''); hud(); noise(.35, 500, .7);
+  }
+
+  // ── 꼼수 대비: 화면을 내리면 물리와 시간이 멈추고 이탈 횟수가 남는다. 조준 중이면 취소된다.
+  const onHide = () => { if (document.hidden && st && !over) { leaves++; pid = null; aim = null; aimEl.textContent = ''; if (shots.length) keep(); } last = 0; };
+  document.addEventListener('visibilitychange', onHide);
+
+  // ── 그리기 ──
+  function effects() {
+    for (const e of sim.events.splice(0)) {
+      if (e.t === 'break') { const c = DUST[e.kind] || DUST.W; for (let i = 0; i < 9; i++) parts.push({ x: e.x, y: e.y, vx: (Math.random() - .5) * 9, vy: -Math.random() * 7, r: 4 + Math.random() * 8, a: Math.random() * 6, c: c[i % 2], t: 45 }); noise(.15, e.kind === 'I' ? 6000 : 1500, .3); }
+      if (e.t === 'boom') { booms.push({ x: e.x, y: e.y, t: 0 }); shake = 14; noise(.7, 350, 1); }
+      if (e.t === 'split') noise(.1, 3000, .2);
+      if (e.t === 'hit' && e.v > 5) { shake = Math.max(shake, Math.min(8, e.v * .5)); if (parts.length < 80) for (let i = 0; i < 4; i++) parts.push({ x: e.x, y: e.y, vx: (Math.random() - .5) * 5, vy: -Math.random() * 3, r: 5, a: 0, c: '#ffffff', t: 22 }); noise(.12, 800, Math.min(.5, e.v / 25)); }
+    }
+  }
+  function step() {
+    active++; sim.step(); effects();
+    for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += .3; p.a += .15; p.t--; } parts = parts.filter(p => p.t > 0);
+    for (const b of booms) b.t++; booms = booms.filter(b => b.t < 26); shake *= .86; if (ghost) ghost.t++;
+    if (over || !shots.length) return;
+    // 성공하면 무너지는 모습을 잠깐 보여 주고, 실패는 모두 멈춘 뒤에 정한다
+    if (sim.won) { if (!sim.wonAt) sim.wonAt = sim.time; if (sim.time - sim.wonAt > 85) { over = 1; finish(); } }
+    else if (!left() && sim.settled()) { over = 1; finish(); }
+  }
+  function spr(i, x, y, w, h, a) { g.save(); g.translate(x, y); if (a) g.rotate(a); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); }
+  function dots(pts, color, r, fade) { g.fillStyle = color; pts.forEach(([x, y], i) => { g.globalAlpha = fade ? 1 - i / pts.length * .7 : .55; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }); g.globalAlpha = 1; }
+  function draw() {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); if (!sim) return;
+    const q = shake > .5 ? shake : 0, d = dpr * k; g.setTransform(d, 0, 0, d, ox * dpr + (Math.random() - .5) * q * d, oy * dpr + (Math.random() - .5) * q * d);
+    const dark = st.world === 'moon', ink = dark ? '#ffffff' : '#35557a';
+    trails.forEach((t, i) => { dots(t.b.trail, i === trails.length - 1 ? '#e8785a' : ink, 3.2); const apex = t.b.trail.reduce((m, p) => !m || p[1] < m[1] ? p : m, null); if (apex && !sim.balls.includes(t.b)) { g.fillStyle = ink; g.font = '700 21px sans-serif'; g.textAlign = 'center'; g.fillText(`${t.a}° · ${t.p}`, apex[0], Math.max(110, apex[1] - 14)); } });
+    if (ghost) { const p = ghost.pts.slice(0, Math.ceil(ghost.t / 4)); dots(p, dark ? '#9fd8ff' : '#2f7fb8', 4); const e = ghost.pts[ghost.pts.length - 1]; if (e && p.length === ghost.pts.length) { g.font = '700 22px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#1f4f7c'; g.fillText('지구였다면', Math.min(1500, e[0]), GY + 38); } }
+    for (const s of sim.statics) spr(img.rock, s.b.position.x, s.b.position.y, s.w, s.h);
+    for (const b of sim.blocks) if (!b.gone) spr(img[b.kind], b.b.position.x, b.b.position.y, b.w, b.h, b.b.angle);
+    if (sim.flag) { const f = sim.flag; g.save(); g.translate(f.b.position.x, f.b.position.y); g.rotate(f.b.angle); g.drawImage(img.flag, f.dx - f.w / 2, -f.h / 2, f.w, f.h); g.restore(); }
+    for (const b of sim.balls) spr(img[b.type], b.body.position.x, b.body.position.y, b.r * 2, b.r * 2, b.body.angle);
+    if (aim) dots(path(...aim, type, st.wind, st.world || 'earth', (info(st.id).f >= 3 || (!st.no && shots.length >= 8) ? 95 : 45) * (dark ? 1.8 : 1), dark ? 10 : 7), dark ? '#ffffff' : '#24405c', 5.5, true);
+    const a = (aim || lastAim)[0];
+    g.save(); g.translate(PIVOT.x, PIVOT.y); g.rotate((20 - a) * Math.PI / 180); g.drawImage(img.barrel, -90, -61, 200, 101); g.restore();
+    g.drawImage(img.carriage, 96, 700, 160, 88);
+    for (const p of parts) { g.globalAlpha = Math.min(1, p.t / 20); g.fillStyle = p.c; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillRect(-p.r / 2, -p.r / 2, p.r, p.r); g.restore(); }
+    for (const b of booms) { const t = b.t / 26, r = 40 + 170 * (1 - (1 - t) ** 3), c = g.createRadialGradient(b.x, b.y, r * .1, b.x, b.y, r); c.addColorStop(0, '#fffbe6'); c.addColorStop(.45, '#ffd36b'); c.addColorStop(.8, '#f0855d'); c.addColorStop(1, '#f0855d00'); g.globalAlpha = 1 - t; g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, r, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+  }
+  let last = 0, acc = 0;
+  function loop(t) {
+    if (dead) return; requestAnimationFrame(loop);
+    if (document.hidden) { last = 0; return; }
+    acc += Math.min(t - (last || t), 80); last = t; let busy = false;
+    while (acc >= 1000 / 60) { acc -= 1000 / 60; if (sim && !veil) { if (shots.length && (sim.balls.length || parts.length || booms.length || shake > .5 || !sim.settled() || (!over && (sim.won || !left())))) { step(); busy = true; } else active++; } }
+    if (busy || dirty) { draw(); dirty = false; } // 멈춰 있을 때는 그리지 않아 배터리를 아낀다
+  }
+  size(); requestAnimationFrame(loop);
+  const n = ALL.find(s => !info(s.id).ok); n === PRACTICE[0] ? play(n) : map();
+  return { unmount() { abandon(); dead = true; ro.disconnect(); clearTimeout(sayT); document.removeEventListener('visibilitychange', onHide); sim?.destroy(); ac?.close(); box.remove(); }, debug: { get sim() { return sim; }, play: id => play(ID[id]) } };
+}
