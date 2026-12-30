@@ -1,0 +1,15 @@
+.g1 { position: fixed; inset: 0; background: #dff1f7; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.g1 canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.g1 button { border: 0; background: none; padding: 0; cursor: pointer; }
+.g1 button img { display: block; width: 100%; -webkit-user-drag: none; }
+.g1 .top { position: absolute; top: 14px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+.g1 .top button { width: 64px; pointer-events: auto; }
+.g1 .num { position: absolute; left: 96px; font-size: 24px; color: #33415c; }
+.g1 .hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: #fff; border-radius: 99px; padding: 10px 20px; font-size: 20px; white-space: nowrap; color: #33415c; }
+.g1 .hint::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; margin-right: 10px; }
+.g1 .end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: rgba(30, 50, 80, .45); }
+.g1 .end .stars { display: flex; gap: 14px; }
+.g1 .end .stars img { width: min(18vw, 130px); }
+.g1 .end .stars img:nth-child(2) { margin-top: -28px; }
+.g1 .end .btns { display: flex; gap: 40px; }
+.g1 .end button { width: 88px; }
