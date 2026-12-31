@@ -15,6 +15,9 @@ export async function signIn() {
   const s = await site.catch(e => { throw new Error(`홈페이지 로그인을 불러오지 못함 · 지금 주소 ${location.host} · ${e.message}`); });
   if (!await isTeacher()) await s[0].signInTeacher();
 }
+export async function idToken() {
+  try { const [, { auth }] = await site; return await auth.currentUser?.getIdToken(); } catch { return undefined; }
+}
 export async function signOut() { try { await (await site)[0].signOutTeacher(); } catch {} }
 
 // ── 학생: 홈페이지 계정 ──
