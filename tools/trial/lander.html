@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>달 착륙 시험판</title>
+<meta name="claude:search" content="달 착륙 게임 시험판. 착륙선을 기울이고 분사해 연료가 떨어지기 전에 살며시 내리는 과학 게임으로, Lunar Lander와 비슷하다. 1·2·5·8단계를 해 볼 수 있고 별을 모아 점수를 낸다.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#8385ab;color-scheme:light}#turn{display:none}@media(orientation:portrait){#turn{display:grid;place-items:center;position:fixed;inset:0;z-index:9;background:#8385ab;color:#fff;font:700 24px system-ui}}</style>
+</head>
+<body>
+<main id="game"></main>
+<div id="turn">태블릿을 가로로</div>
+<script type="module">
+// 학생 앱과 따로 도는 시험판. 기록은 이 기기에만 남는다
+import { mount } from './games/02/game.js';
+const mem = {}, get = (k, d) => { try { const v = localStorage.getItem('lander-' + k); return v === null ? d : JSON.parse(v); } catch { return mem[k] ?? d; } };
+const set = (k, v) => { mem[k] = v; try { localStorage.setItem('lander-' + k, JSON.stringify(v)); } catch {} };
+const data = get('data', { stages: {} });
+window.play = await mount(document.getElementById('game'), { teacher: true, data, store: { get, set }, exit() {}, test: window.TEST,
+  record(e) { const g = data.stages[e.s] ||= { b: 0, sc: 0, c: 0, f: 0, ok: 0 }; g.c++; if (e.r === 'fail') g.f++; if (e.r === 'win') g.ok = 1; g.b = Math.max(g.b, e.st); g.sc = Math.max(g.sc, e.sc); (window.LOG ||= []).push(e); set('data', data); } });
+</script>
+</body>
+</html>

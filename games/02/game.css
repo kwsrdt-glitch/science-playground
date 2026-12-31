@@ -1,0 +1,21 @@
+/* 단계 고르기·끝 화면·위 단추는 1차시(games/01/game.css)와 같은 모양을 그대로 쓴다 */
+.g2 canvas { left: 0; top: 0; transform: none; width: 100%; height: 100%; }
+.g2 .got i svg { filter: drop-shadow(0 1px 1px #2b2a4a40); }
+.g2 .fuel { position: absolute; top: 14px; left: 158px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.g2 .fuel img { height: 32px; }
+.g2 .fuel div { width: clamp(110px, 16vw, 210px); height: 15px; border-radius: 9px; background: #ffffffa8; padding: 2px; }
+.g2 .fuel u { display: block; height: 100%; border-radius: 7px; background: #f5a92e; }
+.g2 .fuel.low { animation: g2low .5s infinite alternate; }
+.g2 .fuel.low u { background: #df4a35; }
+@keyframes g2low { to { opacity: .45; } }
+.g2 .pad { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); padding: 0; background: none; touch-action: none; opacity: .92; }
+.g2 .pad img { display: block; width: 100%; pointer-events: none; -webkit-user-drag: none; }
+.g2 .pad.on { transform: scale(.93); opacity: 1; }
+.g2 .left, .g2 .right { width: clamp(84px, 10.5vw, 132px); }
+.g2 .left { left: 18px; }
+.g2 .right { left: calc(18px + clamp(84px, 10.5vw, 132px) + 16px); }
+.g2 .burn { right: 22px; width: clamp(100px, 12.5vw, 156px); }
+.g2 .hint { bottom: 22px; }
+.g2 .why { position: absolute; top: 21%; left: 0; right: 0; text-align: center; pointer-events: none; }
+.g2 .why span { display: inline-block; background: #ffffffe6; border-radius: 30px; padding: 11px 28px; font-size: 24px; animation: g1in .2s; }
+.g2 .why[hidden] { display: none; }
