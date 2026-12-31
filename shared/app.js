@@ -79,9 +79,12 @@ async function refresh(note) {
 let lastHome = 0;
 setInterval(() => { if (me && !$('home').hidden && !document.hidden && Date.now() - lastHome > 20000) { lastHome = Date.now(); refresh($('note').textContent); } }, 5000);
 
+async function fullscreen() {
+  try { if (matchMedia('(pointer: coarse)').matches) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch {}
+}
 async function enter(g) {
   if (game) return; game = g; $('note').textContent = '여는 중…';
-  try { if (matchMedia('(pointer: coarse)').matches) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch {}
+  fullscreen(); // 앱 속 브라우저는 전체화면 요청에 답이 없을 때가 있어 기다리지 않는다
   try {
     if (me.teacher) return await play(g, { stages: {}, stats: {} }, () => {}, async () => ({ top: [], me: 0, of: 0 }));
     const u = user(), old = new Box(u, g.no, () => {});
