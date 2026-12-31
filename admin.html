@@ -47,7 +47,7 @@ button.sw{position:relative;flex:none;width:70px;height:32px;padding:0;border:0;
   <p>비밀번호 초기화와 계정 삭제는 <a href="https://dscience.vercel.app/" target="_blank" rel="noopener">홈페이지</a>의 학생 관리에서 한다. 여기서 삭제하면 놀이터 기록만 지워진다.</p>
   <div class="card scroll"><table><thead><tr><th><input type="checkbox" id="all" aria-label="모두 고르기"></th><th>학번</th><th>이름</th><th>가입</th><th>마지막 로그인</th></tr></thead><tbody id="users"></tbody></table></div>
 </section>
-<section id="t-rec" hidden><div class="rec"><div class="card" id="who"></div><div id="facts"></div></div></section>
+<section id="t-rec" hidden><div class="bar" style="margin-top:0"><h2>생활기록부 자료</h2><button id="xrec">엑셀 내려받기</button></div><div class="rec"><div class="card" id="who"></div><div id="facts"></div></div></section>
 </main>
 </div>
 <script>
@@ -178,6 +178,11 @@ function book(g,log){
     {name:'도전 기록',w:[20,9,10,7,9,8,6,7,9,70],rows:[['시각','학번','이름','차시','단계','결과','별','점수','시간(초)','과정'],...log.map(r=>r.map((v,i)=>i===1?String(v):i===4?stage(String(v)):i===5?RES[v]||v:v).filter((v,i)=>i!==9))]},
   ]);
 }
+// 생활기록부 엑셀: 모든 학생의 해결 기록을 차시 순서로 한 장에
+$('xrec').onclick=async()=>{const r=await act('state');if(!r)return;const d=new Date(),a=el('a');
+  const rows=S.students.flatMap(s=>S.progress.filter(p=>p.id===s.id).sort((a,b)=>a.game-b.game).flatMap(p=>solved(p).map(x=>[s.id,s.name,`${p.game}차시 ${GAMES[p.game-1]}`,x[0],x[3]||'',x[4]||'',x[5]||'',x[8]||'',x[2]||''])));
+  a.href=URL.createObjectURL(xlsx([{name:'생활기록부 자료',w:[9,10,20,8,36,24,42,40,8],rows:[['학번','이름','차시','단계','문제 상황','관련 힘','쓴 방법','바꾼 것','시도'],...rows]}]));
+  a.download=`과학놀이터_생활기록부_${d.getMonth()+1}월${d.getDate()}일.xlsx`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
 $('xls').onclick=async()=>{const g=+$('pick').value,r=await act('export',{game:g});if(!r)return;const d=new Date(),a=el('a');a.href=URL.createObjectURL(book(g,r.log));a.download=`과학놀이터_${g}차시_${d.getMonth()+1}월${d.getDate()}일.xlsx`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
 function start(){act('state');setInterval(()=>{if(!busy&&!document.hidden&&!document.querySelector('[data-sure],details[open]'))act('state')},60000)}
 // 구글 안(진짜 시트)은 구글이 막아 준다. 사이트에서 열면 선생님 구글 로그인을 확인한다
