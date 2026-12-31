@@ -1,5 +1,7 @@
 import { W, H, LEVELS } from './levels.js';
 import { createSim, step, cut, pop, blow, STEP } from './sim.js';
+import { CARDS } from './help.js';
+import { helpCard } from '../../shared/help.js';
 
 const here = p => new URL(p, import.meta.url).href;
 const NAMES = ['mon-idle', 'mon-open', 'mon-eat', 'mon-happy', 'mon-sad', 'mon-white', 'candy', 'star', 'pin', 'pin-ring', 'rope', 'balloon', 'bag', 'bag-flat', 'spikes', 'block', 'box0', 'box1'];
@@ -26,8 +28,15 @@ export async function mount(root, ctx) {
   const speaker = el('button', 'ico');
   const icon = () => { speaker.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3.5L12 5v14l-4.5-4H4z${sound ? 'M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11' : 'M16 9.5l5 5M21 9.5l-5 5'}"/></svg>`; speaker.setAttribute('aria-label', sound ? '소리 끄기' : '소리 켜기'); };
   speaker.onclick = () => { sound = !sound; ctx.store.set('sound', sound); icon(); tone(660); }; icon();
-  const hud = starRow('got'), tip = el('span'), hint = el('div', 'hint', tip);
-  box.append(cv, el('div', 'top', back, speaker), hud, hint);
+  const hud = starRow('got');
+  // 그림 설명 창: 처음 한 번 저절로, 그 뒤에는 물음표로. 창이 떠 있으면 게임이 멈춘다
+  let helper = null;
+  const ask = el('button', 'ico ask', '?'); ask.setAttribute('aria-label', '설명 보기');
+  const closeHelp = () => { helper?.remove(); helper = null; };
+  const showHelp = (i = 0) => { const list = CARDS[level.id]; helper = helpCard(box, { ...list[i], onClose: () => { helper = null; if (list[i + 1]) showHelp(i + 1); else ctx.store.set('help-' + level.id, true); } }); };
+  // 도중에 멈춰 놓고 생각하는 꼼수를 막으려고 단계를 처음부터 다시 시작한다
+  ask.onclick = () => { restart(); if (!helper) showHelp(); };
+  box.append(cv, el('div', 'top', back, ask, speaker), hud);
   root.append(box);
 
   // 화면에 맞춤. 저사양 태블릿을 위해 픽셀 수는 1.5배까지만
@@ -42,7 +51,7 @@ export async function mount(root, ctx) {
 
   // 단계 고르기. 앞 단계를 깨야 다음이 열린다
   function openMap() {
-    if (sim) save('quit'); saved = true; finger = null;
+    if (sim) save('quit'); saved = true; finger = null; closeHelp();
     map?.remove();
     const info = l => ctx.data.stages[l?.id] || { b: 0, sc: 0, c: 0 }, all = Array.from({ length: 25 }, (_, i) => LEVELS[i]);
     const next = all.findIndex(l => l && !info(l).ok), sum = LEVELS.reduce((a, l) => a + info(l).b, 0), total = LEVELS.reduce((a, l) => a + info(l).sc, 0);
@@ -76,7 +85,8 @@ export async function mount(root, ctx) {
   }
   function restart() {
     if (sim) save('quit');
-    end?.remove(); end = null; sim = createSim(level); sparks = []; trail = []; endAt = 0; saved = false; spent = 0; leaves = 0; back.textContent = num() + '단계'; box.style.background = theme() ? '#d6e2e7' : '#ecd0a8'; tip.textContent = level.hint || ''; hint.hidden = !level.hint || tried() > 0;
+    end?.remove(); end = null; sim = createSim(level); sparks = []; trail = []; endAt = 0; saved = false; spent = 0; leaves = 0; back.textContent = num() + '단계'; box.style.background = theme() ? '#d6e2e7' : '#ecd0a8';
+    closeHelp(); ask.hidden = !CARDS[level.id]; if (!map && CARDS[level.id] && !ctx.store.get('help-' + level.id, false)) showHelp();
   }
   function finish() {
     const stars = el('div', 'stars'); for (let i = 0; i < sim.got; i++) stars.append(el('i', '', '★')); stars.append('★'.repeat(3 - sim.got));
@@ -91,9 +101,9 @@ export async function mount(root, ctx) {
   // 손가락으로 긋기
   const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; };
   let finger = null;
-  const tap = (x, y) => { const i = sim.winds.findIndex(w => Math.hypot(w.x - x, w.y - y) < 80); if (i >= 0 ? blow(sim, i) : pop(sim, x, y)) hint.hidden = true; };
+  const tap = (x, y) => { const i = sim.winds.findIndex(w => Math.hypot(w.x - x, w.y - y) < 80); if (i >= 0) blow(sim, i); else pop(sim, x, y); };
   cv.onpointerdown = e => { finger = { id: e.pointerId, p: at(e), from: at(e) }; cv.setPointerCapture(e.pointerId); };
-  cv.onpointermove = e => { if (finger?.id !== e.pointerId) return; const p = at(e); trail.push([...finger.p, ...p, performance.now()]); if (cut(sim, ...finger.p, ...p)) hint.hidden = true; finger.p = p; };
+  cv.onpointermove = e => { if (finger?.id !== e.pointerId) return; const p = at(e); trail.push([...finger.p, ...p, performance.now()]); cut(sim, ...finger.p, ...p); finger.p = p; };
   cv.onpointerup = e => { if (finger?.id === e.pointerId && !map) { const p = at(e); if (Math.hypot(p[0] - finger.from[0], p[1] - finger.from[1]) < 24) tap(...p); } finger = null; };
   cv.onpointercancel = () => finger = null;
 
@@ -160,8 +170,8 @@ export async function mount(root, ctx) {
   function frame(t) {
     if (dead) return; raf = requestAnimationFrame(frame);
     const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t;
-    for (acc += dt; acc >= STEP; acc -= STEP) step(sim);
-    if (sim.state === 'play' && !map) spent += dt;
+    for (acc += helper ? 0 : dt; acc >= STEP; acc -= STEP) step(sim);
+    if (sim.state === 'play' && !map && !helper) spent += dt;
     for (const e of sim.events.splice(0)) {
       if (e.t === 'pop') { burst(e.x, e.y, '#4fa9de', 10); tone(520, 0, .07, 'square', .1); }
       if (e.t === 'boing') tone(300, 0, .18, 'sine', .2);
