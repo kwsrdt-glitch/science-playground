@@ -5,31 +5,51 @@
 <title>과학 놀이터 관리자</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{color-scheme:light;--ink:#1d2d40;--mute:#566577;--point:#b8472a}
-*{box-sizing:border-box}body{margin:0;background:#f4f7f9;color:var(--ink);font:15px/1.5 Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif}
-main{max-width:1180px;margin:auto;padding:18px 16px 60px}h1{font-size:24px;margin:0}h2{font-size:18px;margin:26px 0 8px}
-header{display:flex;gap:14px;align-items:center;flex-wrap:wrap}#msg{color:var(--mute)}
-button,select,textarea,input{font:inherit;color:inherit}button{border:1px solid #c6d0da;background:#fff;border-radius:9px;padding:7px 13px;cursor:pointer}
-button.on{background:var(--point);border-color:var(--point);color:#fff;font-weight:700}
-#games{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px}#games button{text-align:left;padding:9px 12px}#games small{display:block}
-.scroll{overflow-x:auto;background:#fff;border-radius:12px}table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #e6ebef;vertical-align:top}th{font-size:13px;color:var(--mute);white-space:nowrap}
-td.n{white-space:nowrap;font-variant-numeric:tabular-nums}td.f{min-width:300px;white-space:pre-line;font-size:14px}td button{padding:3px 9px;font-size:13px;margin:1px}
-textarea{width:100%;height:110px;border:1px solid #c6d0da;border-radius:9px;padding:9px}select{padding:7px;border-radius:9px;border:1px solid #c6d0da;background:#fff}
-.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}p{margin:4px 0;color:var(--mute)}
+:root{color-scheme:light;--ink:#1d2d40;--mute:#6b7a8c;--blue:#2f6fb0}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f4f7f9;color:var(--ink);font:15px/1.45 Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif}
+header{display:flex;align-items:center;gap:6px 26px;flex-wrap:wrap;background:#fff;padding:0 24px;min-height:62px;border-bottom:1px solid #e2e9ef}header h1{font-size:20px;color:var(--blue);margin:0 8px 0 0}
+nav{display:flex;gap:22px;align-self:stretch}nav button{border:0;border-bottom:3px solid transparent;background:none;border-radius:0;padding:18px 4px 14px;font-weight:700;color:var(--mute)}nav button.on{color:var(--ink);border-color:var(--blue)}
+#msg{margin-left:auto;color:var(--mute);font-size:13px}main{max-width:1240px;margin:auto;padding:20px 24px 60px}
+button,select,input{font:inherit;color:inherit}button{border:1px solid #c6d0da;background:#fff;border-radius:10px;padding:8px 14px;cursor:pointer;font-weight:600}button:disabled{opacity:.45;cursor:default}
+button.go{border:0;background:var(--blue);color:#fff;font-weight:700;box-shadow:0 4px 0 #1f4d7d;margin-bottom:4px;padding:10px 20px}button.del{color:#b8472a;border-color:#e8c3b8}
+select{padding:8px;border-radius:10px;border:1px solid #c6d0da;background:#fff}
+.card{background:#fff;border:1px solid #dde5ec;border-radius:16px;box-shadow:0 2px 10px #1d2d4012}
+.top{display:grid;grid-template-columns:1.7fr 1fr 1fr;gap:14px}.now{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#e6f0fa;padding:18px 22px}.now h2{margin:0;font-size:21px}.now p{margin:2px 0 0;color:var(--blue);font-weight:700}
+.stat{padding:14px 20px}.stat small{color:var(--mute);font-weight:700}.stat div{font-size:30px;font-weight:800}.stat i{font-style:normal;font-size:15px;color:var(--mute)}
+@media(max-width:760px){.top{grid-template-columns:1fr}}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 10px}.bar h2{margin:0 auto 0 0;font-size:18px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{padding:10px 14px;text-align:left;border-bottom:1px solid #eef2f5;white-space:nowrap;font-variant-numeric:tabular-nums}th{font-size:13px;color:var(--mute)}
+input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
+.pg{display:inline-block;width:150px;height:9px;border-radius:9px;background:#e6ebef;margin-right:10px}.pg i{display:block;height:100%;border-radius:9px;background:var(--blue)}
+.st{color:#d98c0b;font-weight:800}.tag{display:inline-block;border-radius:20px;padding:2px 11px;font-size:13px;font-weight:700;background:#eef2f5;color:var(--mute)}.tag.on{background:#e3f3ea;color:#27784f}.tag.warn{background:#fbe9e4;color:#b8472a}
+details{position:relative}summary{list-style:none;border:1px solid #c6d0da;border-radius:10px;padding:5px 12px;cursor:pointer;font-weight:600;width:max-content}details>div{display:flex;gap:6px;padding-top:8px;flex-wrap:wrap}details button{font-size:13px;padding:5px 10px}
+#games{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px}.g{overflow:hidden;display:flex;flex-direction:column}.g.on{border:2px solid var(--blue)}.g .h{padding:12px 14px;font-weight:700;min-height:74px;background:var(--soft)}.g .h small{display:block;color:var(--c)}.g .f{padding:12px}.g .f button{width:100%}
+.p{--c:#2f6fb0;--soft:#e6f0fa}.e{--c:#a5600f;--soft:#fbefdc}.c{--c:#7048ab;--soft:#f0eafa}.b{--c:#27784f;--soft:#e3f3ea}.m{--c:#b8472a;--soft:#fbe9e4}
+.rec{display:grid;grid-template-columns:240px 1fr;gap:14px;align-items:start}@media(max-width:760px){.rec{grid-template-columns:1fr}}
+#who{padding:8px;display:grid;gap:4px;max-height:70vh;overflow:auto}#who button{border:0;text-align:left}#who button.on{background:#e6f0fa;color:var(--blue);font-weight:800}
+.les{padding:14px 18px;margin-bottom:12px}.les h3{margin:0 0 8px;font-size:17px;display:flex;justify-content:space-between;align-items:center;gap:10px}.les td{white-space:normal;vertical-align:top}.empty{padding:24px;color:var(--mute);text-align:center}
 </style>
 </head>
 <body>
+<div id="app">
+<header><h1>과학 놀이터 관리자</h1><nav id="nav"><button data-t="class" class="on">수업</button><button data-t="open">차시 열기</button><button data-t="users">학생</button><button data-t="rec">생활기록부</button></nav><span id="msg" role="status">불러오는 중…</span></header>
 <main>
-<header><h1>과학 놀이터 관리자</h1><span id="msg" role="status">불러오는 중…</span></header>
-<h2>차시 열기</h2><p>누르면 열림/닫힘 · 3시간 뒤 자동 닫힘</p><div id="games"></div>
-<h2>학생 현황</h2>
-<div class="bar"><select id="pick" aria-label="차시"></select><button id="xls">엑셀 내려받기</button></div>
-<div class="scroll"><table><thead><tr><th>학번</th><th>이름</th><th>점수</th><th>별</th><th>단계</th><th>도전</th><th>시간</th><th>화면이탈</th><th>해결한 문제 · 다룬 개념</th><th>관리</th></tr></thead><tbody id="list"></tbody></table></div>
-<h2>학생 명단 넣기</h2><p>엑셀의 학번·이름 두 칸 붙여넣기</p>
-<textarea id="names" placeholder="10101 홍길동&#10;10102 김하늘" aria-label="학생 명단"></textarea><div class="bar"><button id="add">명단 저장</button></div>
+<section id="t-class">
+  <div class="top"><div class="card now" id="now"></div><div class="card stat"><small>들어온 학생</small><div id="s-in">-</div></div><div class="card stat"><small>평균 통과 단계</small><div id="s-avg">-</div></div></div>
+  <div class="bar"><h2>학생 현황</h2><select id="pick" aria-label="차시"></select><button id="xls">엑셀 내려받기</button></div>
+  <div class="card scroll"><table><thead><tr><th>학번</th><th>이름</th><th>상태</th><th>통과 단계</th><th>별</th><th>점수</th><th>도전</th><th>관리</th></tr></thead><tbody id="list"></tbody></table></div>
+</section>
+<section id="t-open" hidden><div class="bar" style="margin-top:0"><h2>누르면 3시간 동안 열림</h2></div><div id="games"></div></section>
+<section id="t-users" hidden>
+  <div class="bar" style="margin-top:0"><h2 id="count">가입한 학생</h2><button id="delsel" class="del">선택 삭제</button><button id="delall" class="del">전체 삭제</button></div>
+  <div class="card scroll"><table><thead><tr><th><input type="checkbox" id="all" aria-label="모두 고르기"></th><th>학번</th><th>이름</th><th>가입</th><th>마지막 로그인</th><th>비밀번호</th></tr></thead><tbody id="users"></tbody></table></div>
+</section>
+<section id="t-rec" hidden><div class="rec"><div class="card" id="who"></div><div id="facts"></div></div></section>
 </main>
+</div>
 <script>
-const GAMES=['성 무너뜨리기','다리 건설','달 착륙','줄 끊기 퍼즐','지층 발굴','험지 주행','레이저 퍼즐','상태 변신 미로','물길 그리기','별 속 핵융합','실험실 액션','회로 연결','백혈구 디펜스','세대 진화 생존','감염병 막기','내진 탑 쌓기','행성 궤도 새총','과학수사대'];
+const GAMES=['줄 끊기 퍼즐','다리 건설','달 착륙','미정','지층 발굴','험지 주행','레이저 퍼즐','상태 변신 미로','물길 그리기','별 속 핵융합','실험실 액션','회로 연결','백혈구 디펜스','세대 진화 생존','감염병 막기','내진 탑 쌓기','행성 궤도 새총','과학수사대'];
+const AREA='ppppeppcecccbbbppm';
 const $=i=>document.getElementById(i),el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n};
 let S={open:{},students:[],progress:[]},demo,busy=0;
 // 구글 안에서 열리면 진짜 시트, 사이트에서 열리면 체험판 자료를 쓴다
@@ -44,25 +64,76 @@ async function act(op,a,done){
   catch(e){$('msg').textContent='실패 · 다시 누르기 ('+(e.message||e)+')'}finally{busy--}
 }
 const stage=id=>id==='bonus'?'보너스':id[0]==='p'?'연습 '+id.slice(1):id.slice(1)+'단계';
-const min=s=>Math.round((s||0)/60)+'분';
 // 위험한 버튼은 두 번 눌러야 실행
 function twice(b,f){b.onclick=()=>{if(b.dataset.sure)return f();const t=b.textContent;b.dataset.sure=1;b.textContent='정말? 한 번 더';setTimeout(()=>{delete b.dataset.sure;b.textContent=t},3000)};return b}
 // 기록 한 줄: 단계 | 결과 | 시도 | 문제 상황 | 관련 힘과 개념 | 사용한 방법 | 첫 발 | 성공한 발 | 바꾼 것 | 조건
 const lines=p=>String(p&&p.facts||'').split('\n').filter(x=>x.includes(' | ')).map(x=>x.split(' | '));
 const brief=p=>{const a=lines(p).filter(x=>x[1]==='해결');return[a.length+'개 해결',[...new Set(a.flatMap(x=>x[4].split(', ')))].join(', ')]};
-function draw(){
-  $('games').replaceChildren(...GAMES.map((t,i)=>{const n=i+1,u=S.open[n],b=el('button',n+'차시 '+t,u?'on':'');b.append(el('small',u?'열림 · '+new Date(u).toTimeString().slice(0,5)+'까지':'닫힘'));b.onclick=()=>act('open',{game:n,on:!u});return b}));
-  const g=+$('pick').value;
+const picked=new Set();let cur='';
+const hm=t=>new Date(t).toTimeString().slice(0,5),when=t=>t?`${new Date(t).getMonth()+1}/${new Date(t).getDate()} ${hm(t)}`:'-';
+const btn=(t,f,c)=>{const b=el('button',t,c);b.onclick=f;return b};
+const row=cells=>{const tr=el('tr');cells.forEach(x=>{const td=el('td');td.append(x);tr.append(td)});return tr};
+const empty=(body,n,t)=>{if(body.children.length)return;const td=el('td',t,'empty');td.colSpan=n;const tr=el('tr');tr.append(td);body.append(tr)};
+const prog=(id,g)=>S.progress.find(p=>p.id===id&&p.game===g);
+const passed=p=>Object.keys(p&&p.stages||{}).filter(k=>k[0]==='s'&&p.stages[k].ok).length;
+const stat=(id,v,unit)=>$(id).replaceChildren(v+' ',el('i',unit));
+function drawClass(){
+  const g=+$('pick').value,u=S.open[g],info=el('div');
+  info.append(el('h2',g+'차시 '+GAMES[g-1]),el('p',u?'열림 · '+hm(u)+'에 자동 닫힘':'닫힘'));
+  $('now').replaceChildren(info,btn(u?'닫기':'열기',()=>act('open',{game:g,on:!u}),'go'));
+  let came=0,sum=0,n=0;
   $('list').replaceChildren(...S.students.map(s=>{
-    const p=S.progress.find(x=>x.id===s.id&&x.game===g)||{},tr=el('tr'),ok=Object.keys(p.stages||{}).filter(k=>k[0]==='s'&&p.stages[k].ok).length,fresh=p.at&&Date.now()-p.at<300000;
-    [s.id,s.name,p.total??'-',p.stars??'-',p.stages?ok+(fresh?' · 하는 중':''):'-',p.tries??'-',p.sec?min(p.sec):'-',(p.leave||0)+(p.check?' · 점수 확인 필요':'')].forEach(x=>tr.append(el('td',x,'n')));
-    tr.append(el('td',p.facts?brief(p).join(' · '):'','f'));const td=el('td'),al=s.allow[g]>Date.now(),a=el('button',al?'따로 열기 취소':'이 학생만 열기',al?'on':'');a.onclick=()=>act('allow',{id:s.id,game:g,on:!al});td.append(a);
-    if(s.pw)td.append(twice(el('button','비밀번호 초기화'),()=>act('resetPw',{id:s.id},s.name+' 비밀번호를 초기화했습니다')));
-    if(p.stages)td.append(twice(el('button','기록 지우기'),()=>act('clear',{id:s.id,game:g})));
-    td.append(twice(el('button','명단에서 빼기'),()=>act('remove',{id:s.id})));tr.append(td);return tr}));
+    const p=prog(s.id,g),al=s.allow[g]>Date.now(),live=p&&Date.now()-p.at<300000,here=live||Date.now()-(s.came[g]||0)<3*3600e3;
+    if(here)came++;if(p){sum+=passed(p);n++}
+    const pg=el('span'),bar=el('span',null,'pg'),fill=el('i');fill.style.width=Math.min(100,passed(p)*4)+'%';bar.append(fill);pg.append(bar,String(passed(p)));
+    const score=el('span',p?p.total+'점':'-');if(p&&p.check)score.append(' ',el('span','확인 필요','tag warn'));
+    const d=el('details'),menu=el('div');d.dataset.id=s.id;
+    menu.append(btn(al?'따로 열기 취소':'이 학생만 열기',()=>act('allow',{id:s.id,game:g,on:!al})));
+    if(p)menu.append(twice(el('button','이 차시 기록 지우기'),()=>act('clear',{id:s.id,game:g})));
+    d.append(el('summary','관리 ▾'),menu);d.open=opened.has(s.id);d.ontoggle=()=>opened[d.open?'add':'delete'](s.id);
+    return row([s.id,s.name,el('span',live?'하는 중':here?'들어옴':'안 들어옴','tag'+(here?' on':'')),pg,el('span',p?'★ '+p.stars:'-','st'),score,p?String(p.tries):'-',d])}));
+  empty($('list'),8,'아직 가입한 학생 없음');
+  stat('s-in',came,'/ '+S.students.length+'명');stat('s-avg',n?Math.round(sum/n):0,'단계');
 }
+const opened=new Set();
+function drawOpen(){
+  $('games').replaceChildren(...GAMES.map((t,i)=>{
+    const n=i+1,u=S.open[n],c=el('div',null,'card g '+AREA[i]+(u?' on':'')),h=el('div',null,'h'),f=el('div',null,'f');
+    h.append(el('small',n+'차시'+(u?' · '+hm(u)+'까지':'')),t);f.append(btn(u?'열림 · 닫기':'열기',()=>act('open',{game:n,on:!u}),u?'go':''));c.append(h,f);return c}));
+}
+function drawUsers(){
+  for(const id of picked)if(!S.students.some(s=>s.id===id))picked.delete(id);
+  $('count').textContent='가입한 학생 '+S.students.length+'명';
+  $('users').replaceChildren(...S.students.map(s=>{
+    const c=el('input');c.type='checkbox';c.checked=picked.has(s.id);c.setAttribute('aria-label',s.name+' 고르기');c.onchange=()=>{picked[c.checked?'add':'delete'](s.id);marks()};
+    const pw=s.pw?twice(el('button','초기화'),()=>act('resetPw',{id:s.id},s.name+' 비밀번호 초기화 완료 · 다음 로그인 때 새로 정함')):el('span','초기화됨','tag');
+    return row([c,s.id,s.name,when(s.joined),when(s.seen),pw])}));
+  empty($('users'),6,'아직 가입한 학생 없음');marks();
+}
+function marks(){$('delsel').disabled=!picked.size;$('delsel').textContent=picked.size?`선택 삭제 (${picked.size}명)`:'선택 삭제';$('delall').disabled=!S.students.length;$('all').checked=!!S.students.length&&picked.size===S.students.length}
+$('all').onchange=e=>{S.students.forEach(s=>picked[e.target.checked?'add':'delete'](s.id));drawUsers()};
+// 삭제는 되돌릴 수 없어서 글자를 직접 적어야 실행
+function erase(q,n){if(prompt(`${n}명의 계정과 모든 기록을 지웁니다. 되돌릴 수 없습니다.\n지우려면 '삭제'라고 적기`)==='삭제'){picked.clear();act('remove',q,n+'명 삭제 완료')}}
+$('delsel').onclick=()=>erase({ids:[...picked]},picked.size);
+$('delall').onclick=()=>erase({all:true},S.students.length);
+// 생활기록부 자료: 문장은 선생님이 직접 쓰고, 여기서는 재료만 모아 보여 준다
+const solved=p=>lines(p).filter(x=>x[1]==='해결');
+function drawRec(){
+  if(!S.students.some(s=>s.id===cur))cur=(S.students[0]||{}).id||'';
+  $('who').replaceChildren(...S.students.map(s=>btn(s.id+' '+s.name,()=>{cur=s.id;drawRec()},s.id===cur?'on':'')));
+  $('who').hidden=!S.students.length;
+  const cards=S.progress.filter(p=>p.id===cur&&solved(p).length).sort((a,b)=>a.game-b.game).map(p=>{
+    const c=el('div',null,'card les scroll'),h=el('h3'),a=solved(p),t=el('table');
+    const head=el('tr');['단계','문제 상황','관련 힘','쓴 방법','바꾼 것','시도'].forEach(x=>head.append(el('th',x)));t.append(head);
+    a.forEach(x=>t.append(row([x[0],x[3]||'',x[4]||'',x[5]||'',x[8]||'-',x[2]||''])));
+    const text=[`${p.game}차시 ${GAMES[p.game-1]}`,...a.map(x=>`${x[0]} | 문제: ${x[3]} | 힘: ${x[4]} | 방법: ${x[5]}${x[8]?' | 바꾼 것: '+x[8]:''} | ${x[2]}`)].join('\n');
+    const b=btn('복사',()=>navigator.clipboard.writeText(text).then(()=>b.textContent='복사됨',()=>b.textContent='복사 실패'));
+    h.append(el('span',`${p.game}차시 ${GAMES[p.game-1]} · ${a.length}개 해결`),b);c.append(h,t);return c});
+  $('facts').replaceChildren(...(cards.length?cards:[el('div','해결한 기록 없음','card empty')]));
+}
+function draw(){drawClass();drawOpen();drawUsers();drawRec()}
 GAMES.forEach((t,i)=>{const o=el('option',(i+1)+'차시 '+t);o.value=i+1;$('pick').append(o)});$('pick').onchange=draw;
-$('add').onclick=async()=>{const t=$('names').value;if(!t.trim())return;const r=await act('roster',{text:t.replace(/\t/g,' ')},'명단을 저장했습니다');if(r)$('names').value=''};
+$('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;for(const b of $('nav').children){b.classList.toggle('on',b===e.target);$('t-'+b.dataset.t).hidden=b.dataset.t!==t}};
 
 // ── 엑셀(xlsx) 만들기: 외부 도구 없이 압축 없는 zip 으로 묶는다 ──
 const crcT=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?n>>>1^0xEDB88320:n>>>1;return n>>>0});
@@ -93,18 +164,18 @@ const tries=x=>parseInt(x[2])||0,most=p=>{const a=lines(p).filter(x=>x[1]==='해
 function book(g,log){
   const by=(s,n)=>S.progress.find(p=>p.id===s.id&&p.game===n),ids=['p1','p2','p3','p4'];const used=[...new Set(S.progress.filter(p=>p.game===g).flatMap(p=>Object.keys(p.stages)))].sort((a,b)=>'psb'.indexOf(a[0])-'psb'.indexOf(b[0])||num(a.slice(1))-num(b.slice(1)));
   return xlsx([
-    {name:'학생별 요약',w:[9,10,8,7,9,9,9,9,9,60,44,44],rows:[['학번','이름','점수','별','통과 단계','도전 횟수','시간(분)','보너스','화면이탈','다룬 힘과 개념','가장 여러 번 시도해 해결한 문제','비교하며 바꾼 것'],...S.students.map(s=>{const p=by(s,g);return p?[s.id,s.name,num(p.total),num(p.stars),Object.keys(p.stages).filter(k=>k[0]==='s'&&p.stages[k].b).length,num(p.tries),Math.round(num(p.sec)/60),(p.stages.bonus||{}).sc||0,num(p.leave),brief(p)[1],...most(p)]:[s.id,s.name,'','','','','','','','기록 없음','','']})]},
+    {name:'학생별 요약',w:[9,10,8,7,9,9,9,9,60,44,44],rows:[['학번','이름','점수','별','통과 단계','도전 횟수','시간(분)','보너스','다룬 힘과 개념','가장 여러 번 시도해 해결한 문제','비교하며 바꾼 것'],...S.students.map(s=>{const p=by(s,g);return p?[s.id,s.name,num(p.total),num(p.stars),Object.keys(p.stages).filter(k=>k[0]==='s'&&p.stages[k].b).length,num(p.tries),Math.round(num(p.sec)/60),(p.stages.bonus||{}).sc||0,brief(p)[1],...most(p)]:[s.id,s.name,'','','','','','','기록 없음','','']})]},
     {name:'해결 과정',w:[9,10,8,8,20,36,24,42,16,16,40,20],rows:[['학번','이름','단계','결과','시도','문제 상황','관련 힘과 개념','사용한 방법','첫 발','성공한 발','시도하며 바꾼 것','조건'],...S.students.flatMap(s=>lines(by(s,g)).map(x=>[s.id,s.name,...x]))]},
     {name:'단계별',rows:[['학번','이름',...used.map(stage)],...S.students.map(s=>{const p=by(s,g);return[s.id,s.name,...used.map(k=>{const v=p&&p.stages[k];return v?(k[0]==='m'?(v.ok?'★'+v.b:'미통과')+' ('+v.c+'회)':k==='bonus'?v.sc+'점 ('+v.c+'회)':v.ok?'완료':'미통과'):''})]})]},
     {name:'전체 차시 점수',w:[9,10],rows:[['학번','이름','총점',...GAMES.map((t,i)=>(i+1)+'차시')],...S.students.map(s=>{const v=GAMES.map((_,i)=>{const p=by(s,i+1);return p?num(p.total):''});return[s.id,s.name,v.reduce((a,b)=>a+num(b),0),...v]})]},
-    {name:'도전 기록',w:[20,9,10,7,9,8,6,7,9,9,70],rows:[['시각','학번','이름','차시','단계','결과','별','점수','시간(초)','화면이탈','과정 (종류 각도/힘)'],...log.map(r=>r.map((v,i)=>i===1?String(v):i===4?stage(String(v)):i===5?RES[v]||v:v))]},
+    {name:'도전 기록',w:[20,9,10,7,9,8,6,7,9,70],rows:[['시각','학번','이름','차시','단계','결과','별','점수','시간(초)','과정'],...log.map(r=>r.map((v,i)=>i===1?String(v):i===4?stage(String(v)):i===5?RES[v]||v:v).filter((v,i)=>i!==9))]},
   ]);
 }
 $('xls').onclick=async()=>{const g=+$('pick').value,r=await act('export',{game:g});if(!r)return;const d=new Date(),a=el('a');a.href=URL.createObjectURL(book(g,r.log));a.download=`과학놀이터_${g}차시_${d.getMonth()+1}월${d.getDate()}일.xlsx`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
-function start(){act('state');setInterval(()=>{if(!busy&&!document.hidden&&!document.querySelector('[data-sure]'))act('state')},20000)}
+function start(){act('state');setInterval(()=>{if(!busy&&!document.hidden&&!document.querySelector('[data-sure],details[open]'))act('state')},20000)}
 // 구글 안(진짜 시트)은 구글이 막아 준다. 사이트에서 열면 선생님 구글 로그인을 확인한다
 if(window.google&&google.script)start();
-else{document.querySelector('main').hidden=true;import(new URL('shared/teacher.js',location.href).href).then(async t=>{if(!await t.isTeacher())return location.replace(new URL('./',location.href).href);document.querySelector('main').hidden=false;start()})}
+else{$('app').hidden=true;import(new URL('shared/teacher.js',location.href).href).then(async t=>{if(!await t.isTeacher())return location.replace(new URL('./',location.href).href);$('app').hidden=false;start()})}
 </script>
 </body>
 </html>

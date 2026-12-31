@@ -7,7 +7,7 @@
  */
 const OPEN_HOURS = 3;        // 열어 둔 차시가 저절로 닫히는 시간
 const SHEETS = {
-  학생: ['학번', '이름', '비밀번호', '접속키', '마지막접속', '개별허용', '입장'],
+  학생: ['학번', '이름', '비밀번호', '접속키', '마지막접속', '개별허용', '입장', '가입'],
   차시: ['차시', '닫힘시각'],
   진행: ['키', '학번', '차시', '총점', '별', '도전', '시간(초)', '화면이탈', '확인필요', '문장', '자료', '갱신'],
   기록: ['시각', '학번', '이름', '차시', '단계', '결과', '별', '점수', '시간(초)', '화면이탈', '과정'],
@@ -22,7 +22,7 @@ function doPost(e) {
   let out;
   try {
     const q = JSON.parse(e.postData.contents);
-    const f = { login: login_, home: home_, enter: enter_, sync: sync_, rank: rank_ }[q.op];
+    const f = { login: login_, home: home_, enter: enter_, sync: sync_, rank: rank_, changePw: changePw_ }[q.op];
     out = f ? f(q) : { err: 'op' };
   } catch (x) { out = { err: 'server', msg: String(x && x.message || x) }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -58,21 +58,39 @@ function auth_(q) {
   const s = student_(q.id);
   return s && q.token && s['접속키'] === q.token ? s : null; // 나중에 접속한 기기만 인정
 }
+// 처음 온 학번은 그 자리에서 가입한다. 장난 가입을 줄이려고 차시가 열려 있을 때만 받는다
 function login_(q) {
   const id = String(q.id || '').trim(), name = String(q.name || '').replace(/\s/g, ''), pw = String(q.pw || '');
   if (!id || !name || pw.length < 4) return { err: 'input' };
+  if (!/^\d{4,8}$/.test(id) || !/^[가-힣A-Za-z]{2,10}$/.test(name)) return { err: 'form' };
   const cache = CacheService.getScriptCache(), key = 'try' + id, tries = Number(cache.get(key)) || 0;
   if (tries >= 5) return { err: 'wait' };
   return locked_(() => {
-    const s = student_(id);
-    if (!s || String(s['이름']).replace(/\s/g, '') !== name) { cache.put(key, String(tries + 1), 60); return { err: 'who' }; }
-    if (!s['비밀번호']) { // 첫 로그인: 한 번 더 확인하고 그 비밀번호로 정한다
+    let s = student_(id);
+    if (s && String(s['이름']).replace(/\s/g, '') !== name) { cache.put(key, String(tries + 1), 60); return { err: 'who' }; }
+    if (!s && !rows_('차시').some(r => Number(r['닫힘시각']) > Date.now())) return { err: 'nojoin' };
+    if (!s || !s['비밀번호']) { // 가입이나 초기화 뒤 첫 로그인: 한 번 더 확인하고 그 비밀번호로 정한다
       if (q.pw2 !== pw) return { err: 'new' };
-      s['비밀번호'] = hash_(Utilities.getUuid().slice(0, 8), pw);
-    } else if (hash_(String(s['비밀번호']).split(':')[0], pw) !== s['비밀번호']) { cache.put(key, String(tries + 1), 60); return { err: 'pw' }; }
+      s = s || { 학번: id, 이름: name, 가입: new Date() };
+      s['비밀번호'] = newHash_(pw);
+    } else if (!samePw_(s, pw)) { cache.put(key, String(tries + 1), 60); return { err: 'pw' }; }
     s['접속키'] = Utilities.getUuid(); s['마지막접속'] = new Date();
     put_('학생', s); cache.remove(key);
     return Object.assign({ token: s['접속키'], name: s['이름'] }, homeOf_(s));
+  });
+}
+const newHash_ = pw => hash_(Utilities.getUuid().slice(0, 8), pw);
+const samePw_ = (s, pw) => hash_(String(s['비밀번호']).split(':')[0], pw) === s['비밀번호'];
+// 학생이 직접 바꾸기: 지금 비밀번호를 알아야 한다
+function changePw_(q) {
+  return locked_(() => {
+    const s = auth_(q); if (!s) return { err: 'token' };
+    const cache = CacheService.getScriptCache(), key = 'try' + s['학번'], tries = Number(cache.get(key)) || 0;
+    if (tries >= 5) return { err: 'wait' };
+    if (!samePw_(s, String(q.pw || ''))) { cache.put(key, String(tries + 1), 60); return { err: 'pw' }; }
+    const next = String(q.newPw || ''); if (next.length < 4) return { err: 'input' };
+    s['비밀번호'] = newHash_(next); put_('학생', s);
+    return { ok: 1 };
   });
 }
 function openUntil_(s, game) {
@@ -146,6 +164,12 @@ function rank_(q) {
 }
 
 // ── 관리자 ──
+// 고른 줄을 아래부터 지운다. 이어진 줄은 한 번에 지운다
+function drop_(name, rows) {
+  if (!rows.length) return;
+  const s = sheet_(name); s.insertRowAfter(s.getMaxRows()); // 고정 줄 말고 다 지우면 시트가 거부하므로 빈 줄을 하나 둔다
+  for (let i = rows.length - 1; i >= 0;) { let j = i; while (j > 0 && rows[j - 1] === rows[j] - 1) j--; s.deleteRows(rows[j], i - j + 1); i = j - 1; }
+}
 function isAdmin_() {
   const a = Session.getActiveUser().getEmail();
   return !!a && a === Session.getEffectiveUser().getEmail();
@@ -161,18 +185,15 @@ function admin(op, a) {
       r['닫힘시각'] = a.on ? Date.now() + OPEN_HOURS * 3600e3 : 0; put_('차시', r);
       if (!a.on) rows_('학생').forEach(s => { const m = json_(s['개별허용'], {}); if (m[a.game]) { delete m[a.game]; s['개별허용'] = JSON.stringify(m); put_('학생', s); } });
     }
-    if (op === 'roster') {
-      const have = {}; rows_('학생').forEach(r => { have[r['학번']] = r; });
-      String(a.text).split('\n').forEach(l => {
-        const m = l.trim().match(/^(\S+)[\s,]+(.+)$/); if (!m) return;
-        const r = have[m[1]] || { 학번: text_(m[1], 20) }; r['이름'] = text_(m[2].trim(), 20); put_('학생', r); have[m[1]] = r;
-        if (!r._row) r._row = sheet_('학생').getLastRow();
-      });
-    }
     const s = a.id && student_(a.id);
     if (s && op === 'resetPw') { s['비밀번호'] = ''; s['접속키'] = ''; put_('학생', s); CacheService.getScriptCache().remove('try' + a.id); }
     if (s && op === 'allow') { const m = json_(s['개별허용'], {}); if (a.on) m[a.game] = Date.now() + 24 * 3600e3; else delete m[a.game]; s['개별허용'] = JSON.stringify(m); put_('학생', s); }
-    if (s && op === 'remove') sheet_('학생').deleteRow(s._row);
+    // 회원 삭제는 계정과 기록을 함께 지운다
+    if (op === 'remove') {
+      const ids = {}; (a.ids || []).forEach(i => { ids[i] = 1; });
+      const hit = r => a.all === true || ids[String(r['학번'])];
+      ['학생', '진행', '기록'].forEach(n => drop_(n, rows_(n).filter(hit).map(r => r._row)));
+    }
     if (op === 'clear') { const p = progress_(a.id, a.game); if (p) sheet_('진행').deleteRow(p._row); }
   });
   return adminState_();
@@ -182,7 +203,7 @@ function adminState_() {
   rows_('차시').forEach(r => { if (Number(r['닫힘시각']) > now) open[r['차시']] = Number(r['닫힘시각']); });
   return JSON.stringify({
     open,
-    students: rows_('학생').map(s => ({ id: String(s['학번']), name: s['이름'], pw: !!s['비밀번호'], allow: json_(s['개별허용'], {}) })).sort((a, b) => a.id < b.id ? -1 : 1),
+    students: rows_('학생').map(s => ({ id: String(s['학번']), name: s['이름'], pw: !!s['비밀번호'], allow: json_(s['개별허용'], {}), came: json_(s['입장'], {}), joined: s['가입'] ? new Date(s['가입']).getTime() : 0, seen: s['마지막접속'] ? new Date(s['마지막접속']).getTime() : 0 })).sort((a, b) => a.id < b.id ? -1 : 1),
     progress: rows_('진행').map(p => { const d = json_(p['자료'], {}); return { id: String(p['학번']), game: Number(p['차시']), total: p['총점'], stars: p['별'], tries: p['도전'], sec: p['시간(초)'], leave: p['화면이탈'], check: p['확인필요'], facts: p['문장'], stages: d.stages || {}, at: p['갱신'] ? new Date(p['갱신']).getTime() : 0 }; }),
   });
 }

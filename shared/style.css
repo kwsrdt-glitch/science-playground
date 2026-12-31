@@ -41,3 +41,6 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 #game{position:fixed;inset:0;background:#dcebf3;touch-action:none}
 #turn{display:none;position:fixed;inset:0;z-index:99;background:#dcebf3;place-items:center;font-size:22px;font-weight:700}
 @media (orientation:portrait) and (max-width:900px){#turn.on{display:grid}}
+#pwd{border:0;border-radius:18px;padding:22px 24px;width:min(340px,90vw);box-shadow:0 10px 34px #1d2d4033}#pwd::backdrop{background:#1d2d4055}
+#pwf{display:grid;gap:10px}#pwf h2{margin:0;font-size:20px}#pwf input{border:1px solid #c6d0da;border-radius:12px;padding:11px 14px;user-select:text;-webkit-user-select:text}
+#pwmsg{margin:0;min-height:1.4em;font-size:14px;color:#a8321a}#pwf div{display:flex;gap:8px}#pwf div button{flex:1;border-radius:12px;padding:11px;font-weight:700;background:#eef2f5}#pwf div button+button{background:var(--pointink);color:#fff}

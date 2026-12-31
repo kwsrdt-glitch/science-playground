@@ -8,7 +8,7 @@ let me = null, box = null, game = null, home = { open: {}, score: {} };
 if (ADMIN_URL) $('adm').href = ADMIN_URL;
 
 const ERR = {
-  input: '학번·이름·비밀번호(4자리 이상) 입력', who: '명단에 없음 · 학번과 이름 확인', pw: '비밀번호 오류',
+  input: '학번·이름·비밀번호(4자리 이상) 입력', who: '이미 있는 학번 · 이름 확인', form: '학번은 숫자, 이름은 글자로 입력', nojoin: '처음 가입은 수업 시간에만 가능', pw: '비밀번호 오류',
   wait: '여러 번 틀림 · 1분 뒤 다시', closed: '닫힌 게임', token: '다른 기기에서 로그인됨', offline: '인터넷 연결 확인',
 };
 $('f').onsubmit = async e => {
@@ -31,6 +31,18 @@ $('f').onsubmit = async e => {
 $('sid').oninput = () => { $('spw2').hidden = true; };
 function logout(why) { if (me?.teacher) teacher.signOut(); me = null; store.set('me', null); $('msg').textContent = why || ''; show('login'); }
 $('out').onclick = () => logout();
+$('pwbtn').onclick = () => { $('pwf').reset(); $('pwmsg').textContent = ''; $('pwd').showModal(); };
+$('pwx').onclick = () => $('pwd').close();
+$('pwf').onsubmit = async e => {
+  e.preventDefault(); const [pw, newPw, again] = [...$('pwf').querySelectorAll('input')].map(i => i.value), say = t => { $('pwmsg').textContent = t; };
+  if (newPw !== again) return say('새 비밀번호 불일치');
+  try {
+    const r = await call('changePw', { ...user(), pw, newPw });
+    if (r.err === 'token') { $('pwd').close(); return logout(ERR.token); }
+    if (r.err) return say(ERR[r.err] || '다시 시도');
+    $('pwd').close(); $('note').textContent = '비밀번호 변경 완료';
+  } catch { say('연결 실패 · 와이파이 확인'); }
+};
 // 관리자 로그인: 선생님 구글 계정만. 모든 게임과 단계가 열리고 기록은 남기지 않는다
 $('adm').onclick = async e => {
   e.preventDefault(); $('msg').textContent = '확인 중…';
@@ -44,6 +56,7 @@ const user = () => ({ id: me.id, token: me.token });
 
 function drawHome(note = '') {
   const s = home.score, sum = Object.values(s).reduce((a, x) => a + (Number(x.total) || 0), 0);
+  $('pwbtn').hidden = !!me.teacher;
   $('who').textContent = me.teacher ? '선생님 · 모든 단계 열림' : `${me.id} ${me.name} · 총점 ${sum}점`;
   if (me.teacher) { const a = document.createElement('a'); a.href = ADMIN_URL || 'admin.html'; a.textContent = '관리 화면'; $('who').append(' · ', a); }
   $('grid').replaceChildren(...GAMES.map(g => {
