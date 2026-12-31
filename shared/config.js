@@ -1,3 +1,3 @@
-// 구글 시트 서버를 연결하면 여기에 주소 두 개를 적는다. 비어 있으면 '체험판'으로 돌고 기록은 그 기기에만 남는다.
-export const API_URL = '';
+// 기록 서버. 홈페이지(dscience)의 서버 함수라 같은 주소에서 부른다. 비워 두면 '체험판'(기록이 그 기기에만 남음).
+export const API_URL = '/api/playground';
 export const ADMIN_URL = '';

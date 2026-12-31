@@ -56,12 +56,15 @@ let S={open:{},students:[],progress:[]},demo,busy=0;
 // 구글 안에서 열리면 진짜 시트, 사이트에서 열리면 체험판 자료를 쓴다
 function call(op,a){
   if(window.google&&google.script&&google.script.run)return new Promise((ok,no)=>google.script.run.withSuccessHandler(r=>ok(JSON.parse(r))).withFailureHandler(no).admin(op,a||{}));
-  demo=demo||import(new URL('shared/demo-server.js',location.href).href).then(m=>m.demoServer(()=>fetch('server/Code.gs').then(r=>r.text())));
-  return demo.then(d=>JSON.parse(d.admin(op,a||{})));
+  return import(new URL('shared/api.js',location.href).href).then(async m=>{
+    if(!m.DEMO){const r=await m.call('admin',{name:op,a:a||{}});if(r.err)throw new Error('선생님 로그인 필요');return r}
+    demo=demo||import(new URL('shared/demo-server.js',location.href).href).then(d=>d.demoServer(()=>fetch('server/Code.gs').then(r=>r.text())));
+    return demo.then(d=>JSON.parse(d.admin(op,a||{})));
+  });
 }
 async function act(op,a,done){
   busy++;$('msg').textContent=op==='state'?$('msg').textContent:'저장하는 중…';
-  try{const r=await call(op,a);if(r.students){S=r;draw()}$('msg').textContent=done||(window.google&&google.script?'':'체험판 · 이 기기의 연습 자료입니다');return r}
+  try{const r=await call(op,a);if(r.students){S=r;draw()}$('msg').textContent=done||'';return r}
   catch(e){$('msg').textContent='실패 · 다시 누르기 ('+(e.message||e)+')'}finally{busy--}
 }
 const stage=id=>id==='bonus'?'보너스':id[0]==='p'?'연습 '+id.slice(1):id.slice(1)+'단계';
@@ -172,7 +175,7 @@ function book(g,log){
   ]);
 }
 $('xls').onclick=async()=>{const g=+$('pick').value,r=await act('export',{game:g});if(!r)return;const d=new Date(),a=el('a');a.href=URL.createObjectURL(book(g,r.log));a.download=`과학놀이터_${g}차시_${d.getMonth()+1}월${d.getDate()}일.xlsx`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
-function start(){act('state');setInterval(()=>{if(!busy&&!document.hidden&&!document.querySelector('[data-sure],details[open]'))act('state')},20000)}
+function start(){act('state');setInterval(()=>{if(!busy&&!document.hidden&&!document.querySelector('[data-sure],details[open]'))act('state')},60000)}
 // 구글 안(진짜 시트)은 구글이 막아 준다. 사이트에서 열면 선생님 구글 로그인을 확인한다
 if(window.google&&google.script)start();
 else{$('app').hidden=true;import(new URL('shared/teacher.js',location.href).href).then(async t=>{if(!await t.isTeacher())return location.replace(new URL('./',location.href).href);$('app').hidden=false;start()})}

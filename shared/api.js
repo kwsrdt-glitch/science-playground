@@ -1,5 +1,6 @@
 // 서버와 주고받는 부분. 게임은 이 파일을 직접 쓰지 않고 app.js 가 넘겨주는 ctx 만 쓴다.
 import { API_URL } from './config.js';
+import { idToken } from './teacher.js';
 export const DEMO = !API_URL;
 let demo;
 export async function call(op, q = {}) {
@@ -8,8 +9,8 @@ export async function call(op, q = {}) {
     return (await demo).post({ op, ...q });
   }
   const c = new AbortController(), t = setTimeout(() => c.abort(), 30000);
-  try { // text/plain 이어야 Apps Script 가 사전 확인 요청 없이 받는다
-    const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ op, ...q }), signal: c.signal });
+  try { // 서버는 홈페이지 로그인 토큰으로 누구인지 확인한다
+    const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op, idToken: await idToken(), ...q }), signal: c.signal });
     const j = await r.json(); if (j.err === 'server') throw new Error(j.msg); return j;
   } finally { clearTimeout(t); }
 }
