@@ -4,7 +4,7 @@ import { Sim, DT, R, ROPE } from './sim.js';
 const here = p => new URL(p, import.meta.url).href;
 const NAMES = ['ship', 'ship-scared', 'ship-happy', 'ship-sad', 'ship-landed', 'dizzy', 'fire1', 'fire2', 'dust', 'boom', 'pad', 'pad2', 'padfly', 'flag', 'can', 'crate', 'guest', 'star', 'btn', 'btn2', 'vent', 'door', 'icicle', 'rock', 'iceb', 'soil0', 'soil1', 'soil2', 'soil3', 'sky0', 'sky1', 'sky2', 'sky3', 'bit1', 'bit2', 'bit3', 'bit4', 'bit5', 'bit6'];
 const POINTS = [10, 16, 26, 40], EDGE = ['#56526c', '#8c3e28', '#6ea0b9', '#543e30'];
-const WHY = { fast: '너무 빨랐음', side: '옆으로 밀림', tilt: '기울어짐', rock: '바위에 부딪힘', meteor: '운석에 맞음', icicle: '고드름에 맞음' };
+const WHY = { fast: '너무 빨리 내려왔다. 닿기 전에 분사해 늦춘다', side: '옆으로 움직이며 닿아 넘어졌다', tilt: '기울어진 채 닿아 넘어졌다', rock: '바위에 부딪혔다', meteor: '운석에 맞았다', icicle: '고드름에 맞았다' };
 const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z';
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const pic = n => { const i = el('img'); i.src = here(`img/${n}.webp`); i.alt = ''; i.draggable = false; return i; };
@@ -84,7 +84,7 @@ export async function mount(root, ctx) {
     if (sim) save('quit'); if (crash) settle();
     end?.remove(); end = null; sim = new Sim(level); started = false; saved = false; spent = 0; track = []; ghost = ctx.store.get('ghost-' + level.id, null)?.t; bits = []; puffs = []; face = 'ship'; shake = 0; crash = null; endAt = 0; warn = 0; squash = 0; dry = 0; frameNo = 0; thrust = false; roar(false); release();
     back.textContent = level.no + '단계'; why.hidden = true; fit(); ground(); cam = null;
-    doors = (level.doors || []).map(() => 0); say(level.tip || (sim.on >= 0 ? '분사를 눌러 출발' : level.crate ? '짐 가까이 내려가면 걸림' : '단추를 누르면 시작')); draw(0);
+    doors = (level.doors || []).map(() => 0); say(level.tip); draw(0);
   }
   const say = t => { tip.textContent = t; hint.hidden = !t; };
   function begin() {
@@ -103,7 +103,7 @@ export async function mount(root, ctx) {
   }
 
   function openMap() {
-    if (sim) save('quit'); started = false; release(); roar(false); map?.remove(); end?.remove(); end = null;
+    if (sim) save('quit'); if (crash) { settle(); crash = null; } // 부서지는 중에 단계를 고르면 멈춰 버리던 것 started = false; release(); roar(false); map?.remove(); end?.remove(); end = null;
     const info = l => ctx.data.stages[l?.id] || { b: 0, sc: 0, c: 0 }, all = Array.from({ length: 25 }, (_, i) => LEVELS.find(l => l.no === i + 1));
     const next = LEVELS.find(l => !info(l).ok), sum = LEVELS.reduce((a, l) => a + info(l).b, 0), total = LEVELS.reduce((a, l) => a + info(l).sc, 0);
     const out = el('button', '', '← 나가기'); out.onclick = () => ctx.exit();
@@ -129,7 +129,7 @@ export async function mount(root, ctx) {
     puff('boom', sim.x, sim.y, 210, .55, { grow: 1.5 });
     for (let i = 1; i <= 6; i++) { const a = -Math.PI * (i - .5) / 6; bits.push({ n: i, x: sim.x + Math.cos(a) * 20, y: sim.y + Math.sin(a) * 20, vx: Math.cos(a) * 260 + sim.vx * .3, vy: Math.sin(a) * 260 - 60, a: 0, va: (i % 2 ? 1 : -1) * 6, w: 34 }); }
     bits.push({ n: 0, x: sim.x, y: sim.y - 20, vx: sim.x > W() / 2 ? -90 : 90, vy: -330, a: 0, va: 5, w: 74 });
-    whyText.textContent = sim.fuel <= 0 ? '연료가 다 떨어짐' : WHY[sim.dead] || '부서짐'; why.hidden = false; save('fail');
+    whyText.textContent = sim.fuel <= 0 ? '연료가 다 떨어졌다' : WHY[sim.dead] || '부서졌다'; why.hidden = false; save('fail');
   }
   function settle() { // 조각이 멈춘 자리를 기억해 다음 도전 때도 보이게
     const S = sim.solids(), hole = sim.hit(crash.x, crash.y, 60, S);
@@ -149,8 +149,8 @@ export async function mount(root, ctx) {
     if (frameNo % 6 === 1) track.push([Math.round(sim.x), Math.round(sim.y), +sim.a.toFixed(2)]);
     for (const e of sim.ev.splice(0)) {
       if (e[0] === 'star') { for (let i = 0; i < 6; i++) puff('star', e[1], e[2], 26, .5, { vx: Math.cos(i * 1.05) * 190, vy: Math.sin(i * 1.05) * 190, grow: .3 }); tone(880, 0, .12); tone(1175, .09, .2); }
-      if (e[0] === 'land') { squash = 1; for (const s of [-1, 1]) puff('dust', e[1] + Math.cos(sim.a) * s * 40 + Math.sin(sim.a) * 14, e[2] + Math.sin(sim.a) * s * 40 - Math.cos(sim.a) * 14, 70, .6, { vx: Math.cos(sim.a) * s * 90, vy: Math.sin(sim.a) * s * 90, grow: 1.7 }); tone(150, 0, .16, 'sine', .25); const left = sim.pax.includes(1) ? '' : sim.todo(); if (level.pads[sim.on]?.goal && left) say(left === 'crate' ? '짐부터 옮기기' : '손님부터 태우기'); }
-      if (e[0] === 'off') say(''); if (e[0] === 'board') { say('손님 탐'); tone(660, 0, .1); tone(880, .1, .12); } if (e[0] === 'leave') tone(988, 0, .2);
+      if (e[0] === 'land') { squash = 1; for (const s of [-1, 1]) puff('dust', e[1] + Math.cos(sim.a) * s * 40 + Math.sin(sim.a) * 14, e[2] + Math.sin(sim.a) * s * 40 - Math.cos(sim.a) * 14, 70, .6, { vx: Math.cos(sim.a) * s * 90, vy: Math.sin(sim.a) * s * 90, grow: 1.7 }); tone(150, 0, .16, 'sine', .25); const left = sim.pax.includes(1) ? '' : sim.todo(); if (level.pads[sim.on]?.goal && left) say(left === 'crate' ? '짐부터 옮겨야 한다' : '손님부터 태워야 한다'); }
+      if (e[0] === 'off') say(''); if (e[0] === 'board') { say('손님이 탔다'); tone(660, 0, .1); tone(880, .1, .12); } if (e[0] === 'leave') tone(988, 0, .2);
       if (e[0] === 'hook') { say(''); tone(420, 0, .1, 'square', .08); } if (e[0] === 'drop') { puff('dust', e[1], e[2] + 14, 100, .6, { grow: 1.5 }); tone(330, 0, .15); tone(495, .12, .2); }
       if (e[0] === 'can') { tone(520, 0, .1); tone(780, .08, .14); for (let i = 0; i < 5; i++) puff('star', e[1], e[2], 18, .4, { vx: Math.cos(i * 1.26) * 150, vy: Math.sin(i * 1.26) * 150, grow: .3 }); }
       if (e[0] === 'btn') tone(260, 0, .12, 'square', .1);

@@ -19,3 +19,10 @@
 .g2 .why { position: absolute; top: 21%; left: 0; right: 0; text-align: center; pointer-events: none; }
 .g2 .why span { display: inline-block; background: #ffffffe6; border-radius: 30px; padding: 11px 28px; font-size: 24px; animation: g1in .2s; }
 .g2 .why[hidden] { display: none; }
+/* 휴대폰: 설명이 게임 화면을 가리지 않게 작게 */
+@media (max-height: 500px) {
+  .g2 .hint { bottom: 4px; }
+  .g2 .hint span { font-size: 13px; padding: 4px 12px; }
+  .g2 .hint span::before { width: 6px; height: 6px; margin-right: 6px; vertical-align: 1px; }
+  .g2 .why span { font-size: 15px; padding: 6px 16px; }
+}
