@@ -1,6 +1,6 @@
 // 체험판: 진짜 서버 코드(server/Code.gs)를 브라우저 안의 가짜 구글 시트 위에서 그대로 돌린다.
 const KEY = 'pg-demo-sheets-3';
-export async function demoServer(load, anyone) {
+export async function demoServer(load) {
   const src = await load();
   let db = {}; try { db = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
@@ -36,7 +36,5 @@ export async function demoServer(load, anyone) {
   if (!db['차시']) m.admin('open', { game: 1, on: true });
   return { post: q => {
     read();
-    // 진짜 서버는 3시간 뒤 저절로 닫히지만, 체험판은 시간이 지나면 다시 연다 (관리자 화면에서 직접 닫은 것은 0이라 그대로 둔다)
-    if (anyone) for (const [no, until] of (db['차시'] || []).slice(1)) if (Number(until) > 0 && Number(until) < Date.now()) m.admin('open', { game: no, on: true });
     return JSON.parse(m.doPost({ postData: { contents: JSON.stringify(q) } }).t); }, admin: (op, a) => { read(); return m.admin(op, a); } };
 }

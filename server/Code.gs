@@ -5,7 +5,7 @@
  *   관리자 = 이 시트의 주인. 계정 주소를 코드에 적지 않고 구글이 확인한 로그인으로만 판단한다.
  * - 새 차시 게임을 추가해도 이 파일은 바꾸지 않아도 된다.
  */
-const OPEN_HOURS = 3;        // 열어 둔 차시가 저절로 닫히는 시간
+const UNTIL_OFF = 9e12;      // 연 차시는 선생님이 끌 때까지 열려 있다 (아주 먼 시각)
 // 학생 계정은 홈페이지(dscience)의 Firebase 계정을 쓴다. 아래 두 값은 홈페이지 js/firebase.js 에 공개된 설정이다.
 const FB_KEY = 'AIzaSyAHuPKFSigWyqZT5NVHeutvGhMGmEAL9tc';
 const FB_PROJECT = 'dscience-2f5b8';
@@ -181,7 +181,7 @@ function admin(op, a) {
   locked_(() => {
     if (op === 'open') {
       const r = rows_('차시').find(x => Number(x['차시']) === Number(a.game)) || { 차시: a.game };
-      r['닫힘시각'] = a.on ? Date.now() + OPEN_HOURS * 3600e3 : 0; put_('차시', r);
+      r['닫힘시각'] = a.on ? UNTIL_OFF : 0; put_('차시', r);
       if (!a.on) rows_('학생').forEach(s => { const m = json_(s['개별허용'], {}); if (m[a.game]) { delete m[a.game]; s['개별허용'] = JSON.stringify(m); put_('학생', s); } });
     }
     const s = a.id && student_(a.id);

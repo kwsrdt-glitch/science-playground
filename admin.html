@@ -41,7 +41,7 @@ button.sw{position:relative;flex:none;width:70px;height:32px;padding:0;border:0;
   <div class="bar"><h2>학생 현황</h2><select id="pick" aria-label="차시"></select><button id="xls">엑셀 내려받기</button></div>
   <div class="card scroll"><table><thead><tr><th>학번</th><th>이름</th><th>상태</th><th>통과 단계</th><th>별</th><th>점수</th><th>도전</th><th>관리</th></tr></thead><tbody id="list"></tbody></table></div>
 </section>
-<section id="t-open" hidden><div class="bar" style="margin-top:0"><h2>누르면 3시간 동안 열림</h2></div><div id="games"></div></section>
+<section id="t-open" hidden><div id="games"></div></section>
 <section id="t-users" hidden>
   <div class="bar" style="margin-top:0"><h2 id="count">가입한 학생</h2><button id="delsel" class="del">선택 삭제</button><button id="delall" class="del">전체 삭제</button></div>
   <p>비밀번호 초기화와 계정 삭제는 <a href="https://dscience.vercel.app/" target="_blank" rel="noopener">홈페이지</a>의 학생 관리에서 한다. 여기서 삭제하면 놀이터 기록만 지워진다.</p>
@@ -87,7 +87,7 @@ const passed=p=>Object.keys(p&&p.stages||{}).filter(k=>k[0]==='s'&&p.stages[k].o
 const stat=(id,v,unit)=>$(id).replaceChildren(v+' ',el('i',unit));
 function drawClass(){
   const g=+$('pick').value,u=S.open[g],info=el('div');
-  info.append(el('h2',g+'차시 '+GAMES[g-1]),el('p',u?'열림 · '+hm(u)+'에 자동 닫힘':'닫힘'));
+  info.append(el('h2',g+'차시 '+GAMES[g-1]),el('p',u?'열림':'닫힘'));
   $('now').replaceChildren(info,sw(!!u,g+'차시 열기',()=>act('open',{game:g,on:!u})));
   let came=0,sum=0,n=0;
   $('list').replaceChildren(...S.students.map(s=>{
@@ -107,7 +107,7 @@ const opened=new Set();
 function drawOpen(){
   $('games').replaceChildren(...GAMES.map((t,i)=>{
     const n=i+1,u=S.open[n],c=el('div',null,'card g '+AREA[i]+(u?' on':'')),h=el('div');
-    h.append(el('small',n+'차시'+(u?' · '+hm(u)+'까지':'')),t);c.append(h,sw(!!u,n+'차시 '+t+' 열기',()=>act('open',{game:n,on:!u})));return c}));
+    h.append(el('small',n+'차시'),t);c.append(h,sw(!!u,n+'차시 '+t+' 열기',()=>act('open',{game:n,on:!u})));return c}));
 }
 function drawUsers(){
   for(const id of picked)if(!S.students.some(s=>s.id===id))picked.delete(id);
