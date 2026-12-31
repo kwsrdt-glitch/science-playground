@@ -220,8 +220,6 @@ export async function mount(root, ctx) {
       face = endAt ? 'ship-happy' : s.on >= 0 ? 'ship-landed' : s.fuel < 2 ? 'ship-sad' : danger || fast > 330 ? 'ship-scared' : 'ship';
       if (thrust && s.on < 0) { const big = frameNo % 8 < 4, a = s.a, L = 52; g.save(); g.translate(s.x - Math.sin(a) * L, s.y + Math.cos(a) * L); g.rotate(a + Math.PI); const im = img[big ? 'fire2' : 'fire1'], fw = big ? 52 : 44, fh = fw * im.height / im.width * 1.25; g.drawImage(im, -fw / 2, -fh + 8, fw, fh); g.restore(); }
       const dance = endAt ? Math.sin(endAt * 13) * .13 : 0, hop = endAt ? Math.abs(Math.sin(endAt * 6.5)) * 16 : 0; ship(face, s.x, s.y - hop, s.a + dance, 1, 1 - squash * .16);
-      // 빠르기 화살표: 초록이면 이대로 내려도 되는 빠르기, 빨강이면 부서진다
-      if (started && s.on < 0 && fast > 14) { const bad = sink > 118 || slip > 63, a = Math.atan2(rel[1], rel[0]), len = 22 + Math.min(fast, 300) * .32, r0 = 82; g.save(); g.translate(s.x, s.y); g.rotate(a); g.lineCap = g.lineJoin = 'round'; for (const [c, lw] of [['#ffffffd0', 15], [bad ? '#e2452f' : '#35ad63', 8]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(r0, 0); g.lineTo(r0 + len, 0); g.moveTo(r0 + len - 15, -14); g.lineTo(r0 + len, 0); g.lineTo(r0 + len - 15, 14); g.stroke(); } g.restore(); }
     }
     for (const b of bits) stamp(g, b.n ? 'bit' + b.n : 'dizzy', b.x, b.y, b.w, b.a);
     const n = endAt ? s.got() : s.stars.filter(Boolean).length; [...hud.children].forEach((x, i) => x.classList.toggle('on', i < n)); const total = level.fuel + (level.cans || []).reduce((a, c) => a + c[2], 0); gauge.style.width = clamp(s.fuel / total * 100, 0, 100) + '%'; fuel.classList.toggle('low', s.fuel < 2);
