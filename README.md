@@ -25,5 +25,5 @@
 ## 배포
 Vercel 프로젝트 science-playground 의 Production Branch 는 `claude/project-thread-8kvss5`. 이 브랜치에 push 하면 배포된다.
 
-## 달 착륙(games/02, 시험판)
-아직 `shared/games.js` 에 연결하지 않았다. 시험판 화면은 `tools/trial/lander.html`(게임 파일과 함께 올려서 씀). `node tools/check-lander.mjs` 가 정해진 연료로 별 3개까지 되는지 확인한다.
+## 달 착륙(games/02, 2차시)
+25단계. 착륙하면 통과, 점수는 별 수에 따라 10·16·26·40점. `node tools/check-lander.mjs` 가 정해진 연료로 별 3개까지 되는지 확인한다. `tools/trial/lander.html` 은 게임만 따로 해 보는 시험 화면이다.

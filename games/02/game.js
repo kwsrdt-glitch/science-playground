@@ -96,8 +96,10 @@ export async function mount(root, ctx) {
   function save(result) {
     if (saved || !started || spent < .5) return; saved = true;
     const won = result === 'win', st = won ? sim.got() : 0, n = tried() + 1;
-    const line = [level.no + '단계', won || ctx.data.stages[level.id]?.ok ? '해결' : '미해결', n + '번', level.problem, level.force, won ? level.how : '', '', '', '', '', '', ''].join(' | ');
-    ctx.record({ s: level.id, r: result, st, sc: won ? POINTS[st] : 0, d: Math.round(spent), l: leaves, sh: `분사 ${sim.used.toFixed(1)}초, 별 ${st}${sim.dead ? ', ' + (WHY[sim.dead] || '') : ''}` }, {}, [line]); leaves = 0;
+    // 서버는 마지막에 받은 정리 글만 남기므로, 해 본 단계를 모두 다시 보낸다
+    const line = (l, c, ok) => [l.no + '단계', ok ? '해결' : '미해결', c + '번', l.problem, l.force, ok ? l.how : '', '', '', '', '', '', ''].join(' | ');
+    const facts = LEVELS.filter(l => l === level || ctx.data.stages[l.id]?.c).map(l => { const x = ctx.data.stages[l.id]; return l === level ? line(l, n, won || x?.ok) : line(l, x.c, x.ok); });
+    ctx.record({ s: level.id, r: result, st, sc: won ? POINTS[st] : 0, d: Math.round(spent), l: leaves, sh: `분사 ${sim.used.toFixed(1)}초, 별 ${st}${sim.dead ? ', ' + (WHY[sim.dead] || '') : ''}` }, {}, facts); leaves = 0;
   }
 
   function openMap() {
