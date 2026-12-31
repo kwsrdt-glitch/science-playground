@@ -42,7 +42,8 @@ details{position:relative}summary{list-style:none;border:1px solid #c6d0da;borde
 <section id="t-open" hidden><div class="bar" style="margin-top:0"><h2>누르면 3시간 동안 열림</h2></div><div id="games"></div></section>
 <section id="t-users" hidden>
   <div class="bar" style="margin-top:0"><h2 id="count">가입한 학생</h2><button id="delsel" class="del">선택 삭제</button><button id="delall" class="del">전체 삭제</button></div>
-  <div class="card scroll"><table><thead><tr><th><input type="checkbox" id="all" aria-label="모두 고르기"></th><th>학번</th><th>이름</th><th>가입</th><th>마지막 로그인</th><th>비밀번호</th></tr></thead><tbody id="users"></tbody></table></div>
+  <p>비밀번호 초기화와 계정 삭제는 <a href="https://dscience.vercel.app/" target="_blank" rel="noopener">홈페이지</a>의 학생 관리에서 한다. 여기서 삭제하면 놀이터 기록만 지워진다.</p>
+  <div class="card scroll"><table><thead><tr><th><input type="checkbox" id="all" aria-label="모두 고르기"></th><th>학번</th><th>이름</th><th>가입</th><th>마지막 로그인</th></tr></thead><tbody id="users"></tbody></table></div>
 </section>
 <section id="t-rec" hidden><div class="rec"><div class="card" id="who"></div><div id="facts"></div></div></section>
 </main>
@@ -106,9 +107,8 @@ function drawUsers(){
   $('count').textContent='가입한 학생 '+S.students.length+'명';
   $('users').replaceChildren(...S.students.map(s=>{
     const c=el('input');c.type='checkbox';c.checked=picked.has(s.id);c.setAttribute('aria-label',s.name+' 고르기');c.onchange=()=>{picked[c.checked?'add':'delete'](s.id);marks()};
-    const pw=s.pw?twice(el('button','초기화'),()=>act('resetPw',{id:s.id},s.name+' 비밀번호 초기화 완료 · 다음 로그인 때 새로 정함')):el('span','초기화됨','tag');
-    return row([c,s.id,s.name,when(s.joined),when(s.seen),pw])}));
-  empty($('users'),6,'아직 가입한 학생 없음');marks();
+    return row([c,s.id,s.name,when(s.joined),when(s.seen)])}));
+  empty($('users'),5,'아직 가입한 학생 없음');marks();
 }
 function marks(){$('delsel').disabled=!picked.size;$('delsel').textContent=picked.size?`선택 삭제 (${picked.size}명)`:'선택 삭제';$('delall').disabled=!S.students.length;$('all').checked=!!S.students.length&&picked.size===S.students.length}
 $('all').onchange=e=>{S.students.forEach(s=>picked[e.target.checked?'add':'delete'](s.id));drawUsers()};

@@ -6,8 +6,11 @@
  * - 새 차시 게임을 추가해도 이 파일은 바꾸지 않아도 된다.
  */
 const OPEN_HOURS = 3;        // 열어 둔 차시가 저절로 닫히는 시간
+// 학생 계정은 홈페이지(dscience)의 Firebase 계정을 쓴다. 아래 두 값은 홈페이지 js/firebase.js 에 공개된 설정이다.
+const FB_KEY = 'AIzaSyAHuPKFSigWyqZT5NVHeutvGhMGmEAL9tc';
+const FB_PROJECT = 'dscience-2f5b8';
 const SHEETS = {
-  학생: ['학번', '이름', '비밀번호', '접속키', '마지막접속', '개별허용', '입장', '가입'],
+  학생: ['학번', '이름', 'uid', '접속키', '마지막접속', '개별허용', '입장', '가입'],
   차시: ['차시', '닫힘시각'],
   진행: ['키', '학번', '차시', '총점', '별', '도전', '시간(초)', '화면이탈', '확인필요', '문장', '자료', '갱신'],
   기록: ['시각', '학번', '이름', '차시', '단계', '결과', '별', '점수', '시간(초)', '화면이탈', '과정'],
@@ -22,7 +25,7 @@ function doPost(e) {
   let out;
   try {
     const q = JSON.parse(e.postData.contents);
-    const f = { login: login_, home: home_, enter: enter_, sync: sync_, rank: rank_, changePw: changePw_ }[q.op];
+    const f = { login: login_, home: home_, enter: enter_, sync: sync_, rank: rank_ }[q.op];
     out = f ? f(q) : { err: 'op' };
   } catch (x) { out = { err: 'server', msg: String(x && x.message || x) }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -52,45 +55,41 @@ function locked_(f) {
 }
 
 // ── 학생 ──
-const hash_ = (salt, pw) => salt + ':' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + pw, Utilities.Charset.UTF_8));
 const student_ = id => rows_('학생').find(r => String(r['학번']) === String(id));
 function auth_(q) {
   const s = student_(q.id);
   return s && q.token && s['접속키'] === q.token ? s : null; // 나중에 접속한 기기만 인정
 }
-// 처음 온 학번은 그 자리에서 가입한다. 장난 가입을 줄이려고 차시가 열려 있을 때만 받는다
-function login_(q) {
-  const id = String(q.id || '').trim(), name = String(q.name || '').replace(/\s/g, ''), pw = String(q.pw || '');
-  if (!id || !name || pw.length < 4) return { err: 'input' };
-  if (!/^\d{4,8}$/.test(id) || !/^[가-힣A-Za-z]{2,10}$/.test(name)) return { err: 'form' };
-  const cache = CacheService.getScriptCache(), key = 'try' + id, tries = Number(cache.get(key)) || 0;
-  if (tries >= 5) return { err: 'wait' };
-  return locked_(() => {
-    let s = student_(id);
-    if (s && String(s['이름']).replace(/\s/g, '') !== name) { cache.put(key, String(tries + 1), 60); return { err: 'who' }; }
-    if (!s && !rows_('차시').some(r => Number(r['닫힘시각']) > Date.now())) return { err: 'nojoin' };
-    if (!s || !s['비밀번호']) { // 가입이나 초기화 뒤 첫 로그인: 한 번 더 확인하고 그 비밀번호로 정한다
-      if (q.pw2 !== pw) return { err: 'new' };
-      s = s || { 학번: id, 이름: name, 가입: new Date() };
-      s['비밀번호'] = newHash_(pw);
-    } else if (!samePw_(s, pw)) { cache.put(key, String(tries + 1), 60); return { err: 'pw' }; }
-    s['접속키'] = Utilities.getUuid(); s['마지막접속'] = new Date();
-    put_('학생', s); cache.remove(key);
-    return Object.assign({ token: s['접속키'], name: s['이름'] }, homeOf_(s));
-  });
+// 구글에 물어 홈페이지 로그인이 진짜인지 확인하고, 그 학생의 프로필을 읽는다
+function account_(idToken) {
+  if (!idToken) return null;
+  const ask = (url, opt) => { const r = UrlFetchApp.fetch(url, Object.assign({ muteHttpExceptions: true }, opt)); return r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; };
+  const who = ask('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FB_KEY, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ idToken: idToken }) });
+  const u = who && who.users && who.users[0];
+  if (!u || u.disabled || !/@dscience\.app$/.test(u.email || '')) return null;
+  const doc = ask('https://firestore.googleapis.com/v1/projects/' + FB_PROJECT + '/databases/(default)/documents/users/' + u.localId, { headers: { Authorization: 'Bearer ' + idToken } });
+  const f = doc && doc.fields;
+  if (!f || !f.name) return null;
+  return { uid: u.localId, name: f.name.stringValue, blocked: !!(f.blocked && f.blocked.booleanValue) };
 }
-const newHash_ = pw => hash_(Utilities.getUuid().slice(0, 8), pw);
-const samePw_ = (s, pw) => hash_(String(s['비밀번호']).split(':')[0], pw) === s['비밀번호'];
-// 학생이 직접 바꾸기: 지금 비밀번호를 알아야 한다
-function changePw_(q) {
+// 처음 온 학생은 학번만 한 번 적는다. 장난 등록을 줄이려고 차시가 열려 있을 때만 받는다
+function login_(q) {
+  const a = account_(q.idToken);
+  if (!a) return { err: 'account' };
+  if (a.blocked) return { err: 'blocked' };
   return locked_(() => {
-    const s = auth_(q); if (!s) return { err: 'token' };
-    const cache = CacheService.getScriptCache(), key = 'try' + s['학번'], tries = Number(cache.get(key)) || 0;
-    if (tries >= 5) return { err: 'wait' };
-    if (!samePw_(s, String(q.pw || ''))) { cache.put(key, String(tries + 1), 60); return { err: 'pw' }; }
-    const next = String(q.newPw || ''); if (next.length < 4) return { err: 'input' };
-    s['비밀번호'] = newHash_(next); put_('학생', s);
-    return { ok: 1 };
+    let s = rows_('학생').find(r => r['uid'] === a.uid);
+    if (!s) {
+      const id = String(q.id || '').trim();
+      if (!id) return { err: 'sid', name: a.name };
+      if (!/^\d{4,8}$/.test(id)) return { err: 'form' };
+      if (student_(id)) return { err: 'who' };
+      if (!rows_('차시').some(r => Number(r['닫힘시각']) > Date.now())) return { err: 'nojoin' };
+      s = { 학번: id, uid: a.uid, 가입: new Date() };
+    }
+    s['이름'] = text_(a.name, 20); s['접속키'] = Utilities.getUuid(); s['마지막접속'] = new Date();
+    put_('학생', s);
+    return Object.assign({ id: String(s['학번']), token: s['접속키'], name: s['이름'] }, homeOf_(s));
   });
 }
 function openUntil_(s, game) {
@@ -186,7 +185,6 @@ function admin(op, a) {
       if (!a.on) rows_('학생').forEach(s => { const m = json_(s['개별허용'], {}); if (m[a.game]) { delete m[a.game]; s['개별허용'] = JSON.stringify(m); put_('학생', s); } });
     }
     const s = a.id && student_(a.id);
-    if (s && op === 'resetPw') { s['비밀번호'] = ''; s['접속키'] = ''; put_('학생', s); CacheService.getScriptCache().remove('try' + a.id); }
     if (s && op === 'allow') { const m = json_(s['개별허용'], {}); if (a.on) m[a.game] = Date.now() + 24 * 3600e3; else delete m[a.game]; s['개별허용'] = JSON.stringify(m); put_('학생', s); }
     // 회원 삭제는 계정과 기록을 함께 지운다
     if (op === 'remove') {
@@ -203,7 +201,7 @@ function adminState_() {
   rows_('차시').forEach(r => { if (Number(r['닫힘시각']) > now) open[r['차시']] = Number(r['닫힘시각']); });
   return JSON.stringify({
     open,
-    students: rows_('학생').map(s => ({ id: String(s['학번']), name: s['이름'], pw: !!s['비밀번호'], allow: json_(s['개별허용'], {}), came: json_(s['입장'], {}), joined: s['가입'] ? new Date(s['가입']).getTime() : 0, seen: s['마지막접속'] ? new Date(s['마지막접속']).getTime() : 0 })).sort((a, b) => a.id < b.id ? -1 : 1),
+    students: rows_('학생').map(s => ({ id: String(s['학번']), name: s['이름'], allow: json_(s['개별허용'], {}), came: json_(s['입장'], {}), joined: s['가입'] ? new Date(s['가입']).getTime() : 0, seen: s['마지막접속'] ? new Date(s['마지막접속']).getTime() : 0 })).sort((a, b) => a.id < b.id ? -1 : 1),
     progress: rows_('진행').map(p => { const d = json_(p['자료'], {}); return { id: String(p['학번']), game: Number(p['차시']), total: p['총점'], stars: p['별'], tries: p['도전'], sec: p['시간(초)'], leave: p['화면이탈'], check: p['확인필요'], facts: p['문장'], stages: d.stages || {}, at: p['갱신'] ? new Date(p['갱신']).getTime() : 0 }; }),
   });
 }

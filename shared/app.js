@@ -8,41 +8,37 @@ let me = null, box = null, game = null, home = { open: {}, score: {} };
 if (ADMIN_URL) $('adm').href = ADMIN_URL;
 
 const ERR = {
-  input: '학번·이름·비밀번호(4자리 이상) 입력', who: '이미 있는 학번 · 이름 확인', form: '학번은 숫자, 이름은 글자로 입력', nojoin: '처음 가입은 수업 시간에만 가능', pw: '비밀번호 오류',
-  wait: '여러 번 틀림 · 1분 뒤 다시', closed: '닫힌 게임', token: '다른 기기에서 로그인됨', offline: '인터넷 연결 확인',
+  account: '홈페이지 로그인 확인 실패 · 다시 로그인', blocked: '사용이 정지된 계정', who: '이미 쓰는 학번 · 선생님께 문의', form: '학번은 숫자 4~8자리', nojoin: '처음 들어오기는 수업 시간에만 가능',
+  closed: '닫힌 게임', token: '다른 기기에서 로그인됨', offline: '인터넷 연결 확인',
 };
+let account = null; // 홈페이지에 로그인한 학생
+const say = t => { $('msg').textContent = t || ''; };
+// 학번을 묻는 화면에서는 아이디·비밀번호 칸을 감춘다
+function loginForm(askSid) { $('nick').hidden = $('spw').hidden = askSid; $('sid').hidden = !askSid; show('login'); }
+// 홈페이지 계정을 놀이터 서버에 알리고 들어간다
+async function join(id) {
+  // 체험판 서버는 구글에 물을 수 없어 이름만 넘긴다
+  const idToken = DEMO ? JSON.stringify({ uid: account.uid, name: String(account.displayName || '학생').replace(/\(.*$/, '') }) : await account.getIdToken();
+  const r = await call('login', { idToken, id });
+  if (r.err === 'sid') { loginForm(true); return say(`${r.name} · 처음 한 번만 학번 입력`); }
+  if (r.err) { loginForm(!!id); return say(ERR[r.err] || '다시 시도'); }
+  me = { id: r.id, token: r.token, name: r.name, uid: account.uid }; store.set('me', me); home = r; say(''); drawHome();
+}
 $('f').onsubmit = async e => {
-  e.preventDefault(); $('go').disabled = true; $('msg').textContent = '';
-  const q = { id: $('sid').value.trim(), name: $('sname').value.trim(), pw: $('spw').value };
-  if (!$('spw2').hidden) q.pw2 = $('spw2').value;
+  e.preventDefault(); $('go').disabled = true; say('');
   try {
-    const r = await call('login', q);
-    if (r.err === 'new') {
-      const again = !$('spw2').hidden && q.pw2; $('spw2').hidden = false; $('spw2').value = ''; $('spw2').focus();
-      $('msg').textContent = again ? '비밀번호 불일치' : '첫 로그인 · 비밀번호 한 번 더';
-    } else if (r.err) $('msg').textContent = ERR[r.err] || '다시 시도';
+    if (!$('sid').hidden) await join($('sid').value.trim());
     else {
-      me = { id: q.id, token: r.token }; me.name = r.name; store.set('me', me); home = r;
-      $('spw').value = $('spw2').value = ''; $('spw2').hidden = true; drawHome();
+      const bad = await teacher.signInStudent($('nick').value, $('spw').value);
+      account = bad ? null : await teacher.student();
+      if (account) { $('spw').value = ''; await join(); } else say(bad || '다시 시도');
     }
-  } catch { $('msg').textContent = '연결 실패 · 와이파이 확인'; }
+  } catch (x) { console.error(x); say('연결 실패 · 와이파이 확인'); }
   $('go').disabled = false;
 };
-$('sid').oninput = () => { $('spw2').hidden = true; };
-function logout(why) { if (me?.teacher) teacher.signOut(); me = null; store.set('me', null); $('msg').textContent = why || ''; show('login'); }
+// 공용 태블릿이라 직접 로그아웃하면 홈페이지 로그인도 함께 푼다. 밀려난 기기(why)는 화면만 돌아간다
+function logout(why) { if (!why) { teacher.signOut(); account = null; } me = null; store.set('me', null); say(why); loginForm(false); }
 $('out').onclick = () => logout();
-$('pwbtn').onclick = () => { $('pwf').reset(); $('pwmsg').textContent = ''; $('pwd').showModal(); };
-$('pwx').onclick = () => $('pwd').close();
-$('pwf').onsubmit = async e => {
-  e.preventDefault(); const [pw, newPw, again] = [...$('pwf').querySelectorAll('input')].map(i => i.value), say = t => { $('pwmsg').textContent = t; };
-  if (newPw !== again) return say('새 비밀번호 불일치');
-  try {
-    const r = await call('changePw', { ...user(), pw, newPw });
-    if (r.err === 'token') { $('pwd').close(); return logout(ERR.token); }
-    if (r.err) return say(ERR[r.err] || '다시 시도');
-    $('pwd').close(); $('note').textContent = '비밀번호 변경 완료';
-  } catch { say('연결 실패 · 와이파이 확인'); }
-};
 // 관리자 로그인: 선생님 구글 계정만. 모든 게임과 단계가 열리고 기록은 남기지 않는다
 $('adm').onclick = async e => {
   e.preventDefault(); $('msg').textContent = '확인 중…';
@@ -56,7 +52,6 @@ const user = () => ({ id: me.id, token: me.token });
 
 function drawHome(note = '') {
   const s = home.score, sum = Object.values(s).reduce((a, x) => a + (Number(x.total) || 0), 0);
-  $('pwbtn').hidden = !!me.teacher;
   $('who').textContent = me.teacher ? '선생님 · 모든 단계 열림' : `${me.id} ${me.name} · 총점 ${sum}점`;
   if (me.teacher) { const a = document.createElement('a'); a.href = ADMIN_URL || 'admin.html'; a.textContent = '관리 화면'; $('who').append(' · ', a); }
   $('grid').replaceChildren(...GAMES.map(g => {
@@ -133,5 +128,11 @@ addEventListener('online', () => box?.send(true));
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
 
-me = store.get('me', null);
-if (me) { show('home'); refresh(); } else show('login');
+// 홈페이지에 로그인되어 있으면 바로 들어간다
+(async () => {
+  const saved = store.get('me', null);
+  account = await teacher.student();
+  if (!account) { store.set('me', null); return loginForm(false); }
+  if (saved && saved.uid === account.uid) { me = saved; show('home'); return refresh(); }
+  try { await join(); } catch (x) { console.error(x); loginForm(false); say('연결 실패 · 와이파이 확인'); }
+})();

@@ -17,29 +17,21 @@
 <main id="login" class="page">
   <form id="f" autocomplete="off">
     <h1>과학 놀이터</h1>
-    <input id="sid" inputmode="numeric" placeholder="학번" aria-label="학번" maxlength="20" required>
-    <input id="sname" placeholder="이름" aria-label="이름" maxlength="20" required>
-    <input id="spw" type="password" placeholder="비밀번호 (4자리 이상)" aria-label="비밀번호" minlength="4" maxlength="30" required>
-    <input id="spw2" type="password" placeholder="비밀번호 한 번 더" aria-label="비밀번호 한 번 더" maxlength="30" hidden>
+    <input id="nick" placeholder="아이디" aria-label="아이디" maxlength="20" autocapitalize="off">
+    <input id="spw" type="password" placeholder="비밀번호" aria-label="비밀번호" maxlength="30">
+    <input id="sid" inputmode="numeric" placeholder="학번" aria-label="학번" maxlength="8" hidden>
     <p id="msg" role="status"></p>
     <button id="go">들어가기</button>
+    <a id="join" href="/">홈페이지 계정 사용 · 회원가입은 홈페이지에서</a>
     <a id="adm" href="admin.html">관리자 로그인</a>
   </form>
 </main>
 <main id="home" class="page" hidden>
-  <header><strong>과학 놀이터</strong><span id="who"></span><button id="pwbtn" class="link">비밀번호 변경</button><button id="out" class="link">로그아웃</button></header>
+  <header><strong>과학 놀이터</strong><span id="who"></span><button id="out" class="link">로그아웃</button></header>
   <div id="grid"></div>
   <p id="note" role="status"></p>
 </main>
 <main id="game" hidden></main>
-<dialog id="pwd"><form id="pwf">
-  <h2>비밀번호 변경</h2>
-  <input type="password" placeholder="지금 비밀번호" aria-label="지금 비밀번호" minlength="4" maxlength="30" required>
-  <input type="password" placeholder="새 비밀번호 (4자리 이상)" aria-label="새 비밀번호" minlength="4" maxlength="30" required>
-  <input type="password" placeholder="새 비밀번호 한 번 더" aria-label="새 비밀번호 한 번 더" minlength="4" maxlength="30" required>
-  <p id="pwmsg" role="status"></p>
-  <div><button type="button" id="pwx">취소</button><button>바꾸기</button></div>
-</form></dialog>
 <div id="turn">태블릿 가로로</div>
 <script type="module" src="shared/app.js"></script>
 </body>
