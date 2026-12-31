@@ -12,7 +12,7 @@ export async function isTeacher() {
   } catch { return false; }
 }
 export async function signIn() {
-  const s = await site.catch(() => { throw new Error('홈페이지 주소(dscience.vercel.app/science-playground)에서만 가능'); });
+  const s = await site.catch(e => { throw new Error(`홈페이지 로그인을 불러오지 못함 · 지금 주소 ${location.host} · ${e.message}`); });
   if (!await isTeacher()) await s[0].signInTeacher();
 }
 export async function signOut() { try { await (await site)[0].signOutTeacher(); } catch {} }
