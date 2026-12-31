@@ -48,6 +48,11 @@ $('adm').onclick = async e => {
     $('msg').textContent = ''; drawHome();
   } catch (x) { $('msg').textContent = x.code ? '로그인 취소 · 다시 누르기' : x.message; }
 };
+// 전체화면: 저절로 바뀌지 않고 아이콘을 누를 때만. 켜면 가로로 고정한다
+const fsIcon = () => { const on = !!document.fullscreenElement; $('fs').querySelector('path').setAttribute('d', on ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M15 4h5v5M4 15v5h5M20 15v5h-5'); $('fs').setAttribute('aria-label', on ? '전체화면 끄기' : '전체화면'); };
+$('fs').hidden = !document.fullscreenEnabled;
+$('fs').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } } catch {} };
+document.addEventListener('fullscreenchange', fsIcon); fsIcon();
 const user = () => ({ id: me.id, token: me.token });
 
 function drawHome(note = '') {
@@ -81,7 +86,6 @@ setInterval(() => { if (me && !$('home').hidden && !document.hidden && Date.now(
 
 async function enter(g) {
   if (game) return; game = g; $('note').textContent = '여는 중…';
-  try { if (matchMedia('(pointer: coarse)').matches) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch {}
   try {
     if (me.teacher) return await play(g, { stages: {}, stats: {} }, () => {}, async () => ({ top: [], me: 0, of: 0 }));
     const u = user(), old = new Box(u, g.no, () => {});

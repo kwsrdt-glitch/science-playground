@@ -39,5 +39,12 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 #grid .key::before{content:"";position:absolute;left:2px;top:-7px;width:6px;height:6px;border:2px solid #a9b4c0;border-bottom:0;border-radius:5px 5px 0 0}
 #note{margin:0;min-height:22px;text-align:center;font-weight:600}
 #game{position:fixed;inset:0;background:#dcebf3;touch-action:none}
+/* 전체화면 아이콘: 화면마다 오른쪽 위, 다른 단추와 겹치지 않는 자리 */
+#fs{position:fixed;top:12px;right:14px;z-index:5;width:44px;height:44px;padding:11px;border-radius:50%;background:#ffffffc8;color:#3a5375}
+#fs svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#home header,#game .map header{padding-right:64px}
+body:has(#home:not([hidden])) #fs{top:18px;right:26px}
+body:has(#game .map) #fs{top:21px;right:26px}
+body:has(#game:not([hidden])):not(:has(.map)) #fs{top:8px;right:70px}
 #turn{display:none;position:fixed;inset:0;z-index:99;background:#dcebf3;place-items:center;font-size:22px;font-weight:700}
 @media (orientation:portrait) and (max-width:900px){#turn.on{display:grid}}
