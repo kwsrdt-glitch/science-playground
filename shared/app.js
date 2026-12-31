@@ -1,6 +1,7 @@
 import { call, store, Box, DEMO } from './api.js';
 import { ADMIN_URL } from './config.js';
 import { GAMES } from './games.js';
+import * as teacher from './teacher.js';
 const $ = i => document.getElementById(i);
 const show = id => { for (const p of ['login', 'home', 'game']) $(p).hidden = p !== id; $('turn').className = id === 'game' ? 'on' : ''; };
 let me = null, box = null, game = null, home = { open: {}, score: {} };
@@ -28,13 +29,23 @@ $('f').onsubmit = async e => {
   $('go').disabled = false;
 };
 $('sid').oninput = () => { $('spw2').hidden = true; };
-function logout(why) { me = null; store.set('me', null); $('msg').textContent = why || ''; show('login'); }
+function logout(why) { if (me?.teacher) teacher.signOut(); me = null; store.set('me', null); $('msg').textContent = why || ''; show('login'); }
 $('out').onclick = () => logout();
+// 관리자 로그인: 선생님 구글 계정만. 모든 게임과 단계가 열리고 기록은 남기지 않는다
+$('adm').onclick = async e => {
+  e.preventDefault(); $('msg').textContent = '확인 중…';
+  try {
+    await teacher.signIn();
+    me = { id: 'teacher', name: '선생님', teacher: true }; home = { open: Object.fromEntries(GAMES.map(g => [g.no, true])), score: {} };
+    $('msg').textContent = ''; drawHome();
+  } catch (x) { $('msg').textContent = x.code ? '로그인 취소 · 다시 누르기' : x.message; }
+};
 const user = () => ({ id: me.id, token: me.token });
 
 function drawHome(note = '') {
   const s = home.score, sum = Object.values(s).reduce((a, x) => a + (Number(x.total) || 0), 0);
-  $('who').textContent = `${me.id} ${me.name} · 총점 ${sum}점`;
+  $('who').textContent = me.teacher ? '선생님 · 모든 단계 열림' : `${me.id} ${me.name} · 총점 ${sum}점`;
+  if (me.teacher) { const a = document.createElement('a'); a.href = ADMIN_URL || 'admin.html'; a.textContent = '관리 화면'; $('who').append(' · ', a); }
   $('grid').replaceChildren(...GAMES.map(g => {
     const b = document.createElement('button'), on = home.open[g.no] && g.ready, sc = s[g.no];
     const add = (t, x, c) => { const n = document.createElement(t); n.textContent = x; if (c) n.className = c; b.append(n); return n; };
@@ -51,9 +62,10 @@ function drawHome(note = '') {
     if (!on && !home.open[g.no]) { st.className = 'key'; st.setAttribute('aria-label', '잠김'); }
     b.className = `${g.area}${on ? ' open' : ''}`; b.disabled = !on; b.onclick = () => enter(g); return b;
   }));
-  $('note').textContent = note || (DEMO ? '체험판' : ''); show('home');
+  $('note').textContent = note || (DEMO && !me.teacher ? '체험판' : ''); show('home');
 }
 async function refresh(note) {
+  if (me.teacher) return drawHome(note);
   try { const r = await call('home', user()); if (r.err) return logout(ERR[r.err]); home = r; drawHome(note); } catch { drawHome(note || '연결 불안정'); }
 }
 let lastHome = 0;
@@ -63,6 +75,7 @@ async function enter(g) {
   if (game) return; game = g; $('note').textContent = '여는 중…';
   try { if (matchMedia('(pointer: coarse)').matches) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch {}
   try {
+    if (me.teacher) return await play(g, { stages: {}, stats: {} }, () => {}, async () => ({ top: [], me: 0, of: 0 }));
     const u = user(), old = new Box(u, g.no, () => {});
     if (old.q.ev.length) await old.send(true); // 지난번에 못 보낸 기록부터
     old.close();
@@ -71,16 +84,19 @@ async function enter(g) {
     const mine = box = new Box(u, g.no, why => leave(why));
     // 아직 전송되지 않은 기록이 남았으면 화면에도 반영
     const data = { stages: {}, stats: {}, ...r.data }; for (const e of box.q.ev) apply(data, e); if (box.q.ev.length && box.q.stats) data.stats = box.q.stats;
-    const mod = await import(new URL('../' + g.path, import.meta.url));
-    const root = $('game'); root.replaceChildren(); show('game');
-    game.play = await mod.mount(root, {
-      demo: DEMO, teacher: !DEMO && !!r.teacher, seed: me.id, data, store: { get: (k, d) => store.get(`g${g.no}-${me.id}-${k}`, d), set: (k, v) => store.set(`g${g.no}-${me.id}-${k}`, v) },
-      // e: {s 단계, r win|fail|quit|skip, st 별, sc 점수, d 걸린 초, l 화면이탈, sh 과정}
-      record(e, stats, facts) { apply(data, e); data.stats = stats; mine.add(e, { stats, facts }); },
-      rank: async stage => { for (let i = 0; i < 2 && mine.q.ev.length; i++) await mine.send(true); return call('rank', { ...user(), game: g.no, stage }); },
-      exit: () => leave(),
-    });
+    // e: {s 단계, r win|fail|quit|skip, st 별, sc 점수, d 걸린 초, l 화면이탈, sh 과정}
+    await play(g, data, (e, stats, facts) => mine.add(e, { stats, facts }),
+      async stage => { for (let i = 0; i < 2 && mine.q.ev.length; i++) await mine.send(true); return call('rank', { ...user(), game: g.no, stage }); });
   } catch (x) { console.error(x); leave(); $('note').textContent = '연결 실패 · 다시 누르기'; }
+}
+async function play(g, data, send, rank) {
+  const mod = await import(new URL('../' + g.path, import.meta.url));
+  const root = $('game'); root.replaceChildren(); show('game');
+  game.play = await mod.mount(root, {
+    demo: DEMO, teacher: !!me.teacher, seed: me.id, data, rank, exit: () => leave(),
+    store: { get: (k, d) => store.get(`g${g.no}-${me.id}-${k}`, d), set: (k, v) => store.set(`g${g.no}-${me.id}-${k}`, v) },
+    record(e, stats, facts) { apply(data, e); data.stats = stats; send(e, stats, facts); },
+  });
 }
 // 서버의 sync_ 와 같은 규칙
 function apply(d, e) {

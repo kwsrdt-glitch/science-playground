@@ -101,7 +101,10 @@ function book(g,log){
   ]);
 }
 $('xls').onclick=async()=>{const g=+$('pick').value,r=await act('export',{game:g});if(!r)return;const d=new Date(),a=el('a');a.href=URL.createObjectURL(book(g,r.log));a.download=`과학놀이터_${g}차시_${d.getMonth()+1}월${d.getDate()}일.xlsx`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
-act('state');setInterval(()=>{if(!busy&&!document.hidden&&!document.querySelector('[data-sure]'))act('state')},20000);
+function start(){act('state');setInterval(()=>{if(!busy&&!document.hidden&&!document.querySelector('[data-sure]'))act('state')},20000)}
+// 구글 안(진짜 시트)은 구글이 막아 준다. 사이트에서 열면 선생님 구글 로그인을 확인한다
+if(window.google&&google.script)start();
+else{document.querySelector('main').hidden=true;import(new URL('shared/teacher.js',location.href).href).then(async t=>{if(!await t.isTeacher())return location.replace(new URL('./',location.href).href);document.querySelector('main').hidden=false;start()})}
 </script>
 </body>
 </html>

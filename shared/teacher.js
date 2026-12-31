@@ -1,0 +1,18 @@
+// 선생님 확인: 홈페이지(dscience)의 구글 로그인을 그대로 쓴다. 허용 계정은 홈페이지의 js/firebase.js 에 있다.
+// 홈페이지 주소(dscience.vercel.app/science-playground) 밖에서는 파일이 없어 선생님 로그인이 되지 않는다.
+const site = Promise.all([import('/js/auth.js'), import('/js/firebase.js')]);
+site.catch(() => {});
+
+export async function isTeacher() {
+  try {
+    const [, { auth, TEACHER_EMAIL }] = await site;
+    await auth.authStateReady();
+    const u = auth.currentUser;
+    return !!u && u.email === TEACHER_EMAIL && u.emailVerified;
+  } catch { return false; }
+}
+export async function signIn() {
+  const s = await site.catch(() => { throw new Error('홈페이지 주소(dscience.vercel.app/science-playground)에서만 가능'); });
+  if (!await isTeacher()) await s[0].signInTeacher();
+}
+export async function signOut() { try { await (await site)[0].signOutTeacher(); } catch {} }
