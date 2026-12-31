@@ -2,8 +2,8 @@ import { LEVELS } from './levels.js';
 import { Sim, DT, R, ROPE } from './sim.js';
 
 const here = p => new URL(p, import.meta.url).href;
-const NAMES = ['ship', 'ship-scared', 'ship-happy', 'ship-sad', 'ship-landed', 'dizzy', 'fire1', 'fire2', 'dust', 'boom', 'pad', 'pad2', 'padfly', 'flag', 'can', 'crate', 'guest', 'star', 'soil0', 'soil1', 'sky0', 'sky1', 'bit1', 'bit2', 'bit3', 'bit4', 'bit5', 'bit6'];
-const POINTS = [10, 16, 26, 40], EDGE = ['#56526c', '#8c3e28'];
+const NAMES = ['ship', 'ship-scared', 'ship-happy', 'ship-sad', 'ship-landed', 'dizzy', 'fire1', 'fire2', 'dust', 'boom', 'pad', 'pad2', 'padfly', 'flag', 'can', 'crate', 'guest', 'star', 'btn', 'btn2', 'vent', 'door', 'icicle', 'rock', 'iceb', 'soil0', 'soil1', 'soil2', 'soil3', 'sky0', 'sky1', 'sky2', 'sky3', 'bit1', 'bit2', 'bit3', 'bit4', 'bit5', 'bit6'];
+const POINTS = [10, 16, 26, 40], EDGE = ['#56526c', '#8c3e28', '#6ea0b9', '#543e30'];
 const WHY = { fast: '너무 빨랐음', side: '옆으로 밀림', tilt: '기울어짐', rock: '바위에 부딪힘', meteor: '운석에 맞음', icicle: '고드름에 맞음' };
 const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z';
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
@@ -57,19 +57,20 @@ export async function mount(root, ctx) {
   const W = () => (level.size || [2000])[0], H = () => (level.size || [0, 1200])[1];
   addEventListener('resize', fit);
 
-  let sim, started, acc = 0, last = 0, spent, leaves = 0, saved, track, ghost, land, bits, puffs, face, cam, shake, crash, endAt, warn, squash, frameNo, thrust = false;
+  let sim, started, acc = 0, last = 0, spent, leaves = 0, saved, track, ghost, land, bits, puffs, face, cam, shake, crash, endAt, warn, squash, frameNo, thrust = false, doors = [], dry = 0;
 
   // 땅은 단계가 시작될 때 한 번만 그려 두고 계속 쓴다. 부서진 자리도 여기에 그려 넣는다
   function ground() {
     const pad = 400, py = 200, c = el('canvas'); c.width = W() + pad * 2; c.height = H() + py * 2; const k = c.getContext('2d'); k.translate(pad, py);
     const line = (p, fill) => { k.beginPath(); p.forEach(([x, y], i) => i ? k.lineTo(x, y) : k.moveTo(x, y)); k.closePath(); fill(); };
-    k.fillStyle = k.createPattern(img['soil' + level.z], 'repeat'); k.fillRect(-pad, -py, c.width, c.height);
-    k.globalCompositeOperation = 'destination-out'; line(level.open, () => k.fill());
+    k.fillStyle = k.createPattern(img['soil' + level.z], 'repeat'); if (level.open) { k.fillRect(-pad, -py, c.width, c.height); k.globalCompositeOperation = 'destination-out'; line(level.open, () => k.fill()); }
     k.globalCompositeOperation = 'source-over'; k.fillStyle = k.createPattern(img['soil' + level.z], 'repeat');
     for (const r of level.rocks || []) line(r, () => k.fill());
-    k.strokeStyle = EDGE[level.z]; k.lineWidth = 7; k.lineJoin = 'round'; line(level.open, () => k.stroke()); for (const r of level.rocks || []) line(r, () => k.stroke());
+    k.strokeStyle = EDGE[level.z]; k.lineWidth = 7; k.lineJoin = 'round'; if (level.open) line(level.open, () => k.stroke()); for (const r of level.rocks || []) line(r, () => k.stroke());
+    for (const q of level.planets || []) if (!q.w) planet(k, q, 0);
     land = { c, k, pad, py }; for (const w of wrecks()) scar(w);
   }
+  function planet(k, q, turn) { k.save(); k.translate(q.x, q.y); k.rotate(turn); k.beginPath(); k.arc(0, 0, q.r, 0, 7); k.fillStyle = k.createPattern(img.soil3, 'repeat'); k.fill(); k.strokeStyle = EDGE[3]; k.lineWidth = 7; k.stroke(); k.restore(); }
   // 내 잔해: 단계마다 최근 12번까지 남는다(이 기기에만)
   const wrecks = () => ctx.store.get('wreck-' + level.id, []);
   function scar({ x, y, p, hole }) {
@@ -81,9 +82,9 @@ export async function mount(root, ctx) {
 
   function restart() {
     if (sim) save('quit'); if (crash) settle();
-    end?.remove(); end = null; sim = new Sim(level); started = false; saved = false; spent = 0; track = []; ghost = ctx.store.get('ghost-' + level.id, null)?.t; bits = []; puffs = []; face = 'ship'; shake = 0; crash = null; endAt = 0; warn = 0; squash = 0; frameNo = 0; thrust = false; roar(false); release();
+    end?.remove(); end = null; sim = new Sim(level); started = false; saved = false; spent = 0; track = []; ghost = ctx.store.get('ghost-' + level.id, null)?.t; bits = []; puffs = []; face = 'ship'; shake = 0; crash = null; endAt = 0; warn = 0; squash = 0; dry = 0; frameNo = 0; thrust = false; roar(false); release();
     back.textContent = level.no + '단계'; why.hidden = true; fit(); ground(); cam = null;
-    say(sim.on >= 0 ? '분사를 눌러 출발' : level.crate ? '짐 가까이 내려가면 걸림' : '단추를 누르면 시작'); draw(0);
+    doors = (level.doors || []).map(() => 0); say(level.tip || (sim.on >= 0 ? '분사를 눌러 출발' : level.crate ? '짐 가까이 내려가면 걸림' : '단추를 누르면 시작')); draw(0);
   }
   const say = t => { tip.textContent = t; hint.hidden = !t; };
   function begin() {
@@ -130,64 +131,86 @@ export async function mount(root, ctx) {
   }
   function settle() { // 조각이 멈춘 자리를 기억해 다음 도전 때도 보이게
     const S = sim.solids(), hole = sim.hit(crash.x, crash.y, 60, S);
-    for (const b of bits) for (let i = 0; b.n && !b.rest && i < 300; i++) { if (sim.hit(b.x, b.y + 5, 11, S)) b.rest = true; else b.y += 5; }
+    for (const b of bits) for (let i = 0; b.n && !b.rest && i < 300; i++) { const [gx, gy] = sim.grav(b.x, b.y), m = Math.hypot(gx, gy) || 1; if (sim.hit(b.x + gx / m * 5, b.y + gy / m * 5, 11, S)) b.rest = true; else { b.x += gx / m * 5; b.y += gy / m * 5; } }
+    if (level.planets?.some(q => q.w)) bits = bits.filter(b => level.planets.every(q => !q.w || Math.hypot(b.x - q.x, b.y - q.y) > q.r + 30));
     const p = bits.filter(b => b.n && b.rest).map(b => [b.n, Math.round(b.x), Math.round(b.y), +b.a.toFixed(2)]);
     ctx.store.set('wreck-' + level.id, [...wrecks(), { x: Math.round(crash.x + clamp(sim.vx, -1, 1) * 10), y: Math.round(crash.y + 42), p, hole }].slice(-12));
   }
 
   function tick() { // 1/60초
     frameNo++;
-    if (crash) { crash.t += DT; for (const b of bits) if (!b.rest) { b.vy += 520 * DT; const x = b.x + b.vx * DT, y = b.y + b.vy * DT, r = b.n ? 11 : 30;
-      if (sim.hit(x, y, r, bits.S ||= sim.solids()) ) { if (Math.abs(b.vy) < 90) b.rest = true; b.vy *= -.38; b.vx *= .6; b.va *= .5; } else { b.x = x; b.y = y; b.a += b.va * DT; } }
+    if (crash) { crash.t += DT; for (const b of bits) if (!b.rest) { const [gx, gy] = sim.grav(b.x, b.y), m = level.open ? 520 / (Math.hypot(gx, gy) || 1) : 2; b.vx += gx * m * DT; b.vy += gy * m * DT; const x = b.x + b.vx * DT, y = b.y + b.vy * DT, r = b.n ? 11 : 30;
+      if (sim.hit(x, y, r, bits.S ||= sim.solids()) ) { if (Math.hypot(b.vx, b.vy) < 95) b.rest = true; b.vy *= -.38; b.vx *= .6; b.va *= .5; } else { b.x = x; b.y = y; b.a += b.va * DT; } }
       if (crash.t > 1.9 && !map) restart(); return; }
     if (!started || endAt) { if (endAt) endAt += DT; return; }
     spent += DT; const auto = ctx.test?.next?.(sim), fire = thrust = (auto ? auto[1] : press('burn')) && sim.fuel > 0; sim.step(auto ? auto[0] : (press('right') ? 1 : 0) - (press('left') ? 1 : 0), fire); roar(fire && sim.on < 0);
     if (frameNo % 6 === 1) track.push([Math.round(sim.x), Math.round(sim.y), +sim.a.toFixed(2)]);
     for (const e of sim.ev.splice(0)) {
       if (e[0] === 'star') { for (let i = 0; i < 6; i++) puff('star', e[1], e[2], 26, .5, { vx: Math.cos(i * 1.05) * 190, vy: Math.sin(i * 1.05) * 190, grow: .3 }); tone(880, 0, .12); tone(1175, .09, .2); }
-      if (e[0] === 'land') { squash = 1; for (const s of [-1, 1]) puff('dust', e[1] + s * 40, e[2] - 14, 70, .6, { vx: s * 90, grow: 1.7 }); tone(150, 0, .16, 'sine', .25); const left = sim.pax.includes(1) ? '' : sim.todo(); if (level.pads[sim.on]?.goal && left) say(left === 'crate' ? '짐부터 옮기기' : '손님부터 태우기'); }
+      if (e[0] === 'land') { squash = 1; for (const s of [-1, 1]) puff('dust', e[1] + Math.cos(sim.a) * s * 40 + Math.sin(sim.a) * 14, e[2] + Math.sin(sim.a) * s * 40 - Math.cos(sim.a) * 14, 70, .6, { vx: Math.cos(sim.a) * s * 90, vy: Math.sin(sim.a) * s * 90, grow: 1.7 }); tone(150, 0, .16, 'sine', .25); const left = sim.pax.includes(1) ? '' : sim.todo(); if (level.pads[sim.on]?.goal && left) say(left === 'crate' ? '짐부터 옮기기' : '손님부터 태우기'); }
       if (e[0] === 'off') say(''); if (e[0] === 'board') { say('손님 탐'); tone(660, 0, .1); tone(880, .1, .12); } if (e[0] === 'leave') tone(988, 0, .2);
       if (e[0] === 'hook') { say(''); tone(420, 0, .1, 'square', .08); } if (e[0] === 'drop') { puff('dust', e[1], e[2] + 14, 100, .6, { grow: 1.5 }); tone(330, 0, .15); tone(495, .12, .2); }
+      if (e[0] === 'can') { tone(520, 0, .1); tone(780, .08, .14); for (let i = 0; i < 5; i++) puff('star', e[1], e[2], 18, .4, { vx: Math.cos(i * 1.26) * 150, vy: Math.sin(i * 1.26) * 150, grow: .3 }); }
+      if (e[0] === 'btn') tone(260, 0, .12, 'square', .1);
+      if (e[0] === 'drip' && frameNo % 6 === 0) puff('dust', e[1], e[2], 40, .5, { vy: -60, grow: 1.8 });
+      if (e[0] === 'melt') { tone(1300, 0, .3, 'sine', .12, 500); for (let i = -2; i <= 2; i++) puff('dust', e[1] + i * 34, e[2], 70, .7, { vy: -50, grow: 1.7 }); }
+      if (e[0] === 'crack') tone(1500, 0, .06, 'square', .05); if (e[0] === 'shatter') { tone(900, 0, .2, 'triangle', .14, 300); for (const s of [-1, 0, 1]) puff('icicle', e[1] + s * 20, e[2], 34, .5, { vx: s * 130, vy: -120, grow: .4 }); }
       if (e[0] === 'win') { endAt = DT; roar(false); [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .11, .22));
         const score = sim.got() * 1000 - spent, old = ctx.store.get('ghost-' + level.id, null); if (!old || score > old.v) ctx.store.set('ghost-' + level.id, { v: score, t: track }); save('win'); }
     }
-    if (sim.dead) return explode();
+    // 연료 없이 멈춰 있거나 떠다니기만 하면 기다리지 않고 끝낸다
+    dry = sim.fuel > 0 ? 0 : dry + DT; if (sim.dead || !sim.win && dry && (sim.on >= 0 ? sim.rest > 2.6 : dry > 14)) return explode();
     // 땅 가까이에서 분사하면 먼지
-    if (fire && frameNo % 5 === 0 && sim.on < 0) { const fx = sim.x - Math.sin(sim.a) * 120, fy = sim.y + Math.cos(sim.a) * 120; if (sim.hit(fx, fy, 6)) puff('dust', fx, fy - 6, 34, .5, { vx: (Math.random() - .5) * 260, grow: 2 }); }
+    if (fire && frameNo % 5 === 0 && sim.on < 0) { const fx = sim.x - Math.sin(sim.a) * 120, fy = sim.y + Math.cos(sim.a) * 120; if (sim.hit(fx, fy, 6) && !(level.ice || []).some((d, i) => sim.ice[i] > 0 && fx > d.x - 20 && fx < d.x + d.w + 20 && fy > d.y - 20 && fy < d.y + d.h + 20)) puff('dust', fx, fy - 6, 34, .5, { vx: (Math.random() - .5) * 260, grow: 2 }); }
     if (sim.fuel < 2 && sim.fuel > 0 && sim.on < 0 && (warn -= DT) < 0) { warn = .5; tone(990, 0, .07, 'square', .06); }
   }
 
   // 가장 가까운 착륙장과 내릴 때 견딜 빠르기인지
-  const near = () => { let b = null, m = 1e9; level.pads.forEach((p, i) => { const q = sim.pad(i), d = Math.hypot(q.x - sim.x, q.y - R - sim.y); if (d < m && i !== sim.on) { m = d; b = q; } }); return [b, m]; };
+  const near = () => { let b = null, m = 1e9; level.pads.forEach((p, i) => { const q = sim.pad(i), d = Math.hypot(q.x + Math.sin(q.n) * R - sim.x, q.y - Math.cos(q.n) * R - sim.y); if (d < m && i !== sim.on) { m = d; b = q; } }); return [b, m]; };
   const midX = (x, w) => w > W() ? W() / 2 : clamp(x, w / 2, W() - w / 2); // 화면이 더 넓으면(휴대폰) 가운데에 두고 양옆은 벽
   function draw(dt) {
-    const s = sim, [np, nd] = near(), rel = np ? [s.vx - np.vx, s.vy - np.vy] : [s.vx, s.vy], fast = Math.hypot(...rel);
+    const s = sim, [np, nd] = near(), rel = np ? [s.vx - np.vx, s.vy - np.vy] : [s.vx, s.vy], fast = Math.hypot(...rel), nn = np?.n || 0, sink = rel[1] * Math.cos(nn) - rel[0] * Math.sin(nn), slip = Math.abs(rel[0] * Math.cos(nn) + rel[1] * Math.sin(nn)), lean = Math.abs(Math.atan2(Math.sin(s.a - nn), Math.cos(s.a - nn)));
     // 착륙장에 다가가면 화면이 서서히 커진다
     const zoom = started && !crash && s.on < 0 && nd < 330 ? 1.32 : endAt ? 1.4 : 1, k0 = base * zoom; cam ||= { x: s.x, y: s.y, k: base }; const e = 1 - Math.exp(-dt * 3);
-    cam.k += (k0 - cam.k) * e; const w = vw / cam.k, h = vh / cam.k, tx = midX(s.x + clamp(s.vx, -250, 250) * .5, w), ty = zoom > 1 ? clamp(s.y + 40, h / 2, H() + 120 - h / 2) : clamp(s.y, h / 2, Math.max(h / 2, H() - h / 2)); const f = started ? 1 - Math.exp(-dt * 5) : 1;
+    cam.k += (k0 - cam.k) * e; const w = vw / cam.k, h = vh / cam.k, tx = midX(s.x + clamp(s.vx, -250, 250) * .5, w), ty = zoom > 1 || H() > 1300 ? clamp(s.y + 40 + (H() > 1300 ? clamp(s.vy, -300, 400) * .7 : 0), h / 2, H() + 170 - h / 2) : clamp(s.y + 40, h / 2, H() + 170 - h / 2); const f = started ? 1 - Math.exp(-dt * 5) : 1;
     cam.x += (tx - cam.x) * f; cam.y += (ty - cam.y) * f; shake = Math.max(0, shake - dt * 2.4); const jx = shake * shake * (Math.random() - .5) * 40, jy = shake * shake * (Math.random() - .5) * 40;
     const X = midX(cam.x, w) - w / 2 + jx, Y = cam.y - h / 2 + jy, q = cam.k * ratio;
     g.setTransform(ratio, 0, 0, ratio, 0, 0); const sky = img['sky' + level.z], sk = Math.max(vw * 1.12 / sky.width, vh / sky.height); g.drawImage(sky, -(sky.width * sk - vw) * clamp(X / Math.max(1, W() - w), 0, 1), vh - sky.height * sk, sky.width * sk, sky.height * sk);
     g.setTransform(q, 0, 0, q, -X * q, -Y * q);
     const cx = clamp(X + land.pad, 0, land.c.width - 1), cy = clamp(Y + land.py, 0, land.c.height - 1), cw = Math.min(w, land.c.width - cx), ch = Math.min(h, land.c.height - cy); g.drawImage(land.c, cx, cy, cw, ch, cx - land.pad, cy - land.py, cw, ch);
     const T = performance.now() / 1000;
-    level.pads.forEach((p, i) => { const o = s.pad(i), n = p.mv ? 'padfly' : p.w < 150 ? 'pad2' : 'pad', im = img[n], ph = p.w * im.height / im.width * (p.mv ? .8 : 1), pw = p.mv ? p.w * 1.25 : p.w; g.drawImage(im, o.x - pw / 2, o.y - (p.mv ? ph * .1 : 2), pw, p.mv ? pw * im.height / im.width : ph);
-      if (p.goal) { const ok = !s.todo(); g.globalAlpha = ok ? 1 : .35; stamp(g, 'flag', o.x + p.w * .42, o.y - 38, 66); g.globalAlpha = 1; }
+    for (const z of level.flip || []) { g.fillStyle = '#7a5ce033'; g.fillRect(z.x, z.y, z.w, z.h); g.strokeStyle = '#ffffff70'; g.lineWidth = 7; g.lineCap = g.lineJoin = 'round'; g.beginPath(); for (let x = z.x + 100; x < z.x + z.w - 40; x += 210) for (let y = 0; y < z.h; y += 200) { const v = z.y + 30 + (y - T * 70 % 200 + 200) % (z.h - 60); g.moveTo(x - 20, v + 18); g.lineTo(x, v); g.lineTo(x + 20, v + 18); } g.stroke(); }
+    for (const z of level.wind || []) { g.strokeStyle = '#ffffffb0'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); const up = !!z.ay, L = up ? z.h : z.w, C = up ? z.w : z.h; for (let i = 0; i < C / 44; i++) { const c = 22 + i * 44, d = (T * 330 + i * 977) % L, a = Math.min(90, L - d); const [x, y] = up ? [z.x + c, z.ay < 0 ? z.y + z.h - d : z.y + d] : [z.ax < 0 ? z.x + z.w - d : z.x + d, z.y + c]; g.moveTo(x, y); up ? g.lineTo(x, y + (z.ay < 0 ? -a : a)) : g.lineTo(x + (z.ax < 0 ? -a : a), y); } g.stroke(); }
+    for (const q of level.planets || []) if (q.w) planet(g, q, q.w * s.t);
+    for (const [x, y] of level.vents || []) stamp(g, 'vent', x, y - 50, 150);
+    level.pads.forEach((p, i) => { const o = s.pad(i); g.save(); g.translate(o.x, o.y); g.rotate(o.n);
+      if (p.btn != null) { const on = s.latch[p.btn], im = img[on ? 'btn2' : 'btn'], h = 122 * im.height / im.width; g.drawImage(im, -61, 4 - (on ? 14 : 22), 122, h); }
+      else { const n = p.mv ? 'padfly' : p.w < 150 ? 'pad2' : 'pad', im = img[n], ph = p.w * im.height / im.width, pw = p.mv ? p.w * 1.25 : p.w; g.drawImage(im, -pw / 2, p.mv ? -ph * .08 : -2, pw, p.mv ? pw * im.height / im.width : ph);
+        if (p.ice) { g.save(); g.beginPath(); g.roundRect(-p.w / 2 + 4, -7, p.w - 8, 15, 7); g.clip(); g.drawImage(img.iceb, -p.w / 2, -30, p.w, 60); g.restore(); } }
+      if (p.goal) { g.globalAlpha = s.todo() ? .35 : 1; stamp(g, 'flag', p.w * .42, -38, 66); g.globalAlpha = 1; }
       // 별이 달린 위험한 착륙장: 여기에 내리면 별 하나 더
-      if (p.star) stamp(g, 'star', o.x, o.y + 22, 46 + Math.sin(T * 4) * 4); });
-    (level.pax || []).forEach(([from, to], i) => { const st = s.pax[i]; if (st === 1) return; if (st === 0) { const o = s.pad(from); stamp(g, 'guest', o.x - 52, o.y - 38 - Math.abs(Math.sin(T * 5)) * 5, 62); } else if (s.on >= 0) { const o = s.pad(s.on); stamp(g, 'guest', o.x - level.pads[s.on].w / 2 - 6, o.y - 38 - Math.abs(Math.sin(T * 9)) * 16, 62); } });
-    if (level.drop) { const [x, y, dw] = level.drop; g.fillStyle = '#f7bd45'; g.beginPath(); g.roundRect(x - dw / 2, y - 3, dw, 13, 6); g.fill(); if (s.cr.s !== 'done') stamp(g, 'crate', x, y - 50 + Math.sin(T * 3) * 5, 76, 0, .32); }
+      if (p.star) stamp(g, 'star', 0, 22, 46 + Math.sin(T * 4) * 4);
+      let k = 0; (level.pax || []).forEach(([from], j) => { if (from === i && s.pax[j] === 0) stamp(g, 'guest', -52, -38 - Math.abs(Math.sin(T * 5)) * 5, 62); else if (s.pax[j] === 2 && s.on === i) stamp(g, 'guest', -p.w / 2 - 6 - 40 * k++, -38 - Math.abs(Math.sin(T * 9 + j)) * 16, 62); });
+      g.restore(); });
+    (level.btn || []).forEach((b, i) => { if (b.hold) { const on = s.btnOn(i), im = img[on ? 'btn2' : 'btn'], h = 150 * im.height / im.width; g.drawImage(im, b.x - 75, b.y - h + 12, 150, h); } });
+    (level.doors || []).forEach((d, i) => { const to = s.btnOn(d.b) ? 1 : 0; if (doors[i] === 1 - to && dt) tone(to ? 200 : 260, 0, .4, 'sawtooth', .07, to ? 320 : 150); doors[i] = to > doors[i] ? Math.min(1, doors[i] + dt * 2.5) : Math.max(to, doors[i] - dt * 2.5);
+      const w = d.w * (1 - doors[i]); if (w < 4) return; const n = Math.max(1, Math.round(d.w / 74)), u = d.w / n; g.save(); g.beginPath(); g.rect(d.x, d.y - 4, d.w, d.h + 8); g.clip(); for (let k = 0; k < n; k++) { g.save(); g.translate(d.x + d.w - w + u * (k + .5), d.y + d.h / 2); g.rotate(Math.PI / 2); g.drawImage(img.door, -d.h / 2 - 2, -u / 2 - 1, d.h + 4, u + 2); g.restore(); } g.restore(); });
+    (level.ice || []).forEach((d, i) => { const m = s.ice[i] / 1.2; if (m <= 0) return; g.save(); g.globalAlpha = .45 + m * .55; const tall = d.h > d.w, x = d.x + (tall ? d.w * (1 - m) * .3 : 0), y = d.y + (tall ? 0 : d.h * (1 - m) * .5), w = tall ? d.w * (.4 + m * .6) : d.w, h = tall ? d.h : d.h * (.5 + m * .5); g.beginPath(); g.roundRect(x, y, w, h, 10); g.clip(); for (let a = 0; a < w; a += 200) for (let b = 0; b < h; b += 200) g.drawImage(img.iceb, x + a, y + b, 200, 200); g.restore(); g.strokeStyle = '#5c9fc4'; g.lineWidth = 6; g.beginPath(); g.roundRect(x, y, w, h, 10); g.stroke(); });
+    for (const q of s.icic) if (q.s < 3) { const j = q.s === 1 ? Math.sin(T * 90) * 4 : 0; g.save(); g.translate(q.x + j, q.y + 34); g.scale(1, -1); g.drawImage(img.icicle, -42, -46, 84, 92); g.restore(); }
+    (level.meteors || []).forEach((m, i) => { const [x, y] = s.meteor(i); g.strokeStyle = '#ffffff38'; g.lineWidth = 4; g.setLineDash([4, 16]); g.lineCap = 'round'; g.beginPath(); if (m.orb) g.arc(m.x, m.y, m.orb, 0, 7); else { g.moveTo(m.x, m.y - m.dy); g.lineTo(m.x, m.y + m.dy); } g.stroke(); g.setLineDash([]); stamp(g, 'rock', x, y, m.r * 2 + 6, T * .6 * (i % 2 ? -1 : 1)); });
+    (level.cans || []).forEach(([x, y, f], i) => { if (!s.cans[i]) stamp(g, 'can', x, y + Math.sin(T * 2.4 + i) * 5, f > 3 ? 74 : 48); });
+    if (level.drop) { const [x, y, dw] = level.drop; if (!level.btn) { g.fillStyle = '#f7bd45'; g.beginPath(); g.roundRect(x - dw / 2, y - 3, dw, 13, 6); g.fill(); } if (s.cr.s !== 'done') stamp(g, 'crate', x, y - 50 + Math.sin(T * 3) * 5, 76, 0, .32); }
     level.stars.forEach(([x, y], i) => { if (!s.stars[i]) stamp(g, 'star', x, y + Math.sin(T * 2.6 + i) * 5, 62); });
     if (ghost && started && !endAt && !crash) { const n = spent * 10, a = ghost[Math.min(ghost.length - 1, n | 0)], b = ghost[Math.min(ghost.length - 1, (n | 0) + 1)], z = n % 1; ship('ship', a[0] + (b[0] - a[0]) * z, a[1] + (b[1] - a[1]) * z, a[2], .27); }
     if (s.cr) { const c = s.cr; if (c.s === 'hook') { g.strokeStyle = '#4a3b35'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(s.x - Math.sin(s.a) * 34, s.y + Math.cos(s.a) * 34); g.lineTo(c.x, c.y - 50); g.stroke(); } stamp(g, 'crate', c.x, c.y - 18, 76, c.s === 'hook' ? clamp((s.x - c.x) / ROPE, -.6, .6) : 0); }
     for (const p of puffs) { const t = 1 - p.life / p.max; stamp(g, p.n, p.x, p.y, p.w * (1 + (p.grow - 1) * t), 0, Math.min(1, p.life / p.max * 1.6)); }
     if (!crash) {
-      const danger = s.on < 0 && started && nd < 420 && (rel[1] > 118 || Math.abs(rel[0]) > 63 && nd < 200 || Math.abs(s.a) > .3 && nd < 130);
+      const danger = s.on < 0 && started && nd < 420 && (sink > 118 || slip > 63 && nd < 200 || lean > .3 && nd < 130);
       face = endAt ? 'ship-happy' : s.on >= 0 ? 'ship-landed' : s.fuel < 2 ? 'ship-sad' : danger || fast > 330 ? 'ship-scared' : 'ship';
       if (thrust && s.on < 0) { const big = frameNo % 8 < 4, a = s.a, L = 52; g.save(); g.translate(s.x - Math.sin(a) * L, s.y + Math.cos(a) * L); g.rotate(a + Math.PI); const im = img[big ? 'fire2' : 'fire1'], fw = big ? 52 : 44, fh = fw * im.height / im.width * 1.25; g.drawImage(im, -fw / 2, -fh + 8, fw, fh); g.restore(); }
       const dance = endAt ? Math.sin(endAt * 13) * .13 : 0, hop = endAt ? Math.abs(Math.sin(endAt * 6.5)) * 16 : 0; ship(face, s.x, s.y - hop, s.a + dance, 1, 1 - squash * .16);
       // 빠르기 화살표: 초록이면 이대로 내려도 되는 빠르기, 빨강이면 부서진다
-      if (started && s.on < 0 && fast > 14) { const bad = rel[1] > 118 || Math.abs(rel[0]) > 63, a = Math.atan2(rel[1], rel[0]), len = 22 + Math.min(fast, 300) * .32, r0 = 82; g.save(); g.translate(s.x, s.y); g.rotate(a); g.lineCap = g.lineJoin = 'round'; for (const [c, lw] of [['#ffffffd0', 15], [bad ? '#e2452f' : '#35ad63', 8]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(r0, 0); g.lineTo(r0 + len, 0); g.moveTo(r0 + len - 15, -14); g.lineTo(r0 + len, 0); g.lineTo(r0 + len - 15, 14); g.stroke(); } g.restore(); }
+      if (started && s.on < 0 && fast > 14) { const bad = sink > 118 || slip > 63, a = Math.atan2(rel[1], rel[0]), len = 22 + Math.min(fast, 300) * .32, r0 = 82; g.save(); g.translate(s.x, s.y); g.rotate(a); g.lineCap = g.lineJoin = 'round'; for (const [c, lw] of [['#ffffffd0', 15], [bad ? '#e2452f' : '#35ad63', 8]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(r0, 0); g.lineTo(r0 + len, 0); g.moveTo(r0 + len - 15, -14); g.lineTo(r0 + len, 0); g.lineTo(r0 + len - 15, 14); g.stroke(); } g.restore(); }
     }
     for (const b of bits) stamp(g, b.n ? 'bit' + b.n : 'dizzy', b.x, b.y, b.w, b.a);
     const n = endAt ? s.got() : s.stars.filter(Boolean).length; [...hud.children].forEach((x, i) => x.classList.toggle('on', i < n)); const total = level.fuel + (level.cans || []).reduce((a, c) => a + c[2], 0); gauge.style.width = clamp(s.fuel / total * 100, 0, 100) + '%'; fuel.classList.toggle('low', s.fuel < 2);

@@ -42,3 +42,8 @@ export function run(L,o={}){const s=new Sim(L,o.fuel),tr=[[s.x,s.y]],log=[];if(o
   k++;if(!ok||s.dead){log.push('fail@'+k+' '+st);break}}
  if(!s.dead&&s.on>=0&&!s.win)wait(3);
  return{win:s.win,dead:s.dead,t:s.t,used:s.used,left:s.fuel,stars:s.got(),tr,log,s}}
+
+// 운석처럼 때를 기다려야 하는 단계: 기다릴 시간을 차례로 찾는다
+export function greedy(l,o){const plan=l.plan.map(s=>s[0]==='w'?['w',0]:s),W=plan.map((s,i)=>s[0]==='w'?i:-1).filter(i=>i>=0);
+for(let k=0;k<W.length;k++){const end=k+1<W.length?W[k+1]:plan.length;let ok=false;for(let v=0;v<16;v+=.5){plan[W[k]]=['w',v];const r=run(l,{...o,plan:plan.slice(0,end)});if(!r.dead&&!r.log.length&&(end<plan.length||r.win)){ok=true;break}}if(!ok)return{win:false,k}}
+return{...run(l,{...o,plan}),plan}}

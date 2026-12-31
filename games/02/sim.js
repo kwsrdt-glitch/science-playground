@@ -30,21 +30,21 @@ export class Sim{
   if(this.on>=0){const p=this.pad(this.on),P=L.pads[this.on];this.a=p.n;
    if(P.ice){this.offs+=this.slide*DT;if(Math.abs(this.offs)>p.w/2+10){this.vx=this.slide;this.vy=0;this.on=-1;this.x+=Math.sign(this.slide)*4;this.slide=0;return}}
    this.x=p.x+Math.sin(p.n)*R+Math.cos(p.n)*this.offs;this.y=p.y-Math.cos(p.n)*R+Math.sin(p.n)*this.offs;this.vx=p.vx;this.vy=p.vy;this.rest+=DT;
-   if(P.btn!=null)this.latch[P.btn]=true;
+   if(P.btn!=null&&!this.latch[P.btn]){this.latch[P.btn]=true;this.ev.push(['btn',p.x,p.y])}
    (L.pax||[]).forEach((q,i)=>{if(this.rest>.5){if(this.pax[i]===0&&q[0]===this.on&&!this.pax.includes(1)){this.pax[i]=1;this.ev.push(['board'])}else if(this.pax[i]===1&&(q[1]===this.on||q[1]==='goal'&&P.goal)){this.pax[i]=2;this.ev.push(['leave'])}}});
    if(P.goal&&this.rest>(P.ice?2:.7)&&this.pax.every(v=>v===2)&&(!this.cr||this.cr.s==='done')){this.win=true;this.ev.push(['win']);return}
    if(th&&this.rest>.3){this.on=-1;this.rest=0;this.ev.push(['off']);const s=Math.sin(p.n),c=Math.cos(p.n);this.x+=s*3;this.y-=c*3;this.vx+=s*25;this.vy-=c*25}else{this.crateStep();return}}
   this.a+=rot*ROT*DT;let[gx,gy]=this.grav(this.x,this.y);const[wx,wy]=this.wind(this.x,this.y);let ax=gx+wx,ay=gy+wy;
   if(th){ax+=Math.sin(this.a)*T;ay-=Math.cos(this.a)*T;this.fuel-=DT;this.used+=DT;
-   (L.ice||[]).forEach((d,i)=>{if(this.ice[i]>0)for(let k=50;k<230;k+=20){const fx=this.x-Math.sin(this.a)*k,fy=this.y+Math.cos(this.a)*k;if(fx>d.x&&fx<d.x+d.w&&fy>d.y&&fy<d.y+d.h){this.ice[i]-=DT;break}}})}
+   (L.ice||[]).forEach((d,i)=>{if(this.ice[i]>0)for(let k=50;k<230;k+=20){const fx=this.x-Math.sin(this.a)*k,fy=this.y+Math.cos(this.a)*k;if(fx>d.x&&fx<d.x+d.w&&fy>d.y&&fy<d.y+d.h){this.ice[i]-=DT;this.ev.push(this.ice[i]>0?['drip',fx,fy]:['melt',d.x+d.w/2,d.y+d.h/2]);break}}})}
   this.vx+=ax*DT;this.vy+=ay*DT;this.x+=this.vx*DT;this.y+=this.vy*DT;
   // 화면 끝에서는 부서지지 않고 막힌다
-  const W=(L.size||[2000])[0];if(L.open&&L.open[0][1]<0){if(this.y<50){this.y=50;this.vy=Math.max(0,this.vy)}if(this.x<50){this.x=50;this.vx=Math.max(0,this.vx)}if(this.x>W-50){this.x=W-50;this.vx=Math.min(0,this.vx)}}
+  const W=(L.size||[2000])[0];const wide=(L.size||[0,1200])[1];if(!L.open&&this.y>wide-50){this.y=wide-50;this.vy=Math.min(0,this.vy)}if(!L.open||L.open[0][1]<0){if(this.y<50){this.y=50;this.vy=Math.max(0,this.vy)}if(this.x<50){this.x=50;this.vx=Math.max(0,this.vx)}if(this.x>W-50){this.x=W-50;this.vx=Math.min(0,this.vx)}}
   this.crateStep();
   (L.stars||[]).forEach((s,i)=>{if(Math.hypot(s[0]-this.x,s[1]-this.y)<72&&!this.stars[i]){this.stars[i]=true;this.ev.push(['star',s[0],s[1]])}});
   (L.cans||[]).forEach((s,i)=>{if(!this.cans[i]&&Math.hypot(s[0]-this.x,s[1]-this.y)<75){this.cans[i]=true;this.fuel+=s[2];this.ev.push(['can',s[0],s[1]])}});
   (L.meteors||[]).forEach((m,i)=>{const[a,b]=this.meteor(i);if(Math.hypot(a-this.x,b-this.y)<m.r+R-8)this.dead='meteor'});
-  for(const i of this.icic){if(i.s===0&&Math.abs(i.x-this.x)<95&&this.y>i.y){i.s=1;i.t=.45}else if(i.s===1){i.t-=DT;if(i.t<0)i.s=2}else if(i.s===2){i.vy+=420*DT;i.y+=i.vy*DT;if(!inPoly(L.open,i.x,i.y+60))i.s=3}
+  for(const i of this.icic){if(i.s===0&&Math.abs(i.x-this.x)<95&&this.y>i.y){i.s=1;i.t=.45;this.ev.push(['crack',i.x,i.y])}else if(i.s===1){i.t-=DT;if(i.t<0)i.s=2}else if(i.s===2){i.vy+=420*DT;i.y+=i.vy*DT;if(!inPoly(L.open,i.x,i.y+60)){i.s=3;this.ev.push(['shatter',i.x,i.y+50])}}
    if(i.s<3&&Math.abs(i.x-this.x)<R+14&&Math.abs(i.y+35-this.y)<R+30)this.dead='icicle'}
   for(let i=0;i<L.pads.length;i++){const p=this.pad(i),dx=this.x-p.x,dy=this.y-p.y,s=Math.sin(p.n),c=Math.cos(p.n),al=dx*c+dy*s,h=dx*s-dy*c;
    if(Math.abs(al)<p.w/2&&h<R+1&&h>0){const rx=this.vx-p.vx,ry=this.vy-p.vy,vn=rx*s-ry*c,vt=rx*c+ry*s;if(vn>5)continue;let da=Math.atan2(Math.sin(this.a-p.n),Math.cos(this.a-p.n));
