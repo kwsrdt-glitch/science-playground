@@ -1,10 +1,12 @@
 import { LEVELS } from './levels.js';
 import { Sim, DT, R, ROPE } from './sim.js';
+import { helpCard } from '../../shared/help.js';
+import { scenes } from './help.js';
 
 const here = p => new URL(p, import.meta.url).href;
 const NAMES = ['ship', 'ship-scared', 'ship-happy', 'ship-sad', 'ship-landed', 'dizzy', 'fire1', 'fire2', 'dust', 'boom', 'pad', 'pad2', 'padfly', 'flag', 'can', 'crate', 'guest', 'star', 'btn', 'btn2', 'vent', 'door', 'icicle', 'rock', 'iceb', 'soil0', 'soil1', 'soil2', 'soil3', 'sky0', 'sky1', 'sky2', 'sky3', 'bit1', 'bit2', 'bit3', 'bit4', 'bit5', 'bit6'];
 const POINTS = [10, 16, 26, 40], EDGE = ['#56526c', '#8c3e28', '#6ea0b9', '#543e30'];
-const WHY = { fast: '너무 빨리 내려왔다. 닿기 전에 분사해 늦춘다', side: '옆으로 움직이며 닿아 넘어졌다', tilt: '기울어진 채 닿아 넘어졌다', rock: '바위에 부딪혔다', meteor: '운석에 맞았다', icicle: '고드름에 맞았다' };
+const WHY = { fast: '너무 빨리 내려왔어요. 닿기 전에 분사하세요', side: '옆으로 움직이며 닿아서 넘어졌어요', tilt: '기울어진 채 닿아서 넘어졌어요', rock: '바위에 부딪혔어요', meteor: '운석에 맞았어요', icicle: '고드름에 맞았어요' };
 const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z';
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const pic = n => { const i = el('img'); i.src = here(`img/${n}.webp`); i.alt = ''; i.draggable = false; return i; };
@@ -47,9 +49,15 @@ export async function mount(root, ctx) {
     b.onpointermove = e => { if (!held.has(e.pointerId) || k === 'burn') return; const a = pads.left.getBoundingClientRect(), c = pads.right.getBoundingClientRect(), to = e.clientX < (a.right + c.left) / 2 ? 'left' : 'right'; if (held.get(e.pointerId) !== to) { held.set(e.pointerId, to); light(); } };
     b.onpointerup = b.onpointercancel = b.onlostpointercapture = e => { held.delete(e.pointerId); light(); }; b.oncontextmenu = e => e.preventDefault(); }
   const KEY = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'burn', ' ': 'burn' };
-  const down = e => { const k = KEY[e.key]; if (!k || map || end) return; e.preventDefault(); if (e.repeat) return; keys.add(k); light(); begin(); }, up = e => { keys.delete(KEY[e.key]); light(); };
+  const down = e => { const k = KEY[e.key]; if (!k || map || end || card) return; e.preventDefault(); if (e.repeat) return; keys.add(k); light(); begin(); }, up = e => { keys.delete(KEY[e.key]); light(); };
   addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', release);
-  box.append(cv, el('div', 'top', back, speaker), fuel, hud, hint, why, ...PADS.map(([k]) => pads[k])); root.append(box);
+  // 그림 설명: 새로운 것이 처음 나오는 단계에서 한 번. 날다가 물음표를 누르면 처음부터 다시 해서 시간 벌기를 막는다
+  const help = scenes(img), ask = el('button', 'ico q', '?'); let card = null; ask.setAttribute('aria-label', '설명 다시 보기'); ask.hidden = true;
+  const closeHelp = () => { card?.remove(); card = null; };
+  const showHelp = () => { closeHelp(); release(); card = helpCard(box, { ...help[level.no](), onClose: never => { if (never) ctx.store.set('help-' + level.id, 'off'); card = null; } }); };
+  const enterLevel = () => { restart(); if (help[level.no] && ctx.store.get('help-' + level.id, 0) !== 'off') showHelp(); };
+  ask.onclick = () => { if (map || end || crash) return; if (started) restart(); showHelp(); };
+  box.append(cv, el('div', 'top', back, speaker, ask), fuel, hud, hint, why, ...PADS.map(([k]) => pads[k])); root.append(box);
 
   // 저사양 태블릿을 위해 픽셀 수는 1.5배까지만. 세로 1200이 화면에 다 들어오게 맞춘다
   let ratio = 1, base = 1, vw = 1, vh = 1;
@@ -83,12 +91,12 @@ export async function mount(root, ctx) {
   function restart() {
     if (sim) save('quit'); if (crash) settle();
     end?.remove(); end = null; sim = new Sim(level); started = false; saved = false; spent = 0; track = []; ghost = ctx.store.get('ghost-' + level.id, null)?.t; bits = []; puffs = []; face = 'ship'; shake = 0; crash = null; endAt = 0; warn = 0; squash = 0; dry = 0; frameNo = 0; thrust = false; roar(false); release();
-    back.textContent = level.no + '단계'; why.hidden = true; fit(); ground(); cam = null;
+    back.textContent = level.no + '단계'; ask.hidden = !help[level.no]; why.hidden = true; fit(); ground(); cam = null;
     doors = (level.doors || []).map(() => 0); say(level.tip); draw(0);
   }
   const say = t => { tip.textContent = t; hint.hidden = !t; };
   function begin() {
-    if (map || end) return;
+    if (map || end || card) return;
     if (crash) { if (crash.t > .6) restart(); return; }
     if (!started) { started = true; say(''); acc = 0; }
   }
@@ -103,6 +111,7 @@ export async function mount(root, ctx) {
   }
 
   function openMap() {
+    closeHelp(); ask.hidden = true;
     if (sim) save('quit'); if (crash) { settle(); crash = null; } // 부서지는 중에 단계를 고르면 멈춰 버리던 것 started = false; release(); roar(false); map?.remove(); end?.remove(); end = null;
     const info = l => ctx.data.stages[l?.id] || { b: 0, sc: 0, c: 0 }, all = Array.from({ length: 25 }, (_, i) => LEVELS.find(l => l.no === i + 1));
     const next = LEVELS.find(l => !info(l).ok), sum = LEVELS.reduce((a, l) => a + info(l).b, 0), total = LEVELS.reduce((a, l) => a + info(l).sc, 0);
@@ -110,7 +119,7 @@ export async function mount(root, ctx) {
     const cards = all.map((l, i) => {
       const at = LEVELS.indexOf(l), lock = !l || (!ctx.teacher && at > 0 && !info(LEVELS[at - 1]).ok), x = info(l), card = el('button', `k${i / 5 | 0} ${lock ? 'lock' : l === next ? 'next' : ''}`, el('b', '', String(i + 1)));
       if (lock) card.append(el('i', 'key'));
-      else { card.append(el('span', 'st', el('u', '', '★'.repeat(x.b)), '★'.repeat(3 - x.b))); if (x.c) card.append(el('strong', '', `${x.sc}점`), el('small', '', `${x.c}번 도전`)); else card.append(el('small', '', l === next ? '시작' : '도전 전')); card.onclick = () => { level = l; map.remove(); map = null; sim = null; restart(); }; }
+      else { card.append(el('span', 'st', el('u', '', '★'.repeat(x.b)), '★'.repeat(3 - x.b))); if (x.c) card.append(el('strong', '', `${x.sc}점`), el('small', '', `${x.c}번 도전`)); else card.append(el('small', '', l === next ? '시작' : '도전 전')); card.onclick = () => { level = l; map.remove(); map = null; sim = null; enterLevel(); }; }
       card.disabled = lock; card.setAttribute('aria-label', (i + 1) + '단계' + (lock ? ' 잠김' : '')); return card;
     });
     map = el('div', 'map', el('header', '', out, el('b', '', '달 착륙'), el('span', '', `★ ${sum} / 75 · 총 ${Math.min(1000, total)}점`)), el('div', 'cards', ...cards)); box.append(map);
@@ -118,7 +127,7 @@ export async function mount(root, ctx) {
   function finish() {
     const n = sim.got(), stars = el('div', 'stars'); for (let i = 0; i < n; i++) stars.append(el('i', '', '★')); stars.append('★'.repeat(3 - n));
     const next = LEVELS[LEVELS.indexOf(level) + 1], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', '다시'), go = next && el('button', 'main', '다음');
-    out.onclick = () => openMap(); again.onclick = () => restart(); if (go) go.onclick = () => { level = next; sim = null; restart(); };
+    out.onclick = () => openMap(); again.onclick = () => restart(); if (go) go.onclick = () => { level = next; sim = null; enterLevel(); };
     end = el('div', 'end', stars, el('h2', '', '착륙 성공!'), el('p', '', `${POINTS[n]}점`), el('div', 'btns', out, again, ...(go ? [go] : []))); box.append(end); release();
   }
 
@@ -129,7 +138,7 @@ export async function mount(root, ctx) {
     puff('boom', sim.x, sim.y, 210, .55, { grow: 1.5 });
     for (let i = 1; i <= 6; i++) { const a = -Math.PI * (i - .5) / 6; bits.push({ n: i, x: sim.x + Math.cos(a) * 20, y: sim.y + Math.sin(a) * 20, vx: Math.cos(a) * 260 + sim.vx * .3, vy: Math.sin(a) * 260 - 60, a: 0, va: (i % 2 ? 1 : -1) * 6, w: 34 }); }
     bits.push({ n: 0, x: sim.x, y: sim.y - 20, vx: sim.x > W() / 2 ? -90 : 90, vy: -330, a: 0, va: 5, w: 74 });
-    whyText.textContent = sim.fuel <= 0 ? '연료가 다 떨어졌다' : WHY[sim.dead] || '부서졌다'; why.hidden = false; save('fail');
+    whyText.textContent = sim.fuel <= 0 ? '연료가 다 떨어졌어요' : WHY[sim.dead] || '부서졌어요'; why.hidden = false; save('fail');
   }
   function settle() { // 조각이 멈춘 자리를 기억해 다음 도전 때도 보이게
     const S = sim.solids(), hole = sim.hit(crash.x, crash.y, 60, S);
@@ -149,8 +158,8 @@ export async function mount(root, ctx) {
     if (frameNo % 6 === 1) track.push([Math.round(sim.x), Math.round(sim.y), +sim.a.toFixed(2)]);
     for (const e of sim.ev.splice(0)) {
       if (e[0] === 'star') { for (let i = 0; i < 6; i++) puff('star', e[1], e[2], 26, .5, { vx: Math.cos(i * 1.05) * 190, vy: Math.sin(i * 1.05) * 190, grow: .3 }); tone(880, 0, .12); tone(1175, .09, .2); }
-      if (e[0] === 'land') { squash = 1; for (const s of [-1, 1]) puff('dust', e[1] + Math.cos(sim.a) * s * 40 + Math.sin(sim.a) * 14, e[2] + Math.sin(sim.a) * s * 40 - Math.cos(sim.a) * 14, 70, .6, { vx: Math.cos(sim.a) * s * 90, vy: Math.sin(sim.a) * s * 90, grow: 1.7 }); tone(150, 0, .16, 'sine', .25); const left = sim.pax.includes(1) ? '' : sim.todo(); if (level.pads[sim.on]?.goal && left) say(left === 'crate' ? '짐부터 옮겨야 한다' : '손님부터 태워야 한다'); }
-      if (e[0] === 'off') say(''); if (e[0] === 'board') { say('손님이 탔다'); tone(660, 0, .1); tone(880, .1, .12); } if (e[0] === 'leave') tone(988, 0, .2);
+      if (e[0] === 'land') { squash = 1; for (const s of [-1, 1]) puff('dust', e[1] + Math.cos(sim.a) * s * 40 + Math.sin(sim.a) * 14, e[2] + Math.sin(sim.a) * s * 40 - Math.cos(sim.a) * 14, 70, .6, { vx: Math.cos(sim.a) * s * 90, vy: Math.sin(sim.a) * s * 90, grow: 1.7 }); tone(150, 0, .16, 'sine', .25); const left = sim.pax.includes(1) ? '' : sim.todo(); if (level.pads[sim.on]?.goal && left) say(left === 'crate' ? '상자부터 옮기세요' : '손님부터 태우세요'); }
+      if (e[0] === 'off') say(''); if (e[0] === 'board') { say('손님이 탔어요'); tone(660, 0, .1); tone(880, .1, .12); } if (e[0] === 'leave') tone(988, 0, .2);
       if (e[0] === 'hook') { say(''); tone(420, 0, .1, 'square', .08); } if (e[0] === 'drop') { puff('dust', e[1], e[2] + 14, 100, .6, { grow: 1.5 }); tone(330, 0, .15); tone(495, .12, .2); }
       if (e[0] === 'can') { tone(520, 0, .1); tone(780, .08, .14); for (let i = 0; i < 5; i++) puff('star', e[1], e[2], 18, .4, { vx: Math.cos(i * 1.26) * 150, vy: Math.sin(i * 1.26) * 150, grow: .3 }); }
       if (e[0] === 'btn') tone(260, 0, .12, 'square', .1);

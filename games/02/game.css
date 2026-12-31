@@ -26,3 +26,6 @@
   .g2 .hint span::before { width: 6px; height: 6px; margin-right: 6px; vertical-align: 1px; }
   .g2 .why span { font-size: 15px; padding: 6px 16px; }
 }
+/* 물음표: 오른쪽 위에 물음표, 전체화면, 소리 순서 */
+.g2 .top .q { position: absolute; top: 8px; right: 122px; font: 700 24px/1 system-ui; color: #3a5375; padding: 0; }
+.g2 .top .q[hidden] { display: none; }
