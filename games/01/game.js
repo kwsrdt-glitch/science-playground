@@ -33,9 +33,12 @@ export async function mount(root, ctx) {
   let helper = null;
   const ask = el('button', 'ico ask', '?'); ask.setAttribute('aria-label', '설명 보기');
   const closeHelp = () => { helper?.remove(); helper = null; };
-  const showHelp = (i = 0) => { const list = CARDS[level.id]; helper = helpCard(box, { ...list[i], onClose: () => { helper = null; if (list[i + 1]) showHelp(i + 1); else ctx.store.set('help-' + level.id, true); } }); };
+  // 창이 두 장인 단계는 장마다 '다시 보지 않기'를 따로 기억한다
+  const key = i => 'help-' + level.id + (i ? '-' + i : '');
+  const showHelp = list => { const [i, ...rest] = list; helper = helpCard(box, { ...CARDS[level.id][i], onClose: never => { helper = null; if (never) ctx.store.set(key(i), 'off'); if (rest.length) showHelp(rest); } }); };
+  const cardsOf = () => (CARDS[level.id] || []).map((_, i) => i);
   // 도중에 멈춰 놓고 생각하는 꼼수를 막으려고 단계를 처음부터 다시 시작한다
-  ask.onclick = () => { restart(); if (!helper) showHelp(); };
+  ask.onclick = () => { restart(); showHelp(cardsOf()); };
   box.append(cv, el('div', 'top', back, ask, speaker), hud);
   root.append(box);
 
@@ -65,7 +68,7 @@ export async function mount(root, ctx) {
       else {
         const st = el('span', 'st', el('u', '', '★'.repeat(x.b)), '★'.repeat(3 - x.b)); card.append(st);
         if (x.c) card.append(el('strong', '', `${x.sc}점`), el('small', '', `${x.c}번 도전`)); else card.append(el('small', '', i === next ? '시작' : '도전 전'));
-        card.onclick = () => { level = l; map.remove(); map = null; restart(); };
+        card.onclick = () => { level = l; map.remove(); map = null; restart(true); };
       }
       card.disabled = lock; card.setAttribute('aria-label', (i + 1) + '단계' + (lock ? ' 잠김' : '')); return card;
     });
@@ -83,16 +86,17 @@ export async function mount(root, ctx) {
     const line = [num() + '단계', won || ctx.data.stages[level.id]?.ok ? '해결' : '미해결', n + '번', level.problem, level.force, won ? level.how : '', '', '', '', '', '', ''].join(' | ');
     ctx.record({ s: level.id, r: result, st, sc: pts, d: Math.round(spent), l: leaves, sh: `끊기 ${sim.cuts}, 바람 ${sim.moves || 0}, 별 ${sim.got}` }, {}, [line]);
   }
-  function restart() {
+  // enter: 단계에 새로 들어올 때만 설명 창을 띄운다(다시 하기에는 안 띄움)
+  function restart(enter) {
     if (sim) save('quit');
     end?.remove(); end = null; sim = createSim(level); sparks = []; trail = []; endAt = 0; saved = false; spent = 0; leaves = 0; back.textContent = num() + '단계'; box.style.background = theme() ? '#d6e2e7' : '#ecd0a8';
-    closeHelp(); ask.hidden = !CARDS[level.id]; if (!map && CARDS[level.id] && !ctx.store.get('help-' + level.id, false)) showHelp();
+    closeHelp(); ask.hidden = !CARDS[level.id]; const show = enter ? cardsOf().filter(i => ctx.store.get(key(i), 0) !== 'off') : []; if (show.length) showHelp(show);
   }
   function finish() {
     const stars = el('div', 'stars'); for (let i = 0; i < sim.got; i++) stars.append(el('i', '', '★')); stars.append('★'.repeat(3 - sim.got));
     const next = LEVELS[num()], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', '다시'), go = next && el('button', 'main', '다음');
     out.onclick = () => openMap(); again.onclick = () => restart();
-    if (go) go.onclick = () => { level = next; restart(); };
+    if (go) go.onclick = () => { level = next; restart(true); };
     end = el('div', 'end', stars, el('h2', '', '성공!'), el('p', '', tried() > 1 ? `${pts}점 · ${tried()}번째 도전` : `${pts}점`), el('div', 'btns', out, again, ...(go ? [go] : [])));
     [523, 659, 784, 1047].slice(0, sim.got + 1).forEach((f, i) => tone(f, i * .1, .22));
     box.append(end);
