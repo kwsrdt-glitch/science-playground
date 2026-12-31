@@ -40,7 +40,7 @@ export async function mount(root, ctx) {
   const theme = () => (num() - 1) / 5 % 2 | 0;
   const tried = () => ctx.data.stages[level.id]?.c || 0;
 
-  // 단계 고르기. 수업에서는 앞 단계를 깨야 다음이 열린다(체험판은 모두 열림)
+  // 단계 고르기. 앞 단계를 깨야 다음이 열린다
   function openMap() {
     if (sim) save('quit'); saved = true; finger = null;
     map?.remove();
@@ -48,9 +48,9 @@ export async function mount(root, ctx) {
     const next = all.findIndex(l => l && !info(l).ok), sum = LEVELS.reduce((a, l) => a + info(l).b, 0), total = LEVELS.reduce((a, l) => a + info(l).sc, 0);
     const out = el('button', '', '← 나가기'); out.onclick = () => ctx.exit();
     const head = el('header', '', out, el('b', '', '줄 끊기 퍼즐'), el('span', '', `★ ${sum} / 75 · 총 ${Math.min(1000, total)}점`));
-    // 아직 안 만든 단계는 잠김. 수업에서는 앞 단계를 깨야 다음이 열린다(체험판은 모두 열림)
+    // 아직 안 만든 단계는 잠김. 앞 단계를 깨야 다음이 열린다
     const cards = all.map((l, i) => {
-      const lock = !l || (!ctx.demo && i > 0 && !solved(LEVELS[i - 1])), x = info(l);
+      const lock = !l || (i > 0 && !solved(LEVELS[i - 1])), x = info(l);
       const card = el('button', `k${i / 5 | 0} ${lock ? 'lock' : i === next ? 'next' : ''}`, el('b', '', String(i + 1)));
       if (lock) card.append(el('i', 'key'));
       else {
@@ -174,7 +174,7 @@ export async function mount(root, ctx) {
     if (sim.state === 'fail' && sim.time - endAt > 1) restart();
     paint(t);
   }
-  restart(); raf = requestAnimationFrame(frame);
+  restart(); openMap(); raf = requestAnimationFrame(frame);   // 들어오면 단계 고르기부터
 
   return { unmount() { save('quit'); dead = true; cancelAnimationFrame(raf); removeEventListener('resize', fit); document.removeEventListener('visibilitychange', hidden); } };
 }
