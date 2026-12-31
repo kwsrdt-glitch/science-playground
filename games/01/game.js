@@ -50,7 +50,7 @@ export async function mount(root, ctx) {
     const head = el('header', '', out, el('b', '', '줄 끊기 퍼즐'), el('span', '', `★ ${sum} / 75 · 총 ${Math.min(1000, total)}점`));
     // 아직 안 만든 단계는 잠김. 앞 단계를 깨야 다음이 열린다
     const cards = all.map((l, i) => {
-      const lock = !l || (i > 0 && !solved(LEVELS[i - 1])), x = info(l);
+      const lock = !l || (!ctx.teacher && i > 0 && !solved(LEVELS[i - 1])), x = info(l);
       const card = el('button', `k${i / 5 | 0} ${lock ? 'lock' : i === next ? 'next' : ''}`, el('b', '', String(i + 1)));
       if (lock) card.append(el('i', 'key'));
       else {

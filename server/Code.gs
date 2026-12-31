@@ -96,7 +96,7 @@ function enter_(q) {
     if (!isOpen_(s, q.game)) return { err: 'closed' };
     const e = json_(s['입장'], {}); e[q.game] = Date.now(); s['입장'] = JSON.stringify(e); put_('학생', s);
     const p = progress_(s['학번'], q.game);
-    return { data: json_(p && p['자료'], {}) };
+    return { data: json_(p && p['자료'], {}), teacher: isAdmin_() };
   });
 }
 // 단계가 끝날 때마다 모아서 받는다. 같은 기록이 두 번 와도 한 번만 반영한다.

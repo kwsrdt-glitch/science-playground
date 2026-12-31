@@ -74,7 +74,7 @@ async function enter(g) {
     const mod = await import(new URL('../' + g.path, import.meta.url));
     const root = $('game'); root.replaceChildren(); show('game');
     game.play = await mod.mount(root, {
-      demo: DEMO, seed: me.id, data, store: { get: (k, d) => store.get(`g${g.no}-${me.id}-${k}`, d), set: (k, v) => store.set(`g${g.no}-${me.id}-${k}`, v) },
+      demo: DEMO, teacher: !DEMO && !!r.teacher, seed: me.id, data, store: { get: (k, d) => store.get(`g${g.no}-${me.id}-${k}`, d), set: (k, v) => store.set(`g${g.no}-${me.id}-${k}`, v) },
       // e: {s 단계, r win|fail|quit|skip, st 별, sc 점수, d 걸린 초, l 화면이탈, sh 과정}
       record(e, stats, facts) { apply(data, e); data.stats = stats; mine.add(e, { stats, facts }); },
       rank: async stage => { for (let i = 0; i < 2 && mine.q.ev.length; i++) await mine.send(true); return call('rank', { ...user(), game: g.no, stage }); },
