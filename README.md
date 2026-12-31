@@ -26,3 +26,6 @@
 
 ## 점검
 `node tools/check-server.mjs` 저장과 꼼수 규칙, `node tools/check-levels.mjs` 25단계가 풀리는지, 줄이 겹치지 않는지 확인한다(번호를 붙이면 그 단계만). 줄 끊기는 사탕만 먹으면 통과하고 점수는 별 수에 따라 10·16·26·40점이다.
+
+## 배포
+Vercel 프로젝트 science-playground 의 Production Branch 는 `claude/project-thread-8kvss5`. 이 브랜치에 push 하면 배포된다.
