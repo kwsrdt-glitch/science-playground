@@ -5,7 +5,7 @@ if (!document.querySelector('link[data-help]')) { const l = document.createEleme
 const MARK = { o: '○', x: '×', 1: '①', 2: '②' };
 export function helpCard(host, { title, panels, onClose }) {
   const box = document.createElement('div'); box.className = 'help';
-  box.innerHTML = `<div class="help-card" role="dialog" aria-label="설명"><h3>${title}</h3><div class="help-two">${panels.map(p => `<figure class="${p.mark === 'x' ? 'no' : 'ok'}"><div style="background-image:url(${p.sky})"><svg viewBox="0 0 428 360" aria-hidden="true">${p.svg}</svg><b>${MARK[p.mark]}</b></div><figcaption>${p.cap}</figcaption></figure>`).join('')}</div><div class="help-foot"><label><input type="checkbox">다시 보지 않기</label><button type="button">시작</button></div></div>`;
+  box.innerHTML = `<div class="help-card" role="dialog" aria-label="설명"><h3>${title}</h3><div class="help-two">${panels.map(p => `<figure class="${p.mark === 'x' ? 'no' : 'ok'}"><div style="background-image:url(${p.sky})"><svg viewBox="0 0 428 360" aria-hidden="true">${p.svg}</svg><b${p.mark === 'o' || p.mark === 'x' ? '' : ' class="num"'}>${MARK[p.mark]}</b></div><figcaption>${p.cap}</figcaption></figure>`).join('')}</div><div class="help-foot"><label><input type="checkbox">다시 보지 않기</label><button type="button">시작</button></div></div>`;
   const never = box.querySelector('input');
   box.onclick = () => { box.remove(); onClose?.(never.checked); };
   box.querySelector('label').onclick = e => e.stopPropagation();
