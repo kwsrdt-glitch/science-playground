@@ -36,7 +36,7 @@ function solve(sim, settle) {
   const c = sim.candy;
   for (const p of sim.pts) {
     if (!p.w || (p === c && (settle || sim.state === 'win'))) continue;
-    const d = p === c && sim.balloon ? .985 : sim.ropes.some(r=>r.cutAt===undefined) ? .992 : .999, vx = (p.x - p.px) * d, vy = (p.y - p.py) * d;
+    const d = p === c && sim.balloon ? .985 : sim.ropes.some(r=>r.cutAt===undefined) ? sim.level.damp ?? .992 : .999, vx = (p.x - p.px) * d, vy = (p.y - p.py) * d;
     p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + (p === c && sim.balloon ? -LIFT : G) * STEP * STEP;
   }
   if (!settle) for (const b of sim.bands) if (b.on) {          // 당겨 둔 고무줄은 사탕을 밀어 올린다

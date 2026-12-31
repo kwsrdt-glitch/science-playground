@@ -83,7 +83,7 @@ const sw=(on,label,f)=>{const b=el('button',null,'sw');b.type='button';b.setAttr
 const row=cells=>{const tr=el('tr');cells.forEach(x=>{const td=el('td');td.append(x);tr.append(td)});return tr};
 const empty=(body,n,t)=>{if(body.children.length)return;const td=el('td',t,'empty');td.colSpan=n;const tr=el('tr');tr.append(td);body.append(tr)};
 const prog=(id,g)=>S.progress.find(p=>p.id===id&&p.game===g);
-const passed=p=>Object.keys(p&&p.stages||{}).filter(k=>k[0]==='s'&&p.stages[k].ok).length;
+const passed=p=>Object.keys(p&&p.stages||{}).filter(k=>k[0]==='m'&&p.stages[k].ok).length;
 const stat=(id,v,unit)=>$(id).replaceChildren(v+' ',el('i',unit));
 function drawClass(){
   const g=+$('pick').value,u=S.open[g],info=el('div');
@@ -171,7 +171,7 @@ const tries=x=>parseInt(x[2])||0,most=p=>{const a=lines(p).filter(x=>x[1]==='해
 function book(g,log){
   const by=(s,n)=>S.progress.find(p=>p.id===s.id&&p.game===n),ids=['p1','p2','p3','p4'];const used=[...new Set(S.progress.filter(p=>p.game===g).flatMap(p=>Object.keys(p.stages)))].sort((a,b)=>'psb'.indexOf(a[0])-'psb'.indexOf(b[0])||num(a.slice(1))-num(b.slice(1)));
   return xlsx([
-    {name:'학생별 요약',w:[9,10,8,7,9,9,9,9,60,44,44],rows:[['학번','이름','점수','별','통과 단계','도전 횟수','시간(분)','보너스','다룬 힘과 개념','가장 여러 번 시도해 해결한 문제','비교하며 바꾼 것'],...S.students.map(s=>{const p=by(s,g);return p?[s.id,s.name,num(p.total),num(p.stars),Object.keys(p.stages).filter(k=>k[0]==='s'&&p.stages[k].b).length,num(p.tries),Math.round(num(p.sec)/60),(p.stages.bonus||{}).sc||0,brief(p)[1],...most(p)]:[s.id,s.name,'','','','','','','기록 없음','','']})]},
+    {name:'학생별 요약',w:[9,10,8,7,9,9,9,9,60,44,44],rows:[['학번','이름','점수','별','통과 단계','도전 횟수','시간(분)','보너스','다룬 힘과 개념','가장 여러 번 시도해 해결한 문제','비교하며 바꾼 것'],...S.students.map(s=>{const p=by(s,g);return p?[s.id,s.name,num(p.total),num(p.stars),Object.keys(p.stages).filter(k=>k[0]==='m'&&p.stages[k].b).length,num(p.tries),Math.round(num(p.sec)/60),(p.stages.bonus||{}).sc||0,brief(p)[1],...most(p)]:[s.id,s.name,'','','','','','','기록 없음','','']})]},
     {name:'해결 과정',w:[9,10,8,8,20,36,24,42,16,16,40,20],rows:[['학번','이름','단계','결과','시도','문제 상황','관련 힘과 개념','사용한 방법','첫 발','성공한 발','시도하며 바꾼 것','조건'],...S.students.flatMap(s=>lines(by(s,g)).map(x=>[s.id,s.name,...x]))]},
     {name:'단계별',rows:[['학번','이름',...used.map(stage)],...S.students.map(s=>{const p=by(s,g);return[s.id,s.name,...used.map(k=>{const v=p&&p.stages[k];return v?(k[0]==='m'?(v.ok?'★'+v.b:'미통과')+' ('+v.c+'회)':k==='bonus'?v.sc+'점 ('+v.c+'회)':v.ok?'완료':'미통과'):''})]})]},
     {name:'전체 차시 점수',w:[9,10],rows:[['학번','이름','총점',...GAMES.map((t,i)=>(i+1)+'차시')],...S.students.map(s=>{const v=GAMES.map((_,i)=>{const p=by(s,i+1);return p?num(p.total):''});return[s.id,s.name,v.reduce((a,b)=>a+num(b),0),...v]})]},

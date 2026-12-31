@@ -7,9 +7,9 @@ const sol = JSON.parse(await readFile(new URL('solutions.json', import.meta.url)
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 // 줄은 아무 데나 끊을 수 있으므로 자리도 바꿔 본다
 const slice = (s, i, at) => { const l = s.links.filter(l => l.id === i), m = l[Math.floor(l.length * at)], x = (m.a.x + m.b.x) / 2, y = (m.a.y + m.b.y) / 2, dx = m.b.x - m.a.x, dy = m.b.y - m.a.y, d = Math.hypot(dx, dy) || 1; return cut(s, x - dy / d * 5, y + dx / d * 5, x + dy / d * 5, y - dx / d * 5) || cutRope(s, i); };
-const act = (s, [t, i], at) => t === 'cut' ? (at === undefined ? cutRope(s, i) : slice(s, i, at)) : t === 'pop' ? pop(s) : blow(s, i);
+const act = (s, [t, i], at) => t === 'cut' ? (typeof at !== 'number' ? cutRope(s, i) : slice(s, i, at)) : t === 'pop' ? pop(s) : blow(s, i);
 const go = (s, sec) => { for (let n = Math.round(sec / STEP); n-- && s.state === 'play';) step(s); };
-function solve(L, late, at = () => {}) { const s = createSim(L); go(s, 1.5); for (const a of sol[L.id]) { if (s.state !== 'play') break; act(s, a, at()); go(s, 5 + late()); } go(s, 3); return s; }
+function solve(L, late, at = () => {}) { const s = createSim(L); if (!(sol[L.id][0].length > 2)) go(s, 1.5); for (const a of sol[L.id]) { if (s.state !== 'play') break; if (a.length > 2) go(s, a[2] + late() * .08); act(s, a, at(a)); if (a.length < 3) go(s, 5 + late()); } go(s, 3.5); return s; }
 function random(L) {
   const s = createSim(L); go(s, 1);
   for (let k = 0; k < 9 && s.state === 'play'; k++) {

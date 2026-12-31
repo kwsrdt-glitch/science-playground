@@ -63,12 +63,16 @@ export async function mount(root, ctx) {
     map = el('div', 'map', head, el('div', 'cards', ...cards)); box.append(map);
   }
 
+  // 다시 할수록 2점씩 깎이고 절반까지만 내려간다
+  const scoreOf = (st, n) => Math.max(POINTS[st] / 2, POINTS[st] - 2 * (n - 1));
+  let pts = 0;
   // 끊은 판만 기록한다. 중간에 나가거나 다시 하면 '중단'으로 남는다
   function save(result) {
     if (saved || !(sim.cuts || sim.moves)) return; saved = true;
     const won = result === 'win', st = sim.got, n = tried() + 1;
+    pts = won ? scoreOf(st, n) : 0;
     const line = [num() + '단계', won || ctx.data.stages[level.id]?.ok ? '해결' : '미해결', n + '번', level.problem, level.force, won ? level.how : '', '', '', '', '', '', ''].join(' | ');
-    ctx.record({ s: level.id, r: result, st, sc: won ? POINTS[st] : 0, d: Math.round(spent), l: leaves, sh: `끊기 ${sim.cuts}, 바람 ${sim.moves || 0}, 별 ${sim.got}` }, {}, [line]);
+    ctx.record({ s: level.id, r: result, st, sc: pts, d: Math.round(spent), l: leaves, sh: `끊기 ${sim.cuts}, 바람 ${sim.moves || 0}, 별 ${sim.got}` }, {}, [line]);
   }
   function restart() {
     if (sim) save('quit');
@@ -79,7 +83,7 @@ export async function mount(root, ctx) {
     const next = LEVELS[num()], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', '다시'), go = next && el('button', 'main', '다음');
     out.onclick = () => openMap(); again.onclick = () => restart();
     if (go) go.onclick = () => { level = next; restart(); };
-    end = el('div', 'end', stars, el('h2', '', '성공!'), el('p', '', `${POINTS[sim.got]}점`), el('div', 'btns', out, again, ...(go ? [go] : [])));
+    end = el('div', 'end', stars, el('h2', '', '성공!'), el('p', '', tried() > 1 ? `${pts}점 · ${tried()}번째 도전` : `${pts}점`), el('div', 'btns', out, again, ...(go ? [go] : [])));
     [523, 659, 784, 1047].slice(0, sim.got + 1).forEach((f, i) => tone(f, i * .1, .22));
     box.append(end);
   }
@@ -95,6 +99,9 @@ export async function mount(root, ctx) {
 
   const hidden = () => { if (document.hidden) { finger = null; if (sim.state === 'play') leaves++; } else last = 0; };
   document.addEventListener('visibilitychange', hidden);
+  // 새로고침으로 도전 횟수를 안 남기려는 것을 막는다
+  const quit = () => { if (sim) save('quit'); };
+  addEventListener('pagehide', quit);
 
   const draw = (name, x, y, h, turn = 0, sy = 1) => { const i = img[name], w = h * i.width / i.height; g.save(); g.translate(x, y); g.rotate(turn); g.scale(1, sy); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); };
   const peg = (x, y) => draw('pin', x, y + 8, 38);
@@ -176,5 +183,5 @@ export async function mount(root, ctx) {
   }
   restart(); openMap(); raf = requestAnimationFrame(frame);   // 들어오면 단계 고르기부터
 
-  return { unmount() { save('quit'); dead = true; cancelAnimationFrame(raf); removeEventListener('resize', fit); document.removeEventListener('visibilitychange', hidden); } };
+  return { unmount() { save('quit'); dead = true; cancelAnimationFrame(raf); removeEventListener('resize', fit); document.removeEventListener('visibilitychange', hidden); removeEventListener('pagehide', quit); } };
 }
