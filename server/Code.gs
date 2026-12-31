@@ -90,13 +90,15 @@ function homeOf_(s) {
 function home_(q) { const s = auth_(q); return s ? homeOf_(s) : { err: 'token' }; }
 const progress_ = (id, game) => rows_('진행').find(r => r['키'] === id + '|' + game);
 
+// 명단에 이 학번으로 넣은 계정은 선생님용: 모든 단계가 열리고 순위에서 빠진다
+const TEACHER = '99999';
 function enter_(q) {
   return locked_(() => {
     const s = auth_(q); if (!s) return { err: 'token' };
     if (!isOpen_(s, q.game)) return { err: 'closed' };
     const e = json_(s['입장'], {}); e[q.game] = Date.now(); s['입장'] = JSON.stringify(e); put_('학생', s);
     const p = progress_(s['학번'], q.game);
-    return { data: json_(p && p['자료'], {}), teacher: isAdmin_() };
+    return { data: json_(p && p['자료'], {}), teacher: String(s['학번']) === TEACHER };
   });
 }
 // 단계가 끝날 때마다 모아서 받는다. 같은 기록이 두 번 와도 한 번만 반영한다.
@@ -139,7 +141,7 @@ function rank_(q) {
   const s = auth_(q); if (!s) return { err: 'token' };
   const names = {}; rows_('학생').forEach(r => { names[r['학번']] = r['이름']; });
   const list = rows_('진행').filter(r => Number(r['차시']) === Number(q.game))
-    .map(r => ({ id: String(r['학번']), v: (json_(r['자료'], {}).stages || {})[q.stage] })).filter(x => x.v && x.v.c)
+    .map(r => ({ id: String(r['학번']), v: (json_(r['자료'], {}).stages || {})[q.stage] })).filter(x => x.id !== TEACHER && x.v && x.v.c)
     .map(x => ({ id: x.id, name: names[x.id], v: x.v.sc })).sort((a, b) => b.v - a.v);
   const at = list.findIndex(x => x.id === String(s['학번'])), place = i => list.findIndex(x => x.v === list[i].v) + 1;
   return { top: list.slice(0, 5).map((x, i) => ({ place: place(i), name: x.name, v: x.v })), me: at < 0 ? 0 : place(at), of: list.length };
