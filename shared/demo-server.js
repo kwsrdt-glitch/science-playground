@@ -1,5 +1,5 @@
 // 체험판: 진짜 서버 코드(server/Code.gs)를 브라우저 안의 가짜 구글 시트 위에서 그대로 돌린다.
-const KEY = 'pg-demo-sheets';
+const KEY = 'pg-demo-sheets-2';
 export async function demoServer(load, anyone) {
   const src = await load();
   let db = {}; try { db = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}

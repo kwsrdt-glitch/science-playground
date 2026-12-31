@@ -1,11 +1,13 @@
 // 줄은 작은 마디를 이어 만든다(벌렛 방식). 화면과 검사(node)가 같이 쓴다.
-import { W, H } from './levels.js';
 export const STEP = 1 / 120;
 const G = 1800, SEG = 16, ITER = 30, R = 27, LIFT = 800, KBAND = 170;
 const point = (x, y, w) => ({ x, y, px: x, py: y, w });   // w: 무게의 역수(0이면 고정)
 
+// 상자 안쪽만 놀이판이다. 벗어나면 실패
+export const BOX = [108, 55, 1172, 735];
 // 단계: candy [x,y], ropes [{pin, len?}], balloon(처음부터 달림), bubbles [[x,y]], bands [{a, b, held?}],
 //       spikes [[x,y,너비,아래로 향함?]], walls [[x,y,너비,높이]], stars, monster
+//       rings [[x,y,반지름]] 안에 들어오면 줄이 저절로 걸림, winds [{x,y,dir,v,len,h}] 누르면 dir 쪽으로 사탕을 민다
 export function createSim(level) {
   const candy = point(...level.candy, .1);
   const sim = { level, candy, pts: [candy], links: [], ropes: [], state: 'play', time: 0, events: [], cuts: 0, got: 0,
@@ -23,6 +25,8 @@ export function createSim(level) {
       sim.links.push({ a: last, b: p, len: len / n, id }); last = p;
     }
   }
+  sim.rings = (level.rings || []).map(([x, y, r]) => ({ x, y, r, used: false, id: -1 }));
+  sim.winds = (level.winds || []).map(w => ({ ...w, at: -9 }));
   for (let i = 0; i < 240; i++) solve(sim, true);    // 늘어진 줄은 처음부터 처져 있게
   for (const p of sim.pts) { p.px = p.x; p.py = p.y; }
   return sim;
@@ -32,7 +36,7 @@ function solve(sim, settle) {
   const c = sim.candy;
   for (const p of sim.pts) {
     if (!p.w || (p === c && (settle || sim.state === 'win'))) continue;
-    const d = p === c && sim.balloon ? .985 : .999, vx = (p.x - p.px) * d, vy = (p.y - p.py) * d;
+    const d = p === c && sim.balloon ? .985 : sim.ropes.some(r=>r.cutAt===undefined) ? .992 : .999, vx = (p.x - p.px) * d, vy = (p.y - p.py) * d;
     p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + (p === c && sim.balloon ? -LIFT : G) * STEP * STEP;
   }
   if (!settle) for (const b of sim.bands) if (b.on) {          // 당겨 둔 고무줄은 사탕을 밀어 올린다
@@ -90,10 +94,12 @@ export function step(sim) {
   for (const b of sim.bubbles) if (!b.used && Math.hypot(b.x - c.x, b.y - c.y) < 60) {
     b.used = true; sim.balloon = true; c.px = c.x - (c.x - c.px) * .5; c.py = c.y - (c.y - c.py) * .2; sim.events.push({ t: 'ride' });
   }
+  for (const q of sim.rings) if (!q.used && Math.hypot(q.x - c.x, q.y - c.y) < q.r) { q.used = true; q.id = sim.ropes.length; attach(sim, q); sim.events.push({ t: 'ring', x: q.x, y: q.y }); }
+  for (const w of sim.winds) if (sim.time - w.at < .2 && inWind(w, c)) c.px -= w.dir * w.v / 24 * STEP;
   for (const s of sim.stars) if (!s.got && Math.hypot(s.x - c.x, s.y - c.y) < 56) { s.got = true; sim.got++; sim.events.push({ t: 'star', x: s.x, y: s.y }); }
   const spiked = (L.spikes || []).some(([x, y, w, down]) => c.x > x - 10 && c.x < x + w + 10 && (down ? c.y - R < y + 30 && c.y > y - 10 : c.y + R > y - 30 && c.y < y + 10));
   if (L.monster && Math.hypot(L.monster[0] - c.x, L.monster[1] - c.y) < 66) { sim.state = 'win'; sim.balloon = false; sim.events.push({ t: 'eat' }); }
-  else if (spiked || c.y > H + 60 || c.y < -90 || c.x < -60 || c.x > W + 60) { sim.state = 'fail'; sim.events.push({ t: 'miss' }); }
+  else if (spiked || c.x < BOX[0] || c.y < BOX[1] || c.x > BOX[2] || c.y > BOX[3]) { sim.state = 'fail'; sim.events.push({ t: 'miss' }); }
 }
 
 export function cutRope(sim, id) {
@@ -126,4 +132,12 @@ export function cut(sim, x1, y1, x2, y2) {
     if (side(x1, y1, x2, y2, a.x, a.y) !== side(x1, y1, x2, y2, b.x, b.y) && side(a.x, a.y, b.x, b.y, x1, y1) !== side(a.x, a.y, b.x, b.y, x2, y2)) { split(sim, l); return true; }
   }
   return false;
+}
+
+export const inWind = (w, c) => (c.x - w.x) * w.dir > 0 && (c.x - w.x) * w.dir < w.len && Math.abs(c.y - w.y) < w.h;
+export function blow(sim, i) { const w = sim.winds[i]; if (sim.state !== 'play' || sim.time - w.at < .4) return false; w.at = sim.time; sim.moves = (sim.moves || 0) + 1; sim.events.push({ t: 'blow', w }); return true; }
+function attach(sim, q) {
+  const c = sim.candy, n = Math.round(q.r / SEG), id = q.id; let last = point(q.x, q.y, 0); sim.pts.push(last);
+  const rope = { pin: last, seg: q.r / n, pts: [] }; sim.ropes.push(rope);
+  for (let i = 1; i <= n; i++) { const p = i === n ? c : point(q.x + (c.x - q.x) * i / n, q.y + (c.y - q.y) * i / n, 3); if (i < n) sim.pts.push(p); rope.pts.push(p); sim.links.push({ a: last, b: p, len: q.r / n, id }); last = p; }
 }

@@ -8,7 +8,7 @@ const d = await demoServer(load), post = (op, q) => d.post({ op, ...q }), state 
 let t = 0; const ok = (m, f) => { f(); t++; console.log('✓', m); };
 ok('명단에 없으면 못 들어옴', () => assert.equal(post('login', { ...me, id: '99999' }).err, 'who'));
 ok('첫 로그인은 비밀번호를 두 번 확인', () => { assert.equal(post('login', me).err, 'new'); assert.equal(post('login', { ...me, pw2: '9999' }).err, 'new'); assert.ok(post('login', { ...me, pw2: '1234' }).token); });
-ok('비밀번호는 그대로 저장되지 않음', () => assert.ok(!mem['pg-demo-sheets'].includes('"1234"')));
+ok('비밀번호는 그대로 저장되지 않음', () => assert.ok(!mem['pg-demo-sheets-2'].includes('"1234"')));
 const a = post('login', me), b = post('login', me), A = { id: me.id, token: a.token, game: 1 }, B = { ...A, token: b.token };
 ok('두 기기 접속: 나중 기기만 인정', () => { assert.equal(post('enter', A).err, 'token'); assert.ok(post('enter', B).data); });
 const ev = (n, x) => ({ n, s: 'm1', r: 'win', st: 3, sc: 40, d: 20, l: 0, sh: 'n45/70', t: Date.now(), ...x });

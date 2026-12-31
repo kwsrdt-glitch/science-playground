@@ -25,4 +25,4 @@
 `ctx.record({ s: 단계, r: 'win'|'fail'|'quit'|'skip', st: 별 0~3, sc: 점수, d: 초, l: 화면이탈, sh: 과정 }, stats, 정리배열)` (한 줄 = 단계·결과·문제 상황·관련 개념·방법 등을 ' | '로 이은 글)을 단계가 끝날 때 부르면 저장, 점수 합산, 엑셀까지 이어진다. 게임 총점은 1000점이 최고. `{ unmount() }`을 돌려준다.
 
 ## 점검
-`node tools/check-server.mjs` 저장과 꼼수 규칙, `node tools/check-levels.mjs` 25단계가 풀리는지 확인한다. 단계는 `node tools/make-levels.mjs`로 만든다.
+`node tools/check-server.mjs` 저장과 꼼수 규칙, `node tools/check-levels.mjs` 25단계가 풀리는지, 줄이 겹치지 않는지 확인한다(번호를 붙이면 그 단계만). 줄 끊기는 사탕만 먹으면 통과하고 점수는 별 수에 따라 10·16·26·40점이다.

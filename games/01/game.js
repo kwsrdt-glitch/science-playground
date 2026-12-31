@@ -1,8 +1,10 @@
 import { W, H, LEVELS } from './levels.js';
-import { createSim, step, cut, pop, STEP } from './sim.js';
+import { createSim, step, cut, pop, blow, STEP } from './sim.js';
 
 const here = p => new URL(p, import.meta.url).href;
-const NAMES = ['mon-idle', 'mon-open', 'mon-eat', 'mon-happy', 'mon-sad', 'candy', 'pin', 'rope', 'balloon', 'spikes', 'stone'];
+const NAMES = ['mon-idle', 'mon-open', 'mon-eat', 'mon-happy', 'mon-sad', 'mon-white', 'candy', 'star', 'pin', 'pin-ring', 'rope', 'balloon', 'bag', 'bag-flat', 'spikes', 'block', 'box0', 'box1'];
+// 사탕만 먹으면 통과. 점수는 먹은 별 수에 따라(25단계 × 40점 = 1000점)
+const POINTS = [10, 16, 26, 40];
 const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z';
 const starSvg = () => `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg>`;
 const starRow = cls => { const r = el('div', cls); for (let i = 0; i < 3; i++) { const x = el('i'); x.innerHTML = starSvg(); r.append(x); } return r; };
@@ -10,7 +12,7 @@ const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (c
 
 export async function mount(root, ctx) {
   if (!document.querySelector('link[data-g1]')) { const l = el('link'); l.rel = 'stylesheet'; l.href = here('game.css'); l.dataset.g1 = 1; document.head.append(l); }
-  const img = {}, star = new Path2D(STAR);
+  const img = {};
   await Promise.all(NAMES.map(n => new Promise(ok => { const i = img[n] = new Image(); i.onload = i.onerror = ok; i.src = here(`img/${n}.webp`); })));
 
   const num = () => LEVELS.indexOf(level) + 1, solved = l => !!ctx.data.stages[l.id]?.ok;
@@ -35,6 +37,7 @@ export async function mount(root, ctx) {
   addEventListener('resize', fit); fit();
 
   let idle = 0, sim, sparks, trail, endAt, end, saved, spent, leaves, last = 0, acc = 0, raf, dead = false;
+  const theme = () => (num() - 1) / 5 % 2 | 0;
   const tried = () => ctx.data.stages[level.id]?.c || 0;
 
   // 단계 고르기. 수업에서는 앞 단계를 깨야 다음이 열린다(체험판은 모두 열림)
@@ -62,68 +65,82 @@ export async function mount(root, ctx) {
 
   // 끊은 판만 기록한다. 중간에 나가거나 다시 하면 '중단'으로 남는다
   function save(result) {
-    if (saved || !sim.cuts) return; saved = true;
+    if (saved || !(sim.cuts || sim.moves)) return; saved = true;
     const won = result === 'win', st = sim.got, n = tried() + 1;
     const line = [num() + '단계', won || ctx.data.stages[level.id]?.ok ? '해결' : '미해결', n + '번', level.problem, level.force, won ? level.how : '', '', '', '', '', '', ''].join(' | ');
-    ctx.record({ s: level.id, r: result, st, sc: won ? 4 + st * 12 : 0, d: Math.round(spent), l: leaves, sh: `끊기 ${sim.cuts}, 별 ${sim.got}` }, {}, [line]);
+    ctx.record({ s: level.id, r: result, st, sc: won ? POINTS[st] : 0, d: Math.round(spent), l: leaves, sh: `끊기 ${sim.cuts}, 바람 ${sim.moves || 0}, 별 ${sim.got}` }, {}, [line]);
   }
   function restart() {
     if (sim) save('quit');
-    end?.remove(); end = null; sim = createSim(level); sparks = []; trail = []; endAt = 0; saved = false; spent = 0; leaves = 0; back.textContent = num() + '단계'; tip.textContent = level.hint || ''; hint.hidden = !level.hint || tried() > 0;
+    end?.remove(); end = null; sim = createSim(level); sparks = []; trail = []; endAt = 0; saved = false; spent = 0; leaves = 0; back.textContent = num() + '단계'; box.style.background = theme() ? '#d6e2e7' : '#ecd0a8'; tip.textContent = level.hint || ''; hint.hidden = !level.hint || tried() > 0;
   }
   function finish() {
-    const all = sim.got === 3, stars = el('div', 'stars'); for (let i = 0; i < sim.got; i++) stars.append(el('i', '', '★')); stars.append('★'.repeat(3 - sim.got));
-    const next = all && LEVELS[num()], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', '다시'), go = next && el('button', 'main', '다음');
+    const stars = el('div', 'stars'); for (let i = 0; i < sim.got; i++) stars.append(el('i', '', '★')); stars.append('★'.repeat(3 - sim.got));
+    const next = LEVELS[num()], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', '다시'), go = next && el('button', 'main', '다음');
     out.onclick = () => openMap(); again.onclick = () => restart();
     if (go) go.onclick = () => { level = next; restart(); };
-    end = el('div', 'end', stars, el('h2', '', all ? '성공!' : '별 3개를 모두 먹어야 통과'), el('div', 'btns', out, again, ...(go ? [go] : [])));
-    if (all) [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .1, .22));
+    end = el('div', 'end', stars, el('h2', '', '성공!'), el('p', '', `${POINTS[sim.got]}점`), el('div', 'btns', out, again, ...(go ? [go] : [])));
+    [523, 659, 784, 1047].slice(0, sim.got + 1).forEach((f, i) => tone(f, i * .1, .22));
     box.append(end);
   }
 
   // 손가락으로 긋기
   const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; };
   let finger = null;
+  const tap = (x, y) => { const i = sim.winds.findIndex(w => Math.hypot(w.x - x, w.y - y) < 80); if (i >= 0 ? blow(sim, i) : pop(sim, x, y)) hint.hidden = true; };
   cv.onpointerdown = e => { finger = { id: e.pointerId, p: at(e), from: at(e) }; cv.setPointerCapture(e.pointerId); };
   cv.onpointermove = e => { if (finger?.id !== e.pointerId) return; const p = at(e); trail.push([...finger.p, ...p, performance.now()]); if (cut(sim, ...finger.p, ...p)) hint.hidden = true; finger.p = p; };
-  cv.onpointerup = e => { if (finger?.id === e.pointerId && !map) { const p = at(e); if (Math.hypot(p[0] - finger.from[0], p[1] - finger.from[1]) < 24) pop(sim, ...p); } finger = null; };
+  cv.onpointerup = e => { if (finger?.id === e.pointerId && !map) { const p = at(e); if (Math.hypot(p[0] - finger.from[0], p[1] - finger.from[1]) < 24) tap(...p); } finger = null; };
   cv.onpointercancel = () => finger = null;
 
   const hidden = () => { if (document.hidden) { finger = null; if (sim.state === 'play') leaves++; } else last = 0; };
   document.addEventListener('visibilitychange', hidden);
 
   const draw = (name, x, y, h, turn = 0, sy = 1) => { const i = img[name], w = h * i.width / i.height; g.save(); g.translate(x, y); g.rotate(turn); g.scale(1, sy); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); };
+  const peg = (x, y) => draw('pin', x, y + 8, 38);
   function paint(t) {
     g.setTransform(scale * ratio, 0, 0, scale * ratio, 0, 0);
-    const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#dff1f7'); sky.addColorStop(1, '#fdf3e3'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#cfe8bd'; g.beginPath(); g.ellipse(W * .2, H + 120, 620, 190, 0, 0, 7); g.ellipse(W * .85, H + 140, 640, 210, 0, 0, 7); g.fill();
+    g.drawImage(img['box' + theme()], 0, 0, W, H);
     const c = sim.candy, [mx, my] = level.monster;
-    for (const [x, y, w, h] of level.walls || []) { const n = Math.max(1, Math.round(h / w)); for (let i = 0; i < n; i++) g.drawImage(img.stone, x, y + h / n * i, w, h / n); }
-    for (const [x, y, w, down] of level.spikes || []) { const n = Math.max(1, Math.round(w / 100)); g.save(); g.translate(x, y); if (down) g.scale(1, -1); for (let i = 0; i < n; i++) g.drawImage(img.spikes, w / n * i, -34, w / n, 42); g.restore(); }
-    if (my < 660) { g.fillStyle = '#c9a57a'; g.beginPath(); g.roundRect(mx - 70, my + 72, 140, 18, 9); g.fill(); }
-    const near = Math.hypot(c.x - mx, c.y - my) < 250;
+    for (const [x, y, w, h] of level.walls || []) { const n = Math.max(1, Math.round(h / w)); for (let i = 0; i < n; i++) g.drawImage(img.block, x - 2, y + h / n * i, w + 4, h / n + 1); }
+    for (const [x, y, w, down] of level.spikes || []) { const n = Math.max(1, Math.round(w / 130)); g.save(); g.translate(x, y); if (down) g.scale(1, -1); for (let i = 0; i < n; i++) g.drawImage(img.spikes, w / n * i, -33, w / n + 1, 40); g.restore(); }
+    // 걸리는 고리: 점선 안에 들어오면 줄이 걸린다
+    for (const q of sim.rings) {
+      if (!q.used) { g.save(); g.globalAlpha = .75; g.strokeStyle = '#e07b1f'; g.lineWidth = 4; g.lineCap = 'round'; g.setLineDash([3, 15]); g.lineDashOffset = -t / 90; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.stroke(); g.restore(); }
+    }
+    for (const w of sim.winds) {
+      const k = sim.time - w.at, on = k < .35;
+      g.save(); g.translate(w.x, w.y); g.scale(w.dir, 1); g.drawImage(on ? img['bag-flat'] : img.bag, -46, on ? -16 : -36, 92, on ? 45 : 73);
+      if (on) { g.strokeStyle = '#7fb4cf'; g.lineWidth = 6; g.lineCap = 'round'; g.globalAlpha = 1 - k / .35; for (const dy of [-34, 0, 34]) { const s = 70 + k * 900; g.beginPath(); g.moveTo(s, dy); g.lineTo(s + 70, dy); g.stroke(); } }
+      g.restore();
+    }
+    g.fillStyle = '#a9744a'; g.beginPath(); g.roundRect(mx - 62, my + 62, 124, 14, 7); g.fill();
+    const near = Math.hypot(c.x - mx, c.y - my) < 190;
     const face = sim.state === 'win' ? (sim.time - endAt < .7 ? 'mon-eat' : 'mon-happy') : sim.state === 'fail' ? 'mon-sad' : near ? 'mon-open' : 'mon-idle';
     const breath = 1 + Math.sin(t / 420) * (face === 'mon-eat' ? .06 : .015);
-    draw(face, mx, my - (breath - 1) * 80, 170, 0, breath);
+    // 기다릴 때는 눈으로 사탕을 따라본다
+    draw(face === 'mon-idle' ? 'mon-white' : face, mx, my + 2 - (breath - 1) * 60, 126, 0, breath);
+    if (face === 'mon-idle') { const a = Math.atan2(c.y - my + 25, c.x - mx); for (const dx of [-20.5, 20.5]) { const ex = mx + dx + Math.cos(a) * 3.6, ey = my - 22 - (breath - 1) * 100 + Math.sin(a) * 3.6; g.fillStyle = '#231d52'; g.beginPath(); g.arc(ex, ey, 6, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(ex - 2, ey - 2, 1.9, 0, 7); g.fill(); } }
     // 고무줄
     g.strokeStyle = '#e0668c'; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round';
     for (const b of sim.bands) {
       g.beginPath(); g.moveTo(...b.a); if (b.on) g.lineTo(c.x, c.y + 20);
       else if (sim.time - b.hit < .2) g.lineTo((b.a[0] + b.b[0]) / 2, (b.a[1] + b.b[1]) / 2 + 22);
-      g.lineTo(...b.b); g.stroke(); draw('pin', ...b.a, 36); draw('pin', ...b.b, 36);
+      g.lineTo(...b.b); g.stroke(); peg(...b.a); peg(...b.b);
     }
     // 줄
     for (const l of sim.links) {
       const a = l.fade === undefined ? 1 : 1 - (sim.time - l.fade - .5) * 2;
       if (l.cut || a <= 0) continue;
       const dx = l.b.x - l.a.x, dy = l.b.y - l.a.y, len = Math.hypot(dx, dy), i = img.rope;
-      g.save(); g.globalAlpha = Math.min(1, a); g.translate(l.a.x, l.a.y); g.rotate(Math.atan2(dy, dx)); g.drawImage(i, 40, 0, 40, i.height, -2, -6, len + 4, 12); g.restore();
+      g.save(); g.globalAlpha = Math.min(1, a); g.translate(l.a.x, l.a.y); g.rotate(Math.atan2(dy, dx)); g.drawImage(i, 40, 0, 40, i.height, -2, -5, len + 4, 10); g.restore();
     }
-    for (const r of level.ropes) draw('pin', ...r.pin, 40);
-    for (const s of sim.stars) if (!s.got) { g.save(); g.translate(s.x, s.y + Math.sin(t / 380 + s.y) * 3); g.scale(.56, .56); g.translate(-50, -50); g.fillStyle = '#f5a623'; g.fill(star); g.restore(); }
-    if (sim.state !== 'win') draw('candy', c.x, c.y, 66, Math.max(-.5, Math.min(.5, (c.x - c.px) * .08)));
-    for (const b of sim.bubbles) if (!b.used) draw('balloon', b.x, b.y + Math.sin(t / 500 + b.x) * 3, 104);
-    if (sim.balloon && sim.state !== 'win') draw('balloon', c.x, c.y - 66, 112);
+    for (const r of level.ropes) peg(...r.pin);
+    for (const q of sim.rings) draw('pin-ring', q.x, q.y + 14, 54);
+    for (const s of sim.stars) if (!s.got) draw('star', s.x, s.y + Math.sin(t / 380 + s.y) * 3, 50);
+    if (sim.state !== 'win') draw('candy', c.x, c.y, 56, Math.max(-.5, Math.min(.5, (c.x - c.px) * .08)));
+    for (const b of sim.bubbles) if (!b.used) draw('balloon', b.x, b.y + Math.sin(t / 500 + b.x) * 3, 100);
+    if (sim.balloon && sim.state !== 'win') draw('balloon', c.x, c.y - 70, 96);
     for (const p of sparks) { g.globalAlpha = Math.max(0, p.life); g.fillStyle = p.color; g.beginPath(); g.arc(p.x, p.y, 7 * p.life + 2, 0, 7); g.fill(); }
     g.globalAlpha = 1;
     [...hud.children].forEach((x, i) => x.classList.toggle('on', i < sim.got));
@@ -139,12 +156,14 @@ export async function mount(root, ctx) {
     for (acc += dt; acc >= STEP; acc -= STEP) step(sim);
     if (sim.state === 'play' && !map) spent += dt;
     for (const e of sim.events.splice(0)) {
-      if (e.t === 'pop') { burst(e.x, e.y, '#e5484d', 8); tone(520, 0, .07, 'square', .1); }
+      if (e.t === 'pop') { burst(e.x, e.y, '#4fa9de', 10); tone(520, 0, .07, 'square', .1); }
       if (e.t === 'boing') tone(300, 0, .18, 'sine', .2);
+      if (e.t === 'ring') { burst(e.x, e.y, '#f08c2e', 6); tone(700, 0, .08); tone(930, .07, .1); }
+      if (e.t === 'blow') tone(170, 0, .22, 'sawtooth', .06);
       if (e.t === 'ride') tone(600, 0, .15);
       if (e.t === 'star') { burst(e.x, e.y, '#f5a623', 6); tone(880 + sim.got * 180, 0, .2); }
       if (e.t === 'cut') { burst(e.x, e.y, '#c9945a', 4); tone(240, 0, .08, 'square', .08); }
-      if (e.t === 'eat') { tone(392, 0, .12); tone(330, .12, .12); endAt = sim.time; burst(...level.monster, '#ff8fab', 8); save(sim.got === 3 ? 'win' : 'fail'); }
+      if (e.t === 'eat') { tone(392, 0, .12); tone(330, .12, .12); endAt = sim.time; burst(...level.monster, '#ff8fab', 8); save('win'); }
       if (e.t === 'miss') { endAt = sim.time; save('fail'); }
     }
     // 더 할 수 있는 것이 없는 채 오래 멈춰 있으면 처음부터
