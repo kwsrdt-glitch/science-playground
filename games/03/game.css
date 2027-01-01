@@ -70,6 +70,9 @@
 .g3 .tray .cnt { position: absolute; top: -9px; right: -8px; min-width: 20px; padding: 3px 7px; border-radius: 13px; background: #1d3350; color: #fff; font: 700 15px/1.2 system-ui; } .g3 .tray .cnt[hidden] { display: none; }
 .g3 .purse .slots { display: none; } .g3 .purse.few .slots { display: flex; gap: 6px; margin-top: 5px; } .g3 .purse.few .bar { display: none; } .g3 .purse.few { width: auto; min-width: 130px; }
 .g3 .purse .slots i { position: relative; width: 34px; height: 18px; display: grid; place-items: center; } .g3 .purse .slots img { width: 34px; height: 9px; object-fit: fill; } .g3 .purse .slots .gone img { opacity: .18; filter: grayscale(1); }
+.g3 .purse.balls .slots { margin-top: 0; } .g3 .purse.balls .slots i, .g3 .purse.balls .slots img { height: 22px; } .g3 .purse.balls .slots img { width: auto; }
 .g3 .purse .slots b { position: absolute; font: 700 15px/1 system-ui; color: #a9b4be; -webkit-text-stroke: 3px #fff; paint-order: stroke fill; } .g3 .purse .slots b.lit { color: #f2a51e; }
 .g3 .top .q[hidden] + .lamp { right: 122px; }
 @media (max-height: 500px) { .g3 .tray .cnt { top: -7px; right: -5px; font-size: 12px; padding: 2px 5px; min-width: 16px; } .g3 .purse .slots i, .g3 .purse .slots img { width: 24px; } .g3 .purse.few { min-width: 110px; } .g3 .purse .slots { gap: 4px; margin-top: 2px !important; } }
+@media (max-height: 500px) { .g3 .purse.balls .slots i, .g3 .purse.balls .slots img { height: 20px; } .g3 .purse.balls .slots img { width: auto; } }
+.g3 .tray .part img[src*="weight"] { object-fit: contain; }
