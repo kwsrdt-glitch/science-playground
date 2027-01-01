@@ -1,9 +1,9 @@
 // 18차시 목록. 게임을 만들면 ready: true 로 바꾸고 games/NN/game.js 를 둔다.
 export const GAMES = [
   ['줄 끊기 퍼즐', '중력·탄성·부력', true], ['달 착륙', '관성·중력', true], ['다리 건설', '힘의 분산·구조', true], ['감염병 막기', '전파·백신', true],
-  ['회로 연결', '전기 회로'], ['레이저 퍼즐', '반사·굴절'], ['별 속 핵융합', '원소'], ['행성 궤도 새총', '만유인력'],
+  ['회로 연결', '전기 회로', true], ['레이저 퍼즐', '반사·굴절'], ['별 속 핵융합', '원소'], ['행성 궤도 새총', '만유인력'],
   ['세대 진화 생존', '자연선택'], ['미정', ''], ['백혈구 디펜스', '면역'], ['물길 그리기', '물의 순환'],
   ['험지 주행', '마찰·무게중심'], ['실험실 액션', '물질의 반응'], ['지층 발굴', '지층·화석'], ['과학수사대', '증거 분석'],
   ['미정', ''], ['미정', ''],
 // 칸 색: p 물리(파랑), e 지구(주황), c 화학(보라), b 생물(초록), m 융합(빨강)
-].map(([title, about, ready], i) => ({ no: i + 1, area: 'pppbcpcpbcbepcempp'[i], title, about, ready: !!ready, stars: [75, 75, 75, 54][i] || 0, path: `games/${String(i + 1).padStart(2, '0')}/game.js` }));
+].map(([title, about, ready], i) => ({ no: i + 1, area: 'pppbcpcpbcbepcempp'[i], title, about, ready: !!ready, stars: [75, 75, 75, 54, 72][i] || 0, path: `games/${String(i + 1).padStart(2, '0')}/game.js` }));
