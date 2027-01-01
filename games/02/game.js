@@ -2,6 +2,8 @@ import { LEVELS } from './levels.js';
 import { Sim, DT, R, ROPE } from './sim.js';
 import { helpCard } from '../../shared/help.js';
 import { scenes } from './help.js';
+import { storyCard, finger } from '../../shared/story.js';
+import { STORY } from './story.js';
 
 const here = p => new URL(p, import.meta.url).href;
 const NAMES = ['ship', 'ship-scared', 'ship-happy', 'ship-sad', 'ship-landed', 'dizzy', 'fire1', 'fire2', 'dust', 'boom', 'pad', 'pad2', 'padfly', 'flag', 'can', 'crate', 'guest', 'star', 'btn', 'btn2', 'vent', 'door', 'icicle', 'rock', 'iceb', 'soil0', 'soil1', 'soil2', 'soil3', 'sky0', 'sky1', 'sky2', 'sky3', 'bit1', 'bit2', 'bit3', 'bit4', 'bit5', 'bit6'];
@@ -34,7 +36,7 @@ export async function mount(root, ctx) {
   speaker.onclick = () => { sound = !sound; ctx.store.set('sound', sound); icon(); tone(660); }; icon();
 
   const hud = el('div', 'got'); for (let i = 0; i < 3; i++) { const x = el('i'); x.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg>`; hud.append(x); }
-  const gauge = el('u'), fuel = el('div', 'fuel', pic('can'), el('div', '', gauge));
+  const gauge = el('u'), fuel = el('div', 'fuel', pic('can'), el('em', '', '연료'), el('div', '', gauge));
   const tip = el('span'), hint = el('div', 'hint', tip), whyText = el('span'), why = el('div', 'why', whyText);
 
   // 조작: 손가락마다 어느 단추를 누르는지 따로 기억해 기울이기와 분사를 함께 누를 수 있다. 손을 떼면 바로 멈춘다
@@ -55,8 +57,23 @@ export async function mount(root, ctx) {
   const help = scenes(img), ask = el('button', 'ico q', '?'); let card = null; ask.setAttribute('aria-label', '설명 다시 보기'); ask.hidden = true;
   const closeHelp = () => { card?.remove(); card = null; };
   const showHelp = () => { closeHelp(); release(); card = helpCard(box, { ...help[level.no](), onClose: never => { if (never) ctx.store.set('help-' + level.id, 'off'); card = null; } }); };
-  const enterLevel = () => { restart(); if (help[level.no] && ctx.store.get('help-' + level.id, 0) !== 'off') showHelp(); };
-  ask.onclick = () => { if (map || end || crash) return; if (started) restart(); showHelp(); };
+  // 시작 장면: 단계를 처음 열 때 한 번. 날기 전에만 나오고, ? 에서 다시 볼 수 있다. 날다가 누르면 처음부터라 시간을 벌 수 없다
+  let story = null; const hand = finger(box);
+  const shut = () => { story?.card.close(); story = null; hand.hide(); box.classList.remove('telling'); thrust = false; light(); };
+  const startStory = () => { shut(); closeHelp(); release(); restart(); const S = STORY[level.no]; story = { f: '', t: 0 }; box.classList.add('telling');
+    story.card = storyCard(box, { scenes: S.map(([, text, small]) => ({ text, small })), onStep: k => { sim = new Sim(level); thrust = false; hand.hide(); light(); story.f = S[k][0]; story.t = 0; }, onEnd: () => { ctx.store.set('intro-' + level.id, 1); shut(); restart(); } }); };
+  const enterLevel = () => { restart(); if (!ctx.data.stages[level.id]?.ok && !ctx.store.get('intro-' + level.id, 0)) startStory(); };
+  // 단추 시범: 불꽃만, 또는 기울인 뒤 불꽃
+  function act() { const k = story.f; if (k !== 'burn' && k !== 'tilt') return; const t = story.t += DT, turn = k === 'tilt' && t > .7 && t < .95, fire = k === 'burn' ? t > .8 && t < 2 : t > 1.4 && t < 2.6, on = turn || k === 'tilt' && t < 1.1 ? 'right' : 'burn', r = pads[on].getBoundingClientRect(), b = box.getBoundingClientRect();
+    sim.step(turn ? 1 : 0, fire); sim.ev.length = 0; thrust = fire; pads.right.classList.toggle('on', turn); pads.burn.classList.toggle('on', fire); hand.at(r.left - b.left + r.width / 2, r.top - b.top + r.height * .35, turn || fire); if (t > 3.4 || sim.dead) { sim = new Sim(level); story.t = 0; } }
+  const spotOf = f => { const l = level, rect = d => [d.x + d.w / 2, d.y + d.h / 2], P = i => { const o = sim.pad(i); return [o.x, o.y]; }; return f === 'flag' ? P(goalPad()) : f === 'guest' ? P(l.pax[0][0]) : f === 'can' ? l.cans[0] : f === 'wind' ? rect(l.wind[0]) : f === 'crate' ? l.crate : f === 'drop' ? l.drop : f === 'btn' ? [l.btn[0].x, l.btn[0].y] : f === 'door' ? rect(l.doors[0]) : f === 'ice' ? rect(l.ice[0]) : f === 'icicle' ? l.icicles[0] : f === 'planet' ? [l.planets[0].x, l.planets[0].y] : f === 'meteor' ? sim.meteor(0) : f === 'flip' ? rect(l.flip[0]) : [sim.x, sim.y]; };
+  const goalPad = () => { const a = level.pads.map((p, i) => i).filter(i => level.pads[i].goal); return a.find(i => !level.pads[i].star) ?? a[0]; };
+  // 지금 할 일과 그 자리. 화면 밖에 있으면 가장자리에 화살표로 알려 준다
+  function aim() { const s = sim, l = level, P = i => { const o = s.pad(i); return [o.x, o.y - 30]; };
+    if (s.cr && s.cr.s !== 'done') return s.cr.s === 'hook' ? { p: l.drop, im: 'crate', t: l.btn ? '상자를 단추 위에 내려놓으세요' : '상자를 노란 자리에 내려놓으세요' } : { p: [s.cr.x, s.cr.y], im: 'crate', t: '상자에 가까이 가세요' };
+    if (s.pax.includes(1)) return { p: P(goalPad()), im: 'flag', t: '손님을 깃발에 내려 주세요' }; const i = s.pax.indexOf(0); if (i >= 0) return { p: P(l.pax[i][0]), im: 'guest', t: '손님이 있는 곳에 내리세요' };
+    const b = l.pads.findIndex(p => p.btn != null && !l.btn[p.btn].hold && !s.latch[p.btn]); if (b >= 0) return { p: P(b), im: 'btn', t: '단추에 내려 문을 여세요' }; return { p: P(goalPad()), im: 'flag', t: '깃발에 살살 내리세요' }; }
+  ask.onclick = () => { if (map || end || crash) return; if (story) return; if (started) restart(); if (!help[level.no]) return startStory(); showHelp(); card.querySelector('label').remove(); card.querySelector('button').textContent = '닫기'; const a = el('button', 'again', '처음 장면 다시 보기'); a.onclick = e => { e.stopPropagation(); startStory(); }; card.querySelector('.help-foot').prepend(a); };
   box.append(cv, el('div', 'top', back, speaker, ask), fuel, hud, hint, why, ...PADS.map(([k]) => pads[k])); root.append(box);
 
   // 저사양 태블릿을 위해 픽셀 수는 1.5배까지만. 세로 1200이 화면에 다 들어오게 맞춘다
@@ -91,12 +108,14 @@ export async function mount(root, ctx) {
   function restart() {
     if (sim) save('quit'); if (crash) settle();
     end?.remove(); end = null; sim = new Sim(level); started = false; saved = false; spent = 0; track = []; ghost = ctx.store.get('ghost-' + level.id, null)?.t; bits = []; puffs = []; face = 'ship'; shake = 0; crash = null; endAt = 0; warn = 0; squash = 0; dry = 0; frameNo = 0; thrust = false; roar(false); release();
-    back.textContent = level.no + '단계'; ask.hidden = !help[level.no]; why.hidden = true; fit(); ground(); cam = null;
-    doors = (level.doors || []).map(() => 0); say(level.tip); draw(0);
+    back.textContent = level.no + '단계'; ask.hidden = false; why.hidden = true; fit(); ground(); cam = null;
+    doors = (level.doors || []).map(() => 0); say(''); draw(0);
   }
-  const say = t => { tip.textContent = t; hint.hidden = !t; };
+  // 안내 줄: 날기 전에는 이 단계에서 할 일, 나는 동안에는 지금 할 일. 그때그때 나오는 말은 잠깐만 보인다
+  let note = '', noteT = 0, shown = ''; const say = t => { note = t; noteT = performance.now(); showTip(); };
+  const showTip = () => { const t = story || map || end || crash || endAt ? '' : note && performance.now() - noteT < 2200 ? note : started ? aim().t : level.tip + '|'; box.classList.toggle('idle', !started && !story && !map); if (t === shown) return; shown = t; hint.hidden = !t; tip.replaceChildren(t.replace('|', ''), ...(t.endsWith('|') ? [el('small', '', '아무 단추나 누르면 출발해요')] : [])); };
   function begin() {
-    if (map || end || card) return;
+    if (map || end || card || story) return;
     if (crash) { if (crash.t > .6) restart(); return; }
     if (!started) { started = true; say(''); acc = 0; }
   }
@@ -111,7 +130,7 @@ export async function mount(root, ctx) {
   }
 
   function openMap() {
-    closeHelp(); ask.hidden = true;
+    closeHelp(); shut(); ask.hidden = true;
     if (sim) save('quit'); if (crash) { settle(); crash = null; } // 부서지는 중에 단계를 고르면 멈춰 버리던 것 started = false; release(); roar(false); map?.remove(); end?.remove(); end = null;
     const info = l => ctx.data.stages[l?.id] || { b: 0, sc: 0, c: 0 }, all = Array.from({ length: 25 }, (_, i) => LEVELS.find(l => l.no === i + 1));
     const next = LEVELS.find(l => !info(l).ok), sum = LEVELS.reduce((a, l) => a + info(l).b, 0), total = LEVELS.reduce((a, l) => a + info(l).sc, 0);
@@ -149,7 +168,7 @@ export async function mount(root, ctx) {
   }
 
   function tick() { // 1/60초
-    frameNo++;
+    frameNo++; if (story) return act();
     if (crash) { crash.t += DT; for (const b of bits) if (!b.rest) { const [gx, gy] = sim.grav(b.x, b.y), m = level.open ? 520 / (Math.hypot(gx, gy) || 1) : 2; b.vx += gx * m * DT; b.vy += gy * m * DT; const x = b.x + b.vx * DT, y = b.y + b.vy * DT, r = b.n ? 11 : 30;
       if (sim.hit(x, y, r, bits.S ||= sim.solids()) ) { if (Math.hypot(b.vx, b.vy) < 95) b.rest = true; b.vy *= -.38; b.vx *= .6; b.va *= .5; } else { b.x = x; b.y = y; b.a += b.va * DT; } }
       if (crash.t > 1.9 && !map) restart(); return; }
@@ -182,9 +201,9 @@ export async function mount(root, ctx) {
   function draw(dt) {
     const s = sim, [np, nd] = near(), rel = np ? [s.vx - np.vx, s.vy - np.vy] : [s.vx, s.vy], fast = Math.hypot(...rel), nn = np?.n || 0, sink = rel[1] * Math.cos(nn) - rel[0] * Math.sin(nn), slip = Math.abs(rel[0] * Math.cos(nn) + rel[1] * Math.sin(nn)), lean = Math.abs(Math.atan2(Math.sin(s.a - nn), Math.cos(s.a - nn)));
     // 착륙장에 다가가면 화면이 서서히 커진다
-    const zoom = started && !crash && s.on < 0 && nd < 330 ? 1.32 : endAt ? 1.4 : 1, k0 = base * zoom; cam ||= { x: s.x, y: s.y, k: base }; const e = 1 - Math.exp(-dt * 3);
-    cam.k += (k0 - cam.k) * e; const w = vw / cam.k, h = vh / cam.k, tx = midX(s.x + clamp(s.vx, -250, 250) * .5, w), ty = zoom > 1 || H() > 1300 ? clamp(s.y + 40 + (H() > 1300 ? clamp(s.vy, -300, 400) * .7 : 0), h / 2, H() + 170 - h / 2) : clamp(s.y + 40, h / 2, H() + 170 - h / 2); const f = started ? 1 - Math.exp(-dt * 5) : 1;
-    cam.x += (tx - cam.x) * f; cam.y += (ty - cam.y) * f; shake = Math.max(0, shake - dt * 2.4); const jx = shake * shake * (Math.random() - .5) * 40, jy = shake * shake * (Math.random() - .5) * 40;
+    const zoom = story ? 1.25 : started && !crash && s.on < 0 && nd < 330 ? 1.32 : endAt ? 1.4 : 1, k0 = base * zoom; cam ||= { x: s.x, y: s.y, k: base }; const e = 1 - Math.exp(-dt * 3);
+    cam.k += (k0 - cam.k) * e; const w = vw / cam.k, h = vh / cam.k, tx = midX(s.x + clamp(s.vx, -250, 250) * .5, w), ty = zoom > 1 || H() > 1300 ? clamp(s.y + 40 + (H() > 1300 ? clamp(s.vy, -300, 400) * .7 : 0), h / 2, H() + 170 - h / 2) : clamp(s.y + 40, h / 2, H() + 170 - h / 2); const f = story ? 1 - Math.exp(-dt * 3.5) : started ? 1 - Math.exp(-dt * 5) : 1, sp = story && spotOf(story.f);
+    cam.x += ((sp ? midX(sp[0], w) : tx) - cam.x) * f; cam.y += ((sp ? clamp(sp[1] - h * .1, h / 2 - 170, H() + 170 - h / 2) : ty) - cam.y) * f; shake = Math.max(0, shake - dt * 2.4); const jx = shake * shake * (Math.random() - .5) * 40, jy = shake * shake * (Math.random() - .5) * 40;
     const X = midX(cam.x, w) - w / 2 + jx, Y = cam.y - h / 2 + jy, q = cam.k * ratio;
     g.setTransform(ratio, 0, 0, ratio, 0, 0); const sky = img['sky' + level.z], sk = Math.max(vw * 1.12 / sky.width, vh / sky.height); g.drawImage(sky, -(sky.width * sk - vw) * clamp(X / Math.max(1, W() - w), 0, 1), vh - sky.height * sk, sky.width * sk, sky.height * sk);
     g.setTransform(q, 0, 0, q, -X * q, -Y * q);
@@ -222,6 +241,8 @@ export async function mount(root, ctx) {
       const dance = endAt ? Math.sin(endAt * 13) * .13 : 0, hop = endAt ? Math.abs(Math.sin(endAt * 6.5)) * 16 : 0; ship(face, s.x, s.y - hop, s.a + dance, 1, 1 - squash * .16);
     }
     for (const b of bits) stamp(g, b.n ? 'bit' + b.n : 'dizzy', b.x, b.y, b.w, b.a);
+    if (sp && !['ship', 'burn', 'tilt', 'wind', 'flip'].includes(story.f)) { g.strokeStyle = '#f5a92e'; g.lineWidth = 8; g.beginPath(); g.arc(sp[0], sp[1] - (story.f === 'flag' ? 20 : 0), 92 + Math.sin(T * 5) * 6, 0, 7); g.stroke(); }
+    if (!story && !crash && !endAt) { const a = aim(), px = (a.p[0] - X) * cam.k, py = (a.p[1] - Y) * cam.k; if (px < 10 || px > vw - 10 || py < 10 || py > vh - 10) { const x = clamp(px, 46, vw - 46), y = clamp(py, 92, vh * .62), d = Math.atan2(py - y, px - x); g.setTransform(ratio, 0, 0, ratio, 0, 0); g.save(); g.translate(x, y); g.fillStyle = '#ffffffe8'; g.beginPath(); g.arc(0, 0, 25, 0, 7); g.fill(); g.rotate(d); g.fillStyle = '#f08c00'; const o = 27 + Math.sin(T * 5) * 2; g.beginPath(); g.moveTo(o + 13, 0); g.lineTo(o, -9); g.lineTo(o, 9); g.fill(); g.rotate(-d); stamp(g, a.im, 0, 0, a.im === 'flag' ? 27 : 34); g.restore(); } }
     const n = endAt ? s.got() : s.stars.filter(Boolean).length; [...hud.children].forEach((x, i) => x.classList.toggle('on', i < n)); const total = level.fuel + (level.cans || []).reduce((a, c) => a + c[2], 0); gauge.style.width = clamp(s.fuel / total * 100, 0, 100) + '%'; fuel.classList.toggle('low', s.fuel < 2);
   }
   const ship = (n, x, y, a, alpha = 1, sq = 1) => { const im = img[n], w = n === 'ship-landed' ? 124 : 118, h = w * im.height / im.width; g.save(); g.globalAlpha = alpha; g.translate(x, y); g.rotate(a); g.translate(0, R + 3); g.scale(2 - sq, sq); g.drawImage(im, -w / 2, -h, w, h); g.restore(); };
@@ -230,13 +251,13 @@ export async function mount(root, ctx) {
     if (dead) return; raf = requestAnimationFrame(frame); const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t; if (map) return;
     for (acc += dt; acc >= DT; acc -= DT) tick();
     squash = Math.max(0, squash - dt * 5); for (const p of puffs) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; } puffs = puffs.filter(p => p.life > 0);
-    if (endAt > 1.7 && !end) finish(); draw(dt);
+    if (endAt > 1.7 && !end) finish(); showTip(); draw(dt);
   }
   // 꼼수 막기: 날다가 화면을 내리면 멈춰서 생각할 시간을 벌 수 없게 그 도전은 처음부터 다시 한다
-  const hidden = () => { release(); last = 0; if (document.hidden && started && !crash && !endAt && !map) { leaves++; restart(); } };
+  const hidden = () => { if (!story) release(); last = 0; if (document.hidden && started && !crash && !endAt && !map) { leaves++; restart(); } };
   document.addEventListener('visibilitychange', hidden);
   restart(); openMap(); raf = requestAnimationFrame(frame);
 
   return { unmount() { save('quit'); dead = true; roar(false); cancelAnimationFrame(raf); removeEventListener('resize', fit); removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', release); document.removeEventListener('visibilitychange', hidden); try { ac?.close(); } catch {} },
-    ...(ctx.test ? { peek: () => sim, begin, state: () => ({ started, crash: !!crash, endAt, end: !!end, level: level.no, ghost: !!ghost, wrecks: wrecks().length }) } : {}) };
+    ...(ctx.test ? { peek: () => sim, begin, state: () => ({ started, crash: !!crash, endAt, end: !!end, level: level.no, story: story?.f, tip: hint.hidden ? '' : tip.innerText, ghost: !!ghost, wrecks: wrecks().length }) } : {}) };
 }

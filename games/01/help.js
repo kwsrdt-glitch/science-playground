@@ -7,6 +7,8 @@ const arrow = (d, tip, c = '#2f9e5b') => `<g fill="none" stroke="${c}" stroke-wi
 const down = (x, y, len) => arrow(`M${x} ${y}v${len}`, `M${x - 20} ${y + len - 22}l20 22 20-22`);
 const tap = (x, y) => `<g fill="none" stroke="#e07b1f" stroke-width="7"><circle cx="${x}" cy="${y}" r="26"/><circle cx="${x}" cy="${y}" r="44" opacity=".45"/></g>`;
 const swipe = (x, y) => `<path d="M${x - 55} ${y + 28}L${x + 55} ${y - 28}" stroke="#fff" stroke-width="12" stroke-linecap="round"/><path d="M${x - 55} ${y + 28}L${x + 55} ${y - 28}" stroke="#3a5375" stroke-width="4" stroke-dasharray="10 12" stroke-linecap="round"/>`;
+// 손가락이 점선을 따라 줄을 긋는 모습을 되풀이한다
+const hand = (x, y) => `<text x="0" y="0" font-size="64" text-anchor="middle" fill="#1d3350" font-family="'Noto Color Emoji','Apple Color Emoji',sans-serif">👆<animateMotion dur="2s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;.2;.6;1" path="M${x - 60} ${y + 88}L${x + 60} ${y + 32}"/></text>`;
 const floor = y => `<rect x="0" y="${y}" width="428" height="${360 - y}" fill="#a9744a" opacity=".55"/>`;
 const spikes = y => [0, 140, 280].map(x => `<image href="${src('spikes')}" x="${x}" y="${y}" width="148" height="40" preserveAspectRatio="none"/>`).join('');
 const circle = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#e07b1f" stroke-width="5" stroke-dasharray="4 15" stroke-linecap="round"/>`;
@@ -16,7 +18,7 @@ const card = (title, ...panels) => ({ title, panels: panels.map(([mark, svg, cap
 export const CARDS = {
   m1: [
     card('줄을 그어 끊고 사탕을 먹여 주세요',
-      ['o', rope(214, 30, 214, 150) + swipe(214, 90) + pic('candy', 214, 160, 64) + down(150, 160, 70) + pic('mon-open', 214, 285, 120), '손가락으로 줄을 그어요'],
+      ['o', rope(214, 30, 214, 150) + swipe(214, 90) + hand(214, 90) + pic('candy', 214, 160, 64) + down(150, 160, 70) + pic('mon-open', 214, 285, 120), '손가락으로 줄을 그어요'],
       ['x', rope(70, 40, 120, 170) + pic('candy', 250, 250, 64) + down(330, 190, 70) + spikes(315), '가시에 닿으면 처음부터예요']),
     card('점선 안에 들어가면 줄이 걸려요',
       ['1', circle(214, 170, 120) + pic('pin-ring', 214, 180, 54) + pic('candy', 75, 90, 60) + arrow('M95 130Q110 200 140 230', 'M112 222l28 8-2-30'), '사탕이 점선 안으로 가면'],

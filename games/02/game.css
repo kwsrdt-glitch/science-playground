@@ -32,3 +32,8 @@
 /* 물음표: 오른쪽 위에 물음표, 전체화면, 소리 순서 */
 .g2 .top .q { position: absolute; top: 8px; right: 122px; font: 700 24px/1 system-ui; color: #3a5375; padding: 0; }
 .g2 .top .q[hidden] { display: none; }
+.g2 .hint small { display: block; font-size: 15px; color: #5b6b80; margin-top: 1px; }
+.g2 .fuel em { font-style: normal; font-size: 17px; color: #fff; text-shadow: 0 1px 3px #1d3350a0; }
+.g2.idle .pad { animation: g2beat 1.4s ease-in-out infinite; } @keyframes g2beat { 50% { transform: scale(1.06); opacity: .95; } }
+.g2 .help .again, .g3 .help .again { background: none; color: #4a5f78; font-size: 16px; padding: 8px 4px; text-decoration: underline; grid-column: 1; justify-self: start; }
+@media (max-height: 500px) { .g2 .hint small { display: none; } .g2 .fuel em { display: none; } .g2 .help .again { font-size: 13px; } }

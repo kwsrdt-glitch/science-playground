@@ -2,6 +2,8 @@ import { LEVELS } from './levels.js';
 import { Sim, DT, MAT, MIN, key, len, spent, refuse, linked, stars as score, used, ready, thrift } from './sim.js';
 import { helpCard } from '../../shared/help.js';
 import { scenes } from './help.js';
+import { storyCard } from '../../shared/story.js';
+import { GOALS } from './goals.js';
 import { HINTS, CUT } from './hints.js';
 
 const here = p => new URL(p, import.meta.url).href;
@@ -38,15 +40,23 @@ export async function mount(root, ctx) {
   const tip = el('span'), hint = el('div', 'hint', tip), whyText = el('span'), why = el('div', 'why', whyText);
   const help = scenes(img), ask = el('button', 'ico q', '?'); ask.setAttribute('aria-label', '설명 다시 보기'); ask.hidden = true;
   const closeHelp = () => { card?.remove(); card = null; };
-  const showHelp = () => { closeHelp(); card = helpCard(box, { ...help[level.no](), onClose: never => { if (never) ctx.store.set('help-' + level.id, 'off'); card = null; } }); };
-  ask.onclick = () => { if (map || end || phase !== 'build') return; showHelp(); };
+  const showHelp = () => { closeHelp(); card = helpCard(box, { ...help[level.no](), onClose: never => { if (never) ctx.store.set('help-' + level.id, 'off'); card = null; intro(); } }); };
+  // 시작 장면: 1단계는 막대 놓는 시범과 출발 단추, 모든 단계에서 무엇을 하면 성공이고 별을 받는지. 처음 한 번만 나오고 ? 에서 다시 본다
+  let story = null;
+  const starWay = () => { const l = level; return [l.mode === 'cut' ? `막대를 ${l.best}개 빼면` : l.best ? `${{ hang: '쇠공을', swap: '쇠를' }[l.mode] || '막대를'} ${l.best}개만 쓰면` : `예산을 ${won(l.save)} 남기면`, l.reverse ? '트럭을 한가운데에서 빠뜨리면' : '더 센 손님까지 버티면'].map(t => `<i>★</i> ${t} 별 하나 더`).join('<br>'); };
+  const shut = () => { if (!story) return; const s = story; story = null; s.card.close(); bars = s.bars; box.classList.remove('telling', 'lit'); };
+  function startStory() { closeHelp(); closeTips(); shut(); const S = [...(level.demo ? [['drag', '동그란 이음매에서 손가락으로 끌면 막대가 생겨요', '막대가 길수록 돈이 많이 들어요'], ['go', '다 지었으면 출발 단추를 누르세요', '무너져도 괜찮아요. 몇 번이든 고칠 수 있어요']] : []), ['goal', GOALS[level.no], starWay()]];
+    story = { f: '', t: 0, bars }; box.classList.add('telling'); why.hidden = true; say(''); story.card = storyCard(box, { scenes: S.map(([, text, small]) => ({ text, small })), onStep: k => { story.f = S[k][0]; story.t = 0; bars = story.f === 'drag' ? [] : story.bars; changed(true); box.classList.toggle('lit', story.f === 'go'); box.querySelector('.story').classList.toggle('low', story.f !== 'go'); }, onEnd: () => { ctx.store.set('intro-' + level.id, 1); shut(); changed(true); say(''); } }); }
+  const intro = () => { if (!map && !story && !ctx.data.stages[level.id]?.ok && !ctx.store.get('intro-' + level.id, 0)) startStory(); };
+  ask.onclick = () => { if (map || end || story || demo || phase !== 'build') return; if (!help[level.no]) return startStory(); showHelp(); card.querySelector('label').remove(); card.querySelector('button').textContent = '닫기'; const a = el('button', 'again', '처음 장면 다시 보기'); a.onclick = e => { e.stopPropagation(); startStory(); }; card.querySelector('.help-foot').prepend(a); };
 
   // 아래: 남은 돈, 재료(한 칸 값), 이음매 옮기기, 지우개, 되돌리기
   const slots = el('div', 'slots'), left = el('b'), name = el('span'), rest = el('i', 'rest'), use = el('i', 'use'), goal = el('i', 'goal'), coins = el('div', 'purse', el('div', '', name, left), el('div', 'bar', el('i', 'track', rest, use), goal), slots), num = {}, cnt = {}, tools = {};
   for (const m of ['road', 'wood', 'steel', 'rope', 'ball']) { num[m] = el('small'); cnt[m] = el('em', 'cnt'); tools[m] = el('button', 'part', pic(KIND[m], m === 'ball' ? 20 : 54), num[m], cnt[m]); tools[m].onclick = () => { pick(m); if (phase === 'build' && MAT[m].cost && !level.mode) say(`${TITLE[m]} 막대는 1칸에 ${won(MAT[m].cost)}이에요. 길수록 비싸요`.replace('줄 막대는', '줄은')); }; }
   Object.assign(tools, { move: el('button', 'tool', pic('move')), erase: el('button', 'tool', pic('erase')), undo: el('button', 'tool', pic('undo')), clear: el('button', 'clear', el('span', '', '전체'), el('span', '', '지우기')) });
   for (const [k, n] of Object.entries({ ...TITLE, move: '이음매 옮기기', erase: '지우개', undo: '되돌리기', clear: '전체 지우기' })) tools[k].setAttribute('aria-label', n);
-  const tray = el('div', 'tray', coins, ...Object.values(tools)), go = el('button', 'go', pic('go')); go.setAttribute('aria-label', '출발');
+  const tray = el('div', 'tray', coins, ...Object.values(tools)), go = el('button', 'go', pic('go'), el('span', '', '출발')); go.setAttribute('aria-label', '출발');
+  for (const [k, n] of [['move', '옮기기'], ['erase', '지우개'], ['undo', '되돌리기']]) tools[k].append(el('span', '', n));
   let tool = 'wood';
   const pick = t => { tool = t; for (const k in tools) if (k !== 'undo' && k !== 'clear') tools[k].classList.toggle('on', k === t); };
   tools.move.onclick = () => { pick(tool === 'move' && level.mode !== 'move' ? level.mats[0] : 'move'); if (tool === 'move') say('이음매를 끌어 옮기세요'); }; tools.erase.onclick = () => { pick(tool === 'erase' && level.mode !== 'cut' ? level.mats[0] : 'erase'); if (tool === 'erase') say('지울 막대를 누르세요'); };
@@ -102,12 +112,14 @@ export async function mount(root, ctx) {
   let shout = null, bars = [], past = [], phase = 'build', sim, acc = 0, last = 0, clock = 0, jig = 0, press = null, probe = { heat: [], ok: false }, weak = null, bits = [], puffs = [], slow = 1, stop = 0, leaves = 0, told, saved, before = null, dots = [], cheerT = 0;
   // 좌우가 뒤집혀 보이는 학생에게는 글의 왼쪽·오른쪽도 바꾼다
   const side = t => flip < 0 ? t.replace(/왼쪽|오른쪽/g, w => w === '왼쪽' ? '오른쪽' : '왼쪽') : t;
-  const say = t => { tip.textContent = side(t); hint.hidden = !t; };
+  // 짓는 동안에는 안내 줄이 비지 않고 지금 할 일을 보여 준다
+  const todo = () => phase !== 'build' || demo || story || !why.hidden ? '' : String(bars) !== String(level.start || []) && ready(level, bars) && probe.ok ? '다 지었으면 아래쪽 출발 단추를 누르세요' : level.tip; let own = false;
+  const say = t => { own = !t; t ||= todo(); tip.textContent = side(t); hint.hidden = !t; };
   const fine = (l, d) => { if (!Array.isArray(d) || !d.every(b => Array.isArray(b) && b.length === 5)) return false; const S = l.start; if (l.mode === 'cut') return d.every(b => S.some(e => String(e) === String(b))); if (l.mode === 'swap') return d.length === S.length && d.every((b, i) => String(b.slice(0, 4)) === String(S[i].slice(0, 4))) && count(d, 'steel') <= l.swap; if (l.mode === 'move') return d.length === S.length && spent(d) <= l.money + .01; return spent(d) <= l.money + .01 && !d.some((b, i) => !l.mats.includes(b[4]) || refuse(l, d.slice(0, i), b)); };
   function enter(l = level) { // 지은 다리는 기기에 남아 있어 새로고침해도 이어서 고친다
     level = l; map?.remove(); map = null; end?.remove(); end = null; bars = ctx.store.get('bridge-' + l.id, null); if (!fine(l, bars)) bars = copy(l.start || []);
     past = []; weak = null; before = ctx.store.get('fail-' + l.id, null); back.textContent = `${l.no}단계 ${l.n}`; for (const m in KIND) tools[m].style.display = l.mats.includes(m) && !['cut', 'move', 'swap'].includes(l.mode) ? '' : 'none'; tools.move.style.display = ['cut', 'swap', 'hang'].includes(l.mode) ? 'none' : ''; tools.erase.style.display = l.mode === 'move' || l.mode === 'swap' ? 'none' : '';
-    seen = hints(l.id); closeTips(); bulb.hidden = !HINTS[l.no]; ask.hidden = !help[l.no]; pick(HOME()); tools.clear.replaceChildren(...(l.start ? ['처음', '모양'] : ['전체', '지우기']).map(t => el('span', '', t))); fit(); build(); prop = null; demo = 0; say(l.tip); why.hidden = true; if (help[l.no] && ctx.store.get('help-' + l.id, 0) !== 'off') showHelp(); else showDemo();
+    seen = hints(l.id); closeTips(); bulb.hidden = !HINTS[l.no]; ask.hidden = false; shut(); pick(HOME()); tools.clear.replaceChildren(...(l.start ? ['처음', '모양'] : ['전체', '지우기']).map(t => el('span', '', t))); fit(); build(); prop = null; demo = 0; say(l.tip); why.hidden = true; if (help[l.no] && ctx.store.get('help-' + l.id, 0) !== 'off') showHelp(); else if (!showDemo()) intro();
   }
   function build() { phase = 'build'; sim = null; bits = []; puffs = []; slow = 1; stop = 0; press = null; box.classList.remove('shake'); changed(true); }
   // 예산 막대: 남은 만큼 차 있고, 별 자리 아래로 내려가면 별이 꺼진다. 끄는 동안에는 쓸 만큼이 깜빡인다
@@ -123,7 +135,7 @@ export async function mount(root, ctx) {
     if (!keep) { if (weak) say(''); weak = null; why.hidden = true; ctx.store.set('bridge-' + level.id, bars); }
     const on = linked(level, bars), m = new Map(); for (const a of level.anchors) m.set(key(...a), { x: a[0], y: a[1], land: 1 }); for (const a of level.goal || []) if (!m.has(key(...a))) m.set(key(...a), { x: a[0], y: a[1], goal: 1 }); for (const b of [...level.base, ...bars]) for (const i of [0, 2]) { const k = key(b[i], b[i + 1]); if (!m.has(k)) m.set(k, { x: b[i], y: b[i + 1], own: !level.base.includes(b) }); } dots = [...m.values()];
     probe = { loose: bars.map(b => !on(b)), heat: [], ok: false }; const s = new Sim(level, bars, { quiet: true }); while (s.t < 1.4 && s.sag < .3) s.step(); probe.ok = s.sag < .2; if (probe.ok) { probe.sim = s; probe.heat = s.bars.map(b => b.now); }
-    gauge(); tools.undo.style.opacity = past.length ? 1 : .45; tools.clear.style.opacity = String(bars) === String(level.start || []) ? .6 : 1; go.style.opacity = ready(level, bars) ? '' : .45;
+    if (own) say(''); gauge(); tools.undo.style.opacity = past.length ? 1 : .45; tools.clear.style.opacity = String(bars) === String(level.start || []) ? .6 : 1; go.style.opacity = ready(level, bars) ? '' : .45;
     for (const k of level.mats) { const mx = level.max?.[k], n = mx - count(bars, k), cost = MAT[k].cost; cnt[k].hidden = !mx; cnt[k].textContent = `×${n}`; num[k].textContent = level.mode === 'add' || k === 'ball' ? TITLE[k] : cost ? won(cost) : '공짜'; tools[k].classList.toggle('none', !!mx && n <= 0); }
   }
 
@@ -144,7 +156,7 @@ export async function mount(root, ctx) {
   const swap = (x, y) => { const h = barAt(x, y, Math.max(.2, 18 / S)); if (!h) return; const on = bars[h.i][4] === 'steel'; if (!on && count(bars, 'steel') >= level.swap) return say(`쇠는 ${level.swap}개까지예요. 바꾼 막대를 누르면 되돌아와요`); edit(() => { bars[h.i][4] = on ? 'wood' : 'steel'; }); say(''); tone(on ? 260 : 520, 0, .12); };
   const hang = (x, y) => { const d = near(x, y, grab() * 1.4); if (!d) return say('이음매를 누르면 쇠공이 달려요'); const i = bars.findIndex(b => b[4] === 'ball' && b[0] === d.x && b[1] === d.y), b = [d.x, d.y, d.x, d.y, 'ball']; if (i >= 0) { edit(() => bars.splice(i, 1)); return; } const bad = refuse(level, bars, b); if (bad) return say(`쇠공은 ${level.max.ball}개까지예요`); edit(() => bars.push(b)); say(''); tone(180, 0, .15); };
   const wipe = (x, y) => { const n = bars.findIndex(b => b[4] === 'ball' && Math.hypot(b[0] - x, b[1] - .3 - y) < .25); if (n >= 0) return edit(() => bars.splice(n, 1)); const h = barAt(x, y, Math.max(.16, 14 / S)); if (h) { edit(() => bars.splice(h.i, 1)); tone(240, 0, .1, 'triangle', .15, 140); jig = Math.min(1.4, jig + .5); } };
-  cv.onpointerdown = e => { if (map || end || card) return; e.preventDefault(); closeTips(); if (demo) { if (sim.fail) endDemo(); return; } if (look > 0) { look = 0; return; } if (phase === 'crash') { if (stop > .8) retry(); return; } if (phase !== 'build' || press) return;
+  cv.onpointerdown = e => { if (map || end || card || story) return; e.preventDefault(); closeTips(); if (demo) { if (sim.fail) endDemo(); return; } if (look > 0) { look = 0; return; } if (phase === 'crash') { if (stop > .8) retry(); return; } if (phase !== 'build' || press) return;
     const [x, y] = at(e), [a, b] = world(x, y); try { cv.setPointerCapture(e.pointerId); } catch {} press = { id: e.pointerId, px: x, py: y, sx: x, sy: y, touch: e.pointerType !== 'mouse', from: null };
     if (tool === 'erase') return wipe(a, b); if (tool === 'swap') return swap(a, b); if (tool === 'ball') return hang(a, b);
     if (tool === 'move') { const d = near(a, b, grab() * 1.3, d => d.own && !d.land); if (d) { press.node = d; past.push(copy(bars)); } else say('직접 만든 이음매만 옮길 수 있어요'); return; }
@@ -165,12 +177,12 @@ export async function mount(root, ctx) {
   // 출발
   // 1단계: 처음 들어오면 빈 길이 꺼지는 모습을 먼저 보여 준다(기록하지 않음)
   let demo = 0, prop = null, look = 0; // look: 처음 통과했을 때 잠깐 멈추고 막대가 받은 힘을 색으로 보여 준다
-  const showDemo = () => { if (!level.demo || bars.length || ctx.data.stages[level.id]?.ok || phase !== 'build') return; begin(); saved = true; demo = 1; say('버스가 건널 수 있을까요?'); };
-  const endDemo = () => { demo = 0; build(); say(level.tip); };
+  const showDemo = () => { if (!level.demo || bars.length || ctx.data.stages[level.id]?.ok || phase !== 'build') return false; begin(); saved = true; demo = 1; say('버스가 건널 수 있을까요?'); return true; };
+  const endDemo = () => { demo = 0; build(); say(level.tip); intro(); };
   // 두 번 실패하면 가장 많이 처진 이음매를 알려 준다
   function propAt() { if (level.x1 == null || level.bin || level.own || level.reverse != null || (fails[level.id] || 0) < 2) return null; const t = new Sim(level, bars); t.run(); let b = null, m = .15; for (const r of t.roads) for (const i of [r.a, r.c]) { const n = t.N[i]; if (n.fix || n.slide) continue; const d = n.y0 - n.y; if (d > m) { m = d; b = [n.x0, n.y0]; } } return b; }
   const fails = {};
-  function begin() { if (map || end || card || phase !== 'build' || press) return; closeTips(); if (!ready(level, bars)) return say(`막대를 ${level.cut - used(level, bars)}개 더 빼세요`); phase = 'run'; weak = null; why.hidden = true; say(''); look = 0; sim = new Sim(level, bars); acc = 0; told = 0; saved = false; slow = 1; stop = 0; jig = 0; bits = []; puffs = []; cheerT = 0; shout = null; box.classList.add('shake'); tone(220, 0, .25, 'triangle', .2, 330); }
+  function begin() { if (map || end || card || story || phase !== 'build' || press) return; closeTips(); if (!ready(level, bars)) return say(`막대를 ${level.cut - used(level, bars)}개 더 빼세요`); phase = 'run'; weak = null; why.hidden = true; say(''); look = 0; sim = new Sim(level, bars); acc = 0; told = 0; saved = false; slow = 1; stop = 0; jig = 0; bits = []; puffs = []; cheerT = 0; shout = null; box.classList.add('shake'); tone(220, 0, .25, 'triangle', .2, 330); }
   function retry() { if (phase !== 'crash') return; build(); say(prop ? '화살표가 있는 곳을 받쳐 보세요' : weak ? '동그라미 친 막대가 가장 먼저 부러졌어요' : ''); }
   const spark = (n, x, y, w, life, o = {}) => puffs.push({ n, x, y, w, life, max: life, vx: 0, vy: 0, a: 0, ...o });
   function events() {
@@ -218,6 +230,7 @@ export async function mount(root, ctx) {
   const INK = { road: '#59606c', wood: '#c9803f', steel: '#5d7fa3', rope: '#d9a640' };
   const mini = (l, d) => { const a = [...l.base, ...d].filter(b => b[4] !== 'ball'), xs = a.flatMap(b => [b[0], b[2]]), ys = a.flatMap(b => [b[1], b[3]]), x = Math.min(...xs), y = Math.max(...ys), w = Math.max(...xs) - x || 1, h = y - Math.min(...ys) || 1; return `<svg viewBox="${-.2} ${-.2} ${w + .4} ${h + .4}" aria-hidden="true">${a.map(b => `<path d="M${flip > 0 ? b[0] - x : w - b[0] + x} ${y - b[1]}L${flip > 0 ? b[2] - x : w - b[2] + x} ${y - b[3]}" stroke="${INK[b[4]]}" stroke-width="${b[4] === 'rope' ? .1 : .2}" stroke-linecap="round"/>`).join('')}</svg>`; };
   function openMap() {
+    shut();
     closeHelp(); closeTips(); ask.hidden = bulb.hidden = true; press = null; if (phase !== 'build') build(); map?.remove(); end?.remove(); end = null;
     const info = l => ctx.data.stages[l?.id] || { b: 0, sc: 0, c: 0 }, all = Array.from({ length: 25 }, (_, i) => ALL.find(l => l.no === i + 1));
     const next = ALL.find(l => !info(l).ok), sum = ALL.reduce((a, l) => a + info(l).b, 0), total = ALL.reduce((a, l) => a + info(l).sc, 0), out = el('button', '', '← 나가기'); out.onclick = () => ctx.exit();
@@ -281,6 +294,8 @@ export async function mount(root, ctx) {
       if (seen > 2) { const path = () => { for (const b of H) if (b[4] !== 'ball') { g.strokeStyle = g.lineWidth > 2.5 ? '#fff' : b[4] === 'wood' ? '#7a4a1c' : b[4] === 'rope' ? '#a86f00' : '#1d3350'; g.beginPath(); g.moveTo(...P(b[0], b[1])); g.lineTo(...P(b[2], b[3])); g.stroke(); } }; g.save(); g.lineCap = 'round'; g.globalAlpha = .55; g.lineWidth = Math.max(5, S * .15); path(); g.globalAlpha = .95; g.lineWidth = 2.2; g.setLineDash([7, 7]); path(); g.restore(); for (const b of H) if (b[4] === 'ball') stamp('weight', X(b[0]), Y(b[1]) + S * .25, S * .42, 0, .55); }
       for (const p of h[seen > 2 ? 'b' : 'a'] || []) spot(...p);
       for (const k of new Set(H.flatMap(b => [key(b[0], b[1]), key(b[2], b[3])]))) { const [x, y] = k.split(',').map(Number); if (!dots.some(d => Math.hypot(d.x - x, d.y - y) < .12)) spot(x, y); } }
+    // 막대 놓는 시범: 답이 드러나지 않게 쓸모없는 위쪽으로 끌어 보인다
+    if (story?.f === 'drag') { const t = story.t % 3.2, k = clamp((t - .6) / 1, 0, 1), a = [0, 0], e = [.25 * k, .95 * k], p = P(...a), c = P(...e); ring(...p, S * .2, '#f5a92e', 4); if (k > .05) { beam('wood', p, c, 0, t > 1.7 ? 1 : .8); stamp('joint', ...p, S * .2); stamp('joint', ...c, S * .2); tag(won(Math.hypot(...e) * MAT.wood.cost), c[0], c[1] - S * .2 - 22); } if (t < 2.2) { g.save(); g.font = `${Math.max(46, S * .42)}px 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#1d3350'; g.fillText('👆', c[0], c[1] + (t > .45 && t < 1.8 ? 4 : 16)); g.restore(); } }
     // 손님들
     if (level.goal) { const first = level.loads[0], u = q ? clamp(sim.lt / (first.ramp || 1), 0, 1) : 0, on = q && (sim.k > 0 || first.ball || u > .25), full = q ? sim.k > 0 ? clamp(sim.k > 1 ? 1 : sim.lt / 1.5, 0, 1) : 0 : 0, hover = on ? 0 : (q ? 1 - u * 4 : 1) * (S * .35 + Math.sin(T * 2) * 3);
       for (const [n, ia, ib, wide] of level.sit || []) { const A = pos(...level.goal[ia]), B = pos(...level.goal[ib]), L = flip > 0 ? [A, B] : [B, A], im = n === 'house' ? img.room : img[n], snow = n === 'snow', w = S * wide * (snow ? 1 : 1 + full * .12), h = w * im.height / im.width * (snow ? .42 + (q ? Math.min(1, sim.k ? .55 + full * .45 : u * .55) : .05) * .4 : 1); g.save(); g.translate((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 - (snow || n === 'house' ? 0 : hover)); g.rotate(Math.atan2(L[1][1] - L[0][1], L[1][0] - L[0][0])); g.globalAlpha = q || snow || n === 'house' ? 1 : .8; g.drawImage(im, -w / 2, -h - S * .05, w, h); if (n === 'house') stamp(q && sim.fail ? 'dizzy' : q && sim.pass ? 'cheer' : q ? 'worry' : 'sit', 0, -h * .46, w * .62, 0, 1, flip); g.restore(); }
@@ -297,8 +312,8 @@ export async function mount(root, ctx) {
   }
 
   function frame(t) {
-    if (dead) return; raf = requestAnimationFrame(frame); const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t; if (map) return; jig *= Math.exp(-dt * 4);
-    if (!end && !card && phase !== 'crash') clock += dt;
+    if (dead) return; raf = requestAnimationFrame(frame); const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t; if (map) return; if (story) story.t += dt; jig *= Math.exp(-dt * 4);
+    if (!end && !card && !story && phase !== 'crash') clock += dt;
     if (phase !== 'build' && !end) { slow = Math.min(1, slow + dt * .9); if (look <= 0 && (sim.fail || sim.done)) stop += dt; if (look > 0) look -= dt; else if (!sim.done) { for (acc += dt * slow; acc >= DT; acc -= DT) sim.step(); events(); }
       for (const b of bits) { b.vy -= 9 * dt * slow; b.x += b.vx * dt * slow; b.y += b.vy * dt * slow; b.a += b.va * dt * slow; } bits = bits.filter(b => b.y > level.floor - 1.5);
       if (look <= 0 && cheerT > 0 && (cheerT -= dt) <= 0) say(''); if (!saved && (sim.done || sim.fail && !sim.pass && stop > .7)) verdict();

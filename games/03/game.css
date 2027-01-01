@@ -75,3 +75,11 @@
 .g3 .tips { position: absolute; z-index: 3; top: 66px; right: 40px; min-width: 150px; padding: 9px 18px; border-radius: 16px; background: #fff; color: #1d3350; text-align: center; box-shadow: 0 3px 12px #1d2d4040; }
 .g3 .tips b { display: block; font-size: 19px; } .g3 .tips span { display: block; font-size: 16px; } .g3 .tips small { font-size: 15px; color: #9a6200; }
 @media (max-height: 500px) { .g3 .tips { top: 56px; right: 122px; min-width: 120px; padding: 6px 14px; } .g3 .tips b { font-size: 16px; } .g3 .tips span { font-size: 13px; } .g3 .tips small { font-size: 13px; } }
+
+/* 단추 이름: 그림만으로는 무엇인지 알기 어렵다 */
+.g3 .tray .tool { position: relative; } .g3 .tray .tool span { position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); font-size: 13px; line-height: 1; white-space: nowrap; color: #1d3350; background: #ffffffe8; border-radius: 8px; padding: 2px 6px; }
+.g3 .tray .tool img { margin-bottom: 9px; } .g3 .go span { position: absolute; left: 50%; bottom: -2px; transform: translateX(-50%); font-size: 17px; line-height: 1; white-space: nowrap; color: #1d3350; background: #ffffffe8; border-radius: 10px; padding: 4px 12px; }
+.g3.telling .tray, .g3.telling .go { opacity: .35; pointer-events: none; } .g3.telling .tray button { pointer-events: none; } .g3.telling.lit .go { opacity: 1; animation: g3beat 1.1s ease-in-out infinite; } @keyframes g3beat { 50% { transform: scale(1.12); } }
+.g3.telling .top .lamp, .g3.telling .top .q { visibility: hidden; }
+.g3 .help .again { background: none; color: #4a5f78; font-size: 16px; padding: 8px 4px; text-decoration: underline; grid-column: 1; justify-self: start; }
+@media (max-height: 500px) { .g3 .tray .tool span { font-size: 11px; padding: 1px 4px; } .g3 .tray .tool img { margin-bottom: 6px; } .g3 .go span { font-size: 14px; padding: 3px 9px; } .g3 .help .again { font-size: 13px; } }

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>1·2·3차시 새 안내 시험판</title>
+<meta name="claude:search" content="줄 끊기, 달 착륙, 다리 건설 게임에 시작 장면과 손가락 시범을 더한 시험판">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#b9d69a;color-scheme:light}#turn{display:none}@media(orientation:portrait){#turn{display:grid;place-items:center;position:fixed;inset:0;z-index:9;background:#b9d69a;color:#fff;font:700 24px system-ui}}#pick{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:24px;background:#d6e8ec}#pick[hidden]{display:none}#pick button{width:min(28vw,300px);height:min(50vh,240px);border:0;border-radius:28px;background:#fff;color:#1d3350;font:26px 'Gowun Dodum',system-ui;cursor:pointer}#pick small{display:block;margin-top:10px;font-size:18px;color:#5b6b80}body:has(#pick:not([hidden])) #fs{top:16px;right:16px}#fs{position:fixed;top:8px;right:70px;z-index:5;width:44px;height:44px;padding:11px;border:0;border-radius:50%;background:#ffffffc8;color:#3a5375}#fs svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}body:has(.map) #fs{top:21px;right:26px}body:has(.map) .g1 .map header{padding-right:80px}#no{position:fixed;top:60px;right:18px;z-index:9;background:#1d3350;color:#fff;border-radius:14px;padding:8px 14px;font:15px system-ui}#no[hidden]{display:none}body:has(.help) #fs { display: none; }
+</style>
+</head>
+<body>
+<main id="game"></main>
+<div id="pick"><button data-g="1">줄 끊기<small>1차시</small></button><button data-g="2">달 착륙<small>2차시</small></button><button data-g="3">다리 건설<small>3차시</small></button></div>
+<button id="fs" type="button" aria-label="전체화면"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M4 15v5h5M20 15v5h-5"/></svg></button>
+<div id="no" hidden>여기서는 전체화면을 켤 수 없어요</div>
+<div id="turn">태블릿을 가로로</div>
+<script type="module">
+// 학생 앱과 따로 도는 시험판. 기록은 이 기기에만 남는다
+document.getElementById('fs').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); try { await screen.orientation.lock('landscape'); } catch {} } } catch { const n = document.getElementById('no'); n.hidden = false; setTimeout(() => { n.hidden = true; }, 2500); } };
+const pick = document.getElementById('pick');
+pick.onclick = async e => { const no = e.target.closest('button')?.dataset.g; if (!no) return; pick.hidden = true;
+  const mem = {}, get = (k, d) => { try { const v = localStorage.getItem(`guide${no}-` + k); return v === null ? d : JSON.parse(v); } catch { return mem[k] ?? d; } }, set = (k, v) => { mem[k] = v; try { localStorage.setItem(`guide${no}-` + k, JSON.stringify(v)); } catch {} };
+  const data = get('data', { stages: {} }), { mount } = await import(`./games/0${no}/game.js`), root = document.getElementById('game');
+  const game = window.play = await mount(root, { teacher: true, data, store: { get, set }, test: window.TEST, exit() { game.unmount(); root.replaceChildren(); pick.hidden = false; },
+    record(e) { const g = data.stages[e.s] ||= { b: 0, sc: 0, c: 0, f: 0, ok: 0 }; g.c++; if (e.r === 'fail') g.f++; if (e.r === 'win') g.ok = 1; g.b = Math.max(g.b, e.st); g.sc = Math.max(g.sc, e.sc); set('data', data); } }); };
+</script>
+</body>
+</html>
