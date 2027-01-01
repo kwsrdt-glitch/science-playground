@@ -1,17 +1,13 @@
 // 회로 연결 점검: 모든 단계가 풀리는지, 별 3개가 되는지, 마구 눌러서 풀릴 확률이 낮은지. node tools/check-circuit.mjs (몇 초)
-import { LEVELS } from '../games/05/levels.js';
+import { LEVELS, LATER } from '../games/05/levels.js';
 import * as G from '../games/05/rules.js';
 let seed = 7, bad = 0; const R = () => (seed = seed * 1664525 + 1013904223 >>> 0) / 2 ** 32, ri = n => R() * n | 0, pc = x => (x * 100).toFixed(2) + '%', shuf = a => { for (let i = a.length - 1; i; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const must = (ok, t) => { console.log(ok ? '  통과' : '  틀림', t); if (!ok) bad++; };
 const run = { // 놀이마다 점검
-  wire(l0) {
-    const l = G.boardOf(l0), sample = (at, legs) => G.power(G.boardOf(l0, at), new Set(legs)), rail = (c, a, b) => Array.from({ length: b - a }, (_, i) => G.edge((a + i) * l.W + c, (a + i + 1) * l.W + c)), up = [...rail(4, 2, 6), ...rail(6, 2, 6)], r0 = sample([[4, 2], [4, 4]], up); must(r0.lit.every(v => v === 2) && !r0.hot && G.wireStars(l, up.length) === 3, `위아래로 놓으면 전선 ${up.length}칸으로 별 3개`);
-    const bl = G.blocked(l), nb = v => { const x = v % l.W, y = v / l.W | 0, o = []; if (x) o.push(v - 1); if (x < l.W - 1) o.push(v + 1); if (y) o.push(v - l.W); if (y < l.H - 1) o.push(v + l.W); return o.filter(u => !bl.has(u)); }, T = [l.battery, ...l.bulbs].map(c => c.ends.map(p => G.node(l, p))); let best = 99, good = 0, n = 0;
-    const join = (jobs, nets) => { const own = new Map(T.flat().map(v => [v, -1])), E = new Set(); nets.forEach((s, w) => s.forEach(v => own.set(v, w))); for (const [w, v] of jobs) { const pr = new Map([[v, -1]]), q = [v]; let e = -1; for (const u of q) { if (nets[w].has(u)) { e = u; break; } for (const z of shuf(nb(u))) if (!pr.has(z) && !(own.has(z) && own.get(z) !== w)) { pr.set(z, u); q.push(z); } } if (e < 0) return null; for (let u = e; u !== -1; u = pr.get(u)) { nets[w].add(u); own.set(u, w); if (pr.get(u) !== -1) E.add(G.edge(u, pr.get(u))); } } return E; };
-    for (let t = 0; t < 4000; t++) { const k = ri(2), j = ri(2), E = join(shuf([[0, T[1][k]], [1, T[1][1 - k]], [0, T[2][j]], [1, T[2][1 - j]]]), [new Set([T[0][0]]), new Set([T[0][1]])]); if (E && E.size < best) { best = E.size; const r = G.power(l, E); if (!r.lit.every(v => v === 2) || r.hot) bad++; } }
-    // 마구 잇기: 전구 끝 네 곳을 저마다 아무 다른 끝에 잇는다
-    for (let t = 0; t < 3000; t++) { const all = T.flat(), E = new Set(); for (const v of T.slice(1).flat()) { const to = all[ri(all.length)]; const pr = new Map([[v, -1]]), q = [v]; for (const u of q) { if (u === to) break; for (const z of shuf(nb(u))) if (!pr.has(z) && (!all.includes(z) || z === to)) { pr.set(z, u); q.push(z); } } for (let u = pr.has(to) ? to : -1; u !== -1 && pr.get(u) !== -1; u = pr.get(u)) E.add(G.edge(u, pr.get(u))); } n++; if (E.size <= l.wires) { const r = G.power(l, E); good += r.lit.every(v => v === 2) && !r.hot; } }
-    must(best <= l.wires && G.wireStars(l, best) === 1, `안 옮겨도 전선 ${best}칸으로 통과 (별 1개)`); must(good / n < .2, `마구 이어서 성공 ${pc(good / n)}`);
+  cond(l) { // 단자를 묶는 모든 방법을 해 본다. 묶음 하나는 전선 (단자 수 - 1)가닥
+    const c = G.circuit(l), all = w => l.cond.every(q => G.test(c, l, w, q).ok); must(all(l.sol) && l.sol.length <= l.max, `본보기 답 ${l.sol.length}가닥이 맞음 (쓸 수 있는 전선 ${l.max}가닥)`); const net = Array(c.n).fill(0); let good = 0, tot = 0, least = 99;
+    const go = (i, k) => { if (i === c.n) { const used = c.n - k; if (used > l.max) return; tot++; const first = [], w = []; net.forEach((m, v) => { if (first[m] == null) first[m] = v; else w.push([first[m], v]); }); if (all(w)) { good++; least = Math.min(least, used); } return; } for (let m = 0; m <= k; m++) { net[i] = m; if (i === 1 && m === 0) continue; go(i + 1, Math.max(k, m + 1)); } }; go(0, 0);
+    must(least === l.max, `가장 적은 가닥 ${least}`); must(good / tot < .15, `마구 이어서 맞을 확률 ${pc(good / tot)}`); must(l.cond.some(q => q.want.every(v => !v)) || l.cond.length > 1, '조건 ' + l.cond.length + '개');
   },
   night(l) {
     const play = (lead, react, rnd) => { const g = new G.Night(l); g.on[0] = true; let w = 0; while (!g.done && g.t < 90) { g.step(); w -= 1 / 60; if (w > 0) continue; if (rnd) { g.tap(ri(l.rooms)); w = react; continue; } const need = [g.room, ...(g.next != null && g.u >= lead ? [g.next] : [])], a = need.find(i => !g.on[i]), b = g.on.findIndex((v, i) => v && !need.includes(i)); if (a != null) { g.tap(a); w = react; } else if (b >= 0) { g.tap(b); w = react; } } return g.done === 'home' ? G.nightStars(l, g.e) : 0; };
@@ -27,5 +23,5 @@ const run = { // 놀이마다 점검
     let c = 0; for (let i = 0; i < 20000; i++) { let f = 0, w = 0; while (f < l.goal && w < l.chances) ri(l.sets[Math.min(f, 1)][0].pics.length) ? w++ : f++; c += f === l.goal; } must(c < 4000, `찍어서 성공 ${pc(c / 20000)}`);
   },
 };
-for (const l of LEVELS) { console.log(`${l.no}단계 ${l.id}`); run[l.kind](l); }
+for (const l of [...LEVELS, ...LATER]) { console.log(`${l.no}단계 ${l.id}`); run[l.kind](l); }
 console.log(bad ? `문제 ${bad}개` : '모두 통과'); process.exit(bad ? 1 : 0);

@@ -6,6 +6,9 @@
 .g5 .hint { position: absolute; top: 8px; left: 0; right: 0; text-align: center; pointer-events: none; }
 .g5 .hint > div { display: inline-block; background: #ffffffec; border-radius: 22px; padding: 7px 22px 8px; max-width: 92vw; min-height: 26px; }
 .g5 .hint span.tip { display: block; font-size: 19px; line-height: 1.3; color: #1d3350; }
+/* 조건 단계: 막대 없이 별 세 개만, 시작 단추는 글 단추 */
+.g5 .left.only > div { padding: 0; gap: 4px; } .g5 .left.only i { background: none; width: 22px; height: 20px; } .g5 .left.only i b { display: none; } .g5 .left.only u { top: 0; width: 20px; height: 20px; margin-left: -10px; } .g5 .left.only > em { line-height: 21px; }
+.g5 .go strong { display: none; } .g5 .go.word { width: auto; } .g5 .go.word img { display: none; } .g5 .go.word strong { display: block; background: #b8472a; color: #fff; font-size: 27px; padding: 14px 42px; border-radius: 20px; animation: g5beat 1.3s ease-in-out infinite; }
 /* 남은 것 막대: 칸 아래 별은 그 칸까지 남아 있으면 켜진다 */
 .g5 .left { display: flex; justify-content: center; align-items: flex-start; gap: 10px; }
 .g5 .left > em { font-style: normal; font-size: 15px; line-height: 15px; white-space: nowrap; }
@@ -28,12 +31,13 @@
 .g5 .help .help-card .again { grid-column: 1; justify-self: start; background: none; color: #4a5f78; font-size: 16px; padding: 8px 4px; text-decoration: underline; }
 .g5 .end { background: #f3f9fdde; text-align: center; } .g5 .end small { font-size: 20px; color: #3a5375; font-weight: 500; } .g5 .end .tipoff { background: #fff4dc; border-radius: 14px; padding: 8px 18px; color: #1d3350; }
 .g5 .end .left { margin: 6px 0; } .g5 .end .left i { height: 22px; width: calc(var(--w, 10px) * 1.5); } .g5 .end .left u { top: 25px; width: 26px; height: 26px; margin-left: -13px; } .g5 .end .left > em { font-size: 20px; line-height: 22px; } .g5 .end .left > div { padding-bottom: 30px; }
-.g5 .map .cards { flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(170px, 34vh); } .g5 .map .cards em { font-style: normal; font-size: clamp(16px, 1.7vw, 24px); color: #3a5375; white-space: nowrap; } .g5 .map .cards .next em { color: #fff; }
+.g5 .map .cards { flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: minmax(104px, 30vh); } .g5 .map .cards em { font-style: normal; font-size: clamp(16px, 1.7vw, 24px); color: #3a5375; white-space: nowrap; } .g5 .map .cards .next em { color: #fff; }
 .g5 .tray .lamp { color: #a86a00; } .g5 .tips { position: absolute; z-index: 3; left: 18px; bottom: 84px; min-width: 150px; padding: 9px 18px; border-radius: 16px; background: #fff; color: #1d3350; text-align: center; box-shadow: 0 3px 12px #1d2d4040; }
 .g5 .tips b { display: block; font-size: 19px; } .g5 .tips span { display: block; font-size: 16px; } .g5 .tips small { font-size: 15px; color: #9a6200; }
 @media (max-height: 500px) {
   .g5 .tips { left: 84px; bottom: 8px; min-width: 120px; padding: 6px 14px; } .g5 .tips b { font-size: 16px; } .g5 .tips span, .g5 .tips small { font-size: 13px; }
-  .g5 .back span { display: none; }
+  .g5.cond .tray { flex-direction: row; gap: 4px; bottom: 5px; } .g5.cond .tray button { height: 32px; padding: 0 7px; } .g5.cond .tips { left: 130px; bottom: 42px; } .g5 .map .cards { grid-auto-rows: minmax(90px, 30vh); gap: 6px; }
+  .g5 .back span { display: none; } .g5 .go.word strong { font-size: 18px; padding: 9px 24px; border-radius: 14px; } .g5 .left.only i { width: 15px; height: 13px; } .g5 .left.only u { top: 0; width: 13px; height: 13px; margin-left: -6px; } .g5 .left.only > em { line-height: 14px; }
   .g5 .hint { top: 6px; padding: 0 150px 0 92px; } .g5 .hint > div { padding: 4px 12px; border-radius: 14px; } .g5 .hint span.tip { font-size: 13px; }
   .g5 .left { gap: 6px; } .g5 .left > em { font-size: 11px; line-height: 10px; } .g5 .left > div { padding-bottom: 13px; gap: 1px; } .g5 .left i { height: 9px; width: calc(var(--w, 10px) * .6); border-radius: 2px; } .g5 .left i b { border-radius: 2px; } .g5 .left u { top: 10px; width: 12px; height: 12px; margin-left: -6px; }
   .g5 .tray { left: max(6px, env(safe-area-inset-left)); flex-direction: column; gap: 6px; bottom: 8px; } .g5 .tray button { height: 38px; padding: 0 10px; font-size: 12px; border-radius: 13px; gap: 3px; } .g5 .tray svg { width: 18px; height: 18px; }
@@ -42,3 +46,4 @@
   .g5 .end { gap: 3px; } .g5 .end .stars { font-size: 36px; } .g5 .end h2 { font-size: 25px; } .g5 .end p { font-size: 19px; } .g5 .end small { font-size: 14px; } .g5 .end .tipoff { padding: 3px 12px; } .g5 .end .btns { margin-top: 4px; } .g5 .end .left { margin: 2px 0; } .g5 .end .left i { height: 13px; width: var(--w, 10px); } .g5 .end .left u { top: 15px; width: 16px; height: 16px; margin-left: -8px; } .g5 .end .left > div { padding-bottom: 18px; } .g5 .end .left > em { font-size: 13px; line-height: 13px; }
 }
 body:has(.g5 .help) #fs { display: none; }
+.g5 .map .cards .sp { background: #ffe9a8; color: #7a5200 !important; border-radius: 8px; padding: 1px 10px; }
