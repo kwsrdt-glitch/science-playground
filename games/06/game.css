@@ -22,7 +22,7 @@
 .g6 .help-card { padding-top: 14px; } .g6 .help-card h3 { margin: 0 0 8px; font-size: clamp(15px, 3.4vh, 26px); } .g6 .help-card figure { width: min(428px, 42vw, calc((100vh - 310px) * 1.19)); } .g6 .help-card figcaption { font-size: clamp(13px, 2.8vh, 21px); }
 .g6 .help .help-card .again { grid-column: 1; justify-self: start; background: none; color: #4a5f78; font-size: 16px; padding: 8px 4px; text-decoration: underline; }
 .g6 .end { background: #f3f9fdde; text-align: center; } .g6 .end small { font-size: 20px; color: #3a5375; font-weight: 500; }
-.g6 .map .cards { flex: none; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: max(118px, calc((100vh - 130px) / 4)); }
+.g6 .map .cards { flex: none; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: max(118px, calc((100vh - 130px) / 4)); }
 @media (min-height: 501px) { .g6 .story { width: min(760px, 92vw); padding: 8px 16px 11px; grid-template-columns: 84px 1fr 100px; } .g6 .story p { font-size: 23px; } .g6 .story small { font-size: 18px; margin-top: 1px; } .g6 .story button { font-size: 18px; padding: 10px 0; } .g6 .story .jump { font-size: 15px; } }
 /* 힌트: 3차시, 5차시와 같은 자리, 같은 크기 */
 .g6 .top .lamp { position: absolute; top: 8px; right: 174px; color: #b87400; } .g6.telling .top .lamp { visibility: hidden; }
