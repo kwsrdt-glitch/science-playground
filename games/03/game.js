@@ -55,6 +55,8 @@ export async function mount(root, ctx) {
   const HOME = () => ({ cut: 'erase', move: 'move', swap: 'swap' }[level.mode] || (level.own ? 'road' : level.mats[0]));
   // 힌트: 한 번 출발해 본 뒤에 열린다. 본 힌트는 단계 기록에 남아 새로고침해도 점수가 깎인다
   const bulb = el('button', 'ico lamp'); bulb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M9 17.5c0-2.2-3-3.6-3-7.5a6 6 0 0 1 12 0c0 3.9-3 5.3-3 7.5"/></svg>'; bulb.setAttribute('aria-label', '힌트 보기');
+  // 본 힌트 수는 기기와 서버 기록에 함께 남아, 다른 태블릿으로 옮겨도 점수가 깎인다
+  const hints = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
   let seen = 0, tips = null; const cutoff = (pt, n = seen) => pt ? Math.max(5, pt - CUT[n]) : 0;
   const closeTips = () => { tips?.remove(); tips = null; };
   // 그림을 가리지 않게 창을 띄우지 않는다. 힌트 글은 위쪽 안내 줄에, 다음 힌트 단추는 전구 바로 밑에 작게 나온다
@@ -96,12 +98,14 @@ export async function mount(root, ctx) {
   }
 
   let shout = null, bars = [], past = [], phase = 'build', sim, acc = 0, last = 0, clock = 0, jig = 0, press = null, probe = { heat: [], ok: false }, weak = null, bits = [], puffs = [], slow = 1, stop = 0, leaves = 0, told, saved, before = null, dots = [], cheerT = 0;
-  const say = t => { tip.textContent = t; hint.hidden = !t; };
+  // 좌우가 뒤집혀 보이는 학생에게는 글의 왼쪽·오른쪽도 바꾼다
+  const side = t => flip < 0 ? t.replace(/왼쪽|오른쪽/g, w => w === '왼쪽' ? '오른쪽' : '왼쪽') : t;
+  const say = t => { tip.textContent = side(t); hint.hidden = !t; };
   const fine = (l, d) => { if (!Array.isArray(d) || !d.every(b => Array.isArray(b) && b.length === 5)) return false; const S = l.start; if (l.mode === 'cut') return d.every(b => S.some(e => String(e) === String(b))); if (l.mode === 'swap') return d.length === S.length && d.every((b, i) => String(b.slice(0, 4)) === String(S[i].slice(0, 4))) && count(d, 'steel') <= l.swap; if (l.mode === 'move') return d.length === S.length && spent(d) <= l.money + .01; return spent(d) <= l.money + .01 && !d.some((b, i) => !l.mats.includes(b[4]) || refuse(l, d.slice(0, i), b)); };
   function enter(l = level) { // 지은 다리는 기기에 남아 있어 새로고침해도 이어서 고친다
     level = l; map?.remove(); map = null; end?.remove(); end = null; bars = ctx.store.get('bridge-' + l.id, null); if (!fine(l, bars)) bars = copy(l.start || []);
     past = []; weak = null; before = ctx.store.get('fail-' + l.id, null); back.textContent = `${l.no}단계 ${l.n}`; for (const m in KIND) tools[m].style.display = l.mats.includes(m) && !['cut', 'move', 'swap'].includes(l.mode) ? '' : 'none'; tools.move.style.display = ['cut', 'swap', 'hang'].includes(l.mode) ? 'none' : ''; tools.erase.style.display = l.mode === 'move' || l.mode === 'swap' ? 'none' : '';
-    seen = ctx.store.get('hint-' + l.id, 0); closeTips(); bulb.hidden = !HINTS[l.no]; ask.hidden = !help[l.no]; pick(HOME()); tools.clear.replaceChildren(...(l.start ? ['처음', '모양'] : ['전체', '지우기']).map(t => el('span', '', t))); fit(); build(); prop = null; demo = 0; say(l.tip); why.hidden = true; if (help[l.no] && ctx.store.get('help-' + l.id, 0) !== 'off') showHelp(); else showDemo();
+    seen = hints(l.id); closeTips(); bulb.hidden = !HINTS[l.no]; ask.hidden = !help[l.no]; pick(HOME()); tools.clear.replaceChildren(...(l.start ? ['처음', '모양'] : ['전체', '지우기']).map(t => el('span', '', t))); fit(); build(); prop = null; demo = 0; say(l.tip); why.hidden = true; if (help[l.no] && ctx.store.get('help-' + l.id, 0) !== 'off') showHelp(); else showDemo();
   }
   function build() { phase = 'build'; sim = null; bits = []; puffs = []; slow = 1; stop = 0; press = null; box.classList.remove('shake'); changed(true); }
   // 예산 막대: 남은 만큼 차 있고, 별 자리 아래로 내려가면 별이 꺼진다. 끄는 동안에는 쓸 만큼이 깜빡인다
@@ -194,7 +198,7 @@ export async function mount(root, ctx) {
     if (level.mode === 'cut') return '꼭 필요한 막대를 뺐어요. 동그라미 친 곳 둘레를 되돌려 보세요'; if (level.mode === 'swap') return '아직 나무인 막대가 먼저 부러졌어요. 어디가 가장 붉은지 보세요';
     if (level.mode === 'move') return '힘이 가장 센 곳이 얇아요. 가운데를 더 두껍게 옮겨 보세요';
     return f.bend ? '부딪친 막대가 부러졌어요. 줄로 먼저 막아 보세요' : f.type === 'road' ? '길이 먼저 부러졌어요. 막대를 더해 힘을 나누세요' : f.type === 'rope' ? '줄이 먼저 끊어졌어요. 줄을 더 세우거나 밑에서 받쳐 주세요' : f.push ? f.L > 1.3 ? '긴 막대가 눌려 꺾였어요. 더 짧게 나누어 보세요' : '막대가 눌려 꺾였어요. 옆에 세모를 더해 힘을 나누세요' : '막대가 당겨져 끊어졌어요. 구조를 더 두껍게 지어 보세요'; };
-  function verdict() { const r = score(level, bars, sim); weak = sim.first?.at || null; record(r); if (sim.pass) { prop = null; return; } phase = 'crash'; fails[level.id] = (fails[level.id] || 0) + 1; prop = propAt(); whyText.textContent = because(); why.hidden = false; say(''); }
+  function verdict() { const r = score(level, bars, sim); weak = sim.first?.at || null; record(r); if (sim.pass) { prop = null; return; } phase = 'crash'; fails[level.id] = (fails[level.id] || 0) + 1; prop = propAt(); whyText.textContent = side(because()); why.hidden = false; say(''); }
   // 생활기록부 자료는 실제로 한 일만: 성공한 다리에 쓴 방법과, 실패한 다리에서 바꾼 것
   const about = d => level.mode === 'hang' ? `쇠공 ${d.length}개${seen ? `, 힌트 ${seen}개 봄` : ''}` : `나무 ${count(d, 'wood')}개, 쇠 ${count(d, 'steel')}개, 줄 ${count(d, 'rope')}개(비스듬한 막대 ${slant(d)}개)${level.money < 99 ? `, 쓴 예산 ${won(Math.ceil(spent(d) - .001))}` : ''}${seen ? `, 힌트 ${seen}개 봄` : ''}`;
   const way = d => [level.mode === 'cut' && `필요 없는 부재 ${used(level, d)}개를 골라 덜어냄`, level.mode === 'swap' && `힘을 가장 많이 받는 부재 ${used(level, d)}개를 찾아 쇠로 바꿈`, level.mode === 'add' && `빠진 자리에 부재 ${d.length}개를 더해 고침`, level.mode === 'move' && '부재 수는 그대로 두고 이음매 자리만 옮겨 모양을 바꿈', level.way, count(d, 'ball') && `쇠공 ${count(d, 'ball')}개를 매달아 무게중심을 맞춤`, level.ship && !level.own && '아래를 비우고 길 위쪽에 구조를 세움', slant(d) && !level.mode && !level.bin && `비스듬한 부재 ${slant(d)}개로 힘을 나눔`, count(d, 'rope') && `줄 ${count(d, 'rope')}개의 당기는 힘으로 지탱함`, count(d, 'steel') && level.mode !== 'swap' && `단단한 쇠 부재 ${count(d, 'steel')}개를 섞어 씀`].filter(Boolean).join(', ');
@@ -205,7 +209,7 @@ export async function mount(root, ctx) {
     // 서버는 마지막에 받은 정리 글만 남기므로, 해 본 단계를 모두 다시 보낸다
     const line = (l, c, ok) => [l.no + '단계', ok ? '해결' : '미해결', c + '번', l.problem, l.force, ok ? did[l.id]?.t || '' : '', '', '', ok ? did[l.id]?.c || '' : '', ''].join(' | ');
     const facts = ALL.filter(l => l === level || ctx.data.stages[l.id]?.c).map(l => { const x = ctx.data.stages[l.id]; return l === level ? line(l, n, won || x?.ok) : line(l, x.c, x.ok); });
-    ctx.record({ s: level.id, r: won ? 'win' : 'fail', st, sc: cutoff(POINTS[st]), d: Math.round(clock), l: leaves, sh: about(bars) + (won ? sim.calm ? level.reverse ? ', 도둑 트럭을 가운데에서 빠뜨림' : ', 더 무거운 손님까지 버팀' : level.reverse ? ', 도둑 트럭을 빠뜨림' : ', 더 무거운 손님에 무너짐' : ', 무너짐') }, {}, facts); leaves = 0; clock = 0;
+    ctx.record({ s: level.id, r: won ? 'win' : 'fail', st, sc: cutoff(POINTS[st]), d: Math.round(clock), l: leaves, sh: about(bars) + (won ? sim.calm ? level.reverse ? ', 도둑 트럭을 가운데에서 빠뜨림' : ', 더 무거운 손님까지 버팀' : level.reverse ? ', 도둑 트럭을 빠뜨림' : ', 더 무거운 손님에 무너짐' : ', 무너짐') }, { h: Object.fromEntries(ALL.map(l => [l.id, hints(l.id)]).filter(x => x[1])) }, facts); leaves = 0; clock = 0;
   }
 
   // 내가 지은 다리를 단계 칸에 작게 남긴다
