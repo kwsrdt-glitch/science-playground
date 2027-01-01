@@ -66,7 +66,7 @@ export async function mount(root, ctx) {
   const fixed = () => level.built?.length || 0, used = () => design.bars.length - fixed(), blank = () => ({ bars: copy(level.built || []), pad: 0, tmd: null });
 
   function enter() { // 지은 탑은 기기에 남아 있어 새로고침해도 이어서 고친다
-    map?.remove(); map = null; end?.remove(); end = null; design = ctx.store.get('tower-' + level.id, null) || blank(); past = []; weak = -1; before = ctx.store.get('fail-' + level.id, null);
+    map?.remove(); map = null; end?.remove(); end = null; design = ctx.store.get('tower-' + level.id, null) || blank(); if (used() > level.bars) design = blank(); past = []; weak = -1; before = ctx.store.get('fail-' + level.id, null);
     back.textContent = level.no + '단계'; for (const k of ['pad', 'tmd']) tools[k].hidden = tools[k].style.display = level.parts?.includes(k) ? '' : 'none';
     tools.pad.hidden = !level.parts?.includes('pad'); tools.tmd.hidden = !level.parts?.includes('tmd'); ask.hidden = !help[level.no]; pick('bar'); fit(); drawWave(); build(); say(level.tip); why.hidden = true;
     if (help[level.no] && ctx.store.get('help-' + level.id, 0) !== 'off') showHelp();
