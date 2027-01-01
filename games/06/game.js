@@ -20,9 +20,10 @@ export async function mount(root, ctx) {
   const img = {}; await Promise.all(NAMES.map(n => new Promise(ok => { const i = img[n] = new Image(); i.onload = i.onerror = ok; i.src = here(`img/${n}.webp`); })));
   const side = !ctx.teacher && (+String(ctx.seed || '').slice(-1) || 0) % 2, ALL = LEVELS.map(l => side ? mirror(l) : l); // 학번 홀짝으로 좌우가 뒤집힌 판을 받는다
   const info = l => ctx.data.stages[l?.id] || { b: 0, sc: 0, c: 0 };
+  const wins = l => Math.max(0, (info(l).c || 0) - (info(l).f || 0)); // c 에는 풀지 못하고 나간 것(f)도 들어 있다
   let level = ALL[0], map = null, end = null, card = null, tale = null, dead = false, raf, last = 0, T = 0, clock = 0, leaves = 0, got = 0, wake = 0;
   /* phase: play(놓는 중) show(완성을 누른 뒤) intro(시작 장면) */
-  let phase = 'play', P = bare(level), hist = [], drag = null, tr = null, showT = 0, result = null, note = '', noteT = -9, noteL = 2.8, moves = 0, demo = null, popT = {};
+  let phase = 'play', P = bare(level), hist = [], drag = null, tr = null, showT = 0, result = null, note = '', noteT = -9, noteL = 2.8, moves = 0, since = 0, demo = null, popT = {};
   const box = el('div', 'g1 g6'), cv = el('canvas'), g = cv.getContext('2d');
 
   // 소리: 기본은 끔
@@ -63,7 +64,7 @@ export async function mount(root, ctx) {
   function shine(quiet) { const was = tr, t = trace(level, aim()); tr = { lit: t.lit, segs: t.segs(), ok: happy(level, t.lit), st: stars(level, t.lit) }; if (!was || quiet) return;
     for (const c of level.star) if (t.lit[c] && !was.lit[c]) { popT[c] = T; tone(990, .03, .14); } for (const [c, k] of level.mon) if (t.lit[c] === k && was.lit[c] !== k) { popT[c] = T; tone(660, 0, .12); tone(880, .1, .18); } else if (t.lit[c] && t.lit[c] !== was.lit[c]) tone(300, 0, .08, 'sine', .1); for (const c of level.sleep) if (t.lit[c] && !was.lit[c]) tone(220, 0, .3, 'sawtooth', .06, 160); }
   const keep = () => phase === 'play' && ctx.store.set('run-' + level.id, [...P].map(([c, [t, o]]) => [c, t, o]));
-  const acted = () => { moves++; note = ''; ctx.store.set('mv-' + level.id, moves); keep(); };
+  const acted = () => { moves++; since++; note = ''; ctx.store.set('mv-' + level.id, moves); keep(); };
   const push = s => { hist.push(s); if (hist.length > 60) hist.shift(); };
 
   /* 그리기 */
@@ -123,25 +124,27 @@ export async function mount(root, ctx) {
 
   // 힌트: 부품을 몇 번 만져 본 뒤에 열린다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다
   let seen = 0, tips = null; const closeTips = () => { tips?.remove(); tips = null; }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
-  lamp.onclick = () => { if (tips) return closeTips(); if (phase !== 'play' || end || card || tale) return; if (moves < OPEN && !seen && !(info(level).c > 0)) return say('먼저 부품을 놓아 보세요. 몇 번 해 보면 힌트가 열려요'); say(seen ? level.hints[seen - 1] : '힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
+  lamp.onclick = () => { if (tips) return closeTips(); if (phase !== 'play' || end || card || tale) return; if (moves < OPEN && !seen && !wins(level)) return say('먼저 부품을 놓아 보세요. 몇 번 해 보면 힌트가 열려요'); say(seen ? level.hints[seen - 1] : '힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
     const born = performance.now(), my = tips = el('button', 'tips', el('b', '', `힌트 ${n} 보기`), el('span', '', ['생각할 점', '눈여겨볼 칸', '놓는 모습'][n - 1]), el('small', '', `${CUT[n] - CUT[seen]}점 깎여요`)); setTimeout(() => { if (tips === my) closeTips(); }, 8000); my.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); say(level.hints[seen - 1], 6); }; box.append(my); };
   const price = (pt, n) => Math.max(5, Math.max(pt / 2, pt - 2 * n) - CUT[seen]); // 다시 완성할 때마다 2점씩 절반까지, 힌트는 본 만큼
 
-  function record(st) {
-    const key = 'time-' + level.id; ctx.store.set(key, ctx.store.get(key, 0) + Math.round(clock)); const n = info(level).c || 0; got = price(POINTS[st], n); if (ctx.replay) { clock = 0; return; }
+  // r: win 완성, fail 여러 번 만져 보고 풀지 못한 채 나감(점수와 별은 그대로)
+  function record(r, st) {
+    const won = r === 'win', key = 'time-' + level.id; ctx.store.set(key, ctx.store.get(key, 0) + Math.round(clock)); since = 0; if (won) got = price(POINTS[st], wins(level)); if (ctx.replay) { clock = 0; return; }
     const did = ctx.store.get('did', {}); for (const [k, v] of Object.entries(ctx.data.stats?.w || {})) if (!did[k] || v[0] > did[k][0]) did[k] = v; // 다른 태블릿에서 한 것
-    if (!did[level.id] || st > did[level.id][0]) did[level.id] = [st, `${level.way} (별 ${st}개${seen ? `, 힌트 ${seen}개 봄` : ''})`, `${moves}번 옮기거나 돌려 봄`]; ctx.store.set('did', did);
-    const row = (l, c) => [l.no + '단계', '해결', c + '번', l.problem, l.about, did[l.id]?.[1] || l.way, '', '', '', did[l.id]?.[2] || '', ''].join(' | ');
-    ctx.record({ s: level.id, r: 'win', st, sc: got, d: Math.round(clock), l: leaves, sh: `${level.inv.length ? `부품 ${loose()}개, ` : ''}별 ${st}개${seen ? `, 힌트 ${seen}개 봄` : ''}` }, { h: Object.fromEntries(ALL.map(l => [l.id, hintsOf(l.id)]).filter(x => x[1])), w: did }, ALL.filter(l => l === level || info(l).c).map(l => row(l, (info(l).c || 0) + (l === level ? 1 : 0)))); leaves = 0; clock = 0;
+    if (won && (!did[level.id] || st > did[level.id][0])) did[level.id] = [st, `${level.way} (별 ${st}개${seen ? `, 힌트 ${seen}개 봄` : ''})`, `${moves}번 옮기거나 돌려 봄`]; ctx.store.set('did', did);
+    const row = l => { const mine = l === level, ok = info(l).ok || mine && won, d = did[l.id]; return [l.no + '단계', ok ? '해결' : '미해결', (info(l).c || 0) + (mine ? 1 : 0) + '번', l.problem, l.about, ok ? d?.[1] || l.way : '', '', '', '', d?.[2] || (mine ? `${moves}번 옮기거나 돌려 봄` : ''), ''].join(' | '); };
+    ctx.record({ s: level.id, r, st: won ? st : 0, sc: won ? got : 0, d: Math.round(clock), l: leaves, sh: (won ? `${level.inv.length ? `부품 ${loose()}개, ` : ''}별 ${st}개` : `${moves}번 만져 보고 나감`) + (seen ? `, 힌트 ${seen}개 봄` : '') }, { h: Object.fromEntries(ALL.map(l => [l.id, hintsOf(l.id)]).filter(x => x[1])), w: did }, ALL.filter(l => l === level || info(l).c).map(row)); leaves = 0; clock = 0;
   }
-  go.onclick = () => { if (phase !== 'play' || !tr?.ok || end || card || tale) return; closeTips(); phase = 'show'; showT = 0; result = { st: tr.st }; yay(); record(tr.st); ctx.store.set('run-' + level.id, null); };
+  const giveUp = () => { if (phase === 'play' && !map && !end && since >= OPEN) record('fail'); }; // 조금 만져 보고 나간 것은 적지 않는다
+  go.onclick = () => { if (phase !== 'play' || !tr?.ok || end || card || tale || drag) return; touch = null; closeTips(); phase = 'show'; showT = 0; result = { st: tr.st }; yay(); record('win', tr.st); ctx.store.set('run-' + level.id, null); };
   function finish() {
     const { st } = result, row = el('div', 'stars'); for (let i = 0; i < st; i++) row.append(el('i', '', '★')); row.append('★'.repeat(3 - st)); const next = ALL[ALL.indexOf(level) + 1], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', st < 3 ? '별 더 모으기' : '다시'), ahead = next && el('button', 'main', '다음');
     out.onclick = () => { ctx.store.set('run-' + level.id, null); openMap(); }; again.onclick = () => { end.remove(); end = null; phase = 'play'; if (st === 3) { P = bare(level); hist = []; } tr = null; keep(); wake = T + .4; }; if (ahead) ahead.onclick = () => { ctx.store.set('run-' + level.id, null); enter(next); };
     end = el('div', 'end', row, el('h2', '', st === 3 ? '완벽해요!' : '성공!'), el('p', '', `${got}점${seen ? ` (힌트 ${seen}개 봄)` : ''}`), ...(st < 3 ? [el('small', '', `빛이 지나지 않은 별이 ${3 - st}개 있어요`)] : []), el('div', 'btns', out, again, ...(ahead ? [ahead] : []))); box.append(end);
   }
   function enter(l = level) {
-    stopTale(); level = l; kinds = [...new Set(l.inv)]; map?.remove(); map = null; end?.remove(); end = null; clock = 0; seen = hintsOf(l.id); moves = ctx.store.get('mv-' + l.id, 0); closeTips(); back.replaceChildren(`${l.no}단계`); ask.hidden = lamp.hidden = false; say(''); phase = 'play'; P = bare(l); hist = []; drag = null; popT = {};
+    stopTale(); level = l; kinds = [...new Set(l.inv)]; map?.remove(); map = null; end?.remove(); end = null; clock = 0; seen = hintsOf(l.id); moves = ctx.store.get('mv-' + l.id, 0); closeTips(); since = 0; back.replaceChildren(`${l.no}단계`); ask.hidden = lamp.hidden = false; say(''); phase = 'play'; P = bare(l); hist = []; drag = null; popT = {};
     for (const [c, t, o] of ctx.store.get('run-' + l.id, null) || []) if (isFix(c)) P.set(c, [t, o % 4]); else if (left(t) > 0 && free(l, c) && !P.has(c)) P.set(c, [t, o % turns(t)]); // 새로고침해도 놓던 것이 그대로 이어진다
     shine(true); fit(); wake = T + .4; if (!ctx.store.get('intro-' + l.id, 0)) startTale();
   }
@@ -163,12 +166,13 @@ export async function mount(root, ctx) {
     closeHelp(); const l = level, a = el('div', 'aim'), again = el('button', 'again', '처음 장면 다시 보기'); card = helpCard(box, { ...help(img, { cave: img['bg-cave'].src, attic: img['bg-attic'].src })[l.help], onClose: () => { card = null; wake = T + .4; } }); card.querySelector('label').remove(); card.querySelector('button').textContent = '닫기';
     a.innerHTML = `<p><b>목표</b>${l.aim}</p><div><span>몬스터가 모두 빛을 받으면 성공</span><span><i>★</i>빛이 지나간 별만큼</span></div>`; card.firstChild.prepend(a); card.querySelector('.help-foot').prepend(again); again.style.visibility = STORY[l.id] ? '' : 'hidden'; again.onclick = e => { e.stopPropagation(); startTale(); };
   }
-  ask.onclick = () => { if (!map && !end && !tale && phase === 'play' && !drag) showHelp(); };
-  undo.onclick = () => { if (phase !== 'play' || !hist.length || drag) return; P = hist.pop(); shine(); keep(); tone(300, 0, .1); };
-  redo.onclick = () => { if (phase !== 'play' || end || card || drag || same()) return; push(new Map(P)); P = bare(level); shine(true); keep(); say(''); tone(200, 0, .15); };
+  ask.onclick = () => { if (!map && !end && !tale && phase === 'play' && !drag) { touch = null; showHelp(); }; };
+  undo.onclick = () => { if (phase !== 'play' || !hist.length || drag) return; touch = null; P = hist.pop(); shine(); keep(); tone(300, 0, .1); };
+  redo.onclick = () => { if (phase !== 'play' || end || card || drag || same()) return; touch = null; push(new Map(P)); P = bare(level); shine(true); keep(); say(''); tone(200, 0, .15); };
 
   /* 만지기: 끌면 놓거나 옮기고, 톡 누르면 돌아간다 */
-  let id = null, touch = null; const live = () => phase === 'play' && !map && !end && !card && !tale && T >= wake;
+  let id = null, touch = null; // 손가락을 댄 채 다른 손가락으로 단추를 누르면 그 손가락은 놓은 것으로 친다(부품이 늘어나지 않게)
+  const live = () => phase === 'play' && !map && !end && !card && !tale && T >= wake;
   cv.onpointerdown = e => { if (!live() || id !== null) return; if (tips) closeTips(); const [x, y] = at(e), i = slotAt(x, y); touch = null;
     if (i >= 0) { const t = kinds[i]; if (left(t) < 1) return say(`${PART[t][1]}${batchim(PART[t][1]) ? '은' : '는'} 모두 놓았어요. 놓은 것을 끌어서 옮기세요`); touch = { t, o: START[t], from: -1, x, y }; }
     else { const c = cellAt(x, y); let best = P.has(c) ? c : -1; if (best < 0) for (const k of P.keys()) if (Math.hypot(cx(k) - x, cy(k) - y) < Math.max(S * .6, 30)) best = k; if (best < 0) { if (level.src.some(s => s[0] === c)) say('손전등은 움직이지 않아요'); else if (level.rock.includes(c)) say('바위는 빛을 막아요'); else if (level.sleep.includes(c)) say('잠든 몬스터예요. 빛이 닿으면 깨요'); else { const m = level.mon.find(m => m[0] === c); if (m) say(`${COLOR[m[1]]} 몬스터는 ${RAY[m[1]]}을 기다려요`); } return; } const [t, o] = P.get(best); touch = { t, o, from: best, x, y }; }
@@ -183,9 +187,10 @@ export async function mount(root, ctx) {
   cv.onpointerup = e => drop(e); cv.onpointercancel = e => drop(e, true);
 
   function openMap() {
-    if (drag) { P = touch?.before || P; drag = touch = id = null; } closeHelp(); closeTips(); stopTale(); phase = phase === 'intro' ? 'play' : phase; ask.hidden = lamp.hidden = true; map?.remove(); end?.remove(); end = null;
+    if (held) { P = held.P; hist = held.hist; phase = 'play'; } giveUp();
+    if (drag) { P = touch?.before || P; drag = touch = id = null; } touch = id = null; closeHelp(); closeTips(); stopTale(); phase = phase === 'intro' ? 'play' : phase; ask.hidden = lamp.hidden = true; map?.remove(); end?.remove(); end = null;
     const next = ALL.find(l => !info(l).ok), sum = ALL.reduce((a, l) => a + info(l).b, 0), total = ALL.reduce((a, l) => a + info(l).sc, 0), out = el('button', '', '← 나가기'); out.onclick = () => ctx.exit();
-    const cards = ALL.map((l, i) => { const lock = !ctx.teacher && i > 0 && !info(ALL[i - 1]).ok, x = info(l), c = el('button', `k${i % 5} ${lock ? 'lock' : l === next ? 'next' : ''}`, el('b', '', String(l.no))), s = ctx.store.get('time-' + l.id, 0); if (lock) c.append(el('i', 'key')); else { c.append(el('span', 'st', el('u', '', '★'.repeat(x.b)), '★'.repeat(3 - x.b))); if (x.c) c.append(el('strong', '', `${x.sc}점`), el('small', '', `${x.c}번 완성${ctx.trial ? ` · 걸린 시간 ${s >= 60 ? (s / 60 | 0) + '분 ' : ''}${s % 60}초` : ''}`)); else c.append(el('small', '', l === next ? '시작' : '도전 전')); c.onclick = () => enter(l); } c.disabled = lock; c.setAttribute('aria-label', `${l.no}단계${lock ? ' 잠김' : ''}`); return c; });
+    const cards = ALL.map((l, i) => { const lock = !ctx.teacher && i > 0 && !info(ALL[i - 1]).ok, x = info(l), c = el('button', `k${i % 5} ${lock ? 'lock' : l === next ? 'next' : ''}`, el('b', '', String(l.no))), s = ctx.store.get('time-' + l.id, 0); if (lock) c.append(el('i', 'key')); else { c.append(el('span', 'st', el('u', '', '★'.repeat(x.b)), '★'.repeat(3 - x.b))); if (wins(l)) c.append(el('strong', '', `${x.sc}점`), el('small', '', `${wins(l)}번 완성${ctx.trial ? ` · 걸린 시간 ${s >= 60 ? (s / 60 | 0) + '분 ' : ''}${s % 60}초` : ''}`)); else c.append(el('small', '', x.c ? '도전 중' : l === next ? '시작' : '도전 전')); c.onclick = () => enter(l); } c.disabled = lock; c.setAttribute('aria-label', `${l.no}단계${lock ? ' 잠김' : ''}`); return c; });
     map = el('div', 'map', el('header', '', out, el('b', '', '레이저 퍼즐'), el('span', '', `★ ${sum} / ${ALL.length * 3} · 총 ${Math.min(1000, total)}점`)), el('div', 'cards', ...cards)); box.append(map);
   }
   let slow = 0, count = 0;
@@ -195,6 +200,6 @@ export async function mount(root, ctx) {
   const hidden = () => { last = 0; if (document.hidden) leaves++; };
   document.addEventListener('visibilitychange', hidden);
   kinds = [...new Set(level.inv)]; fit(); openMap(); raf = requestAnimationFrame(frame);
-  return { unmount() { dead = true; cancelAnimationFrame(raf); removeEventListener('resize', fit); document.removeEventListener('visibilitychange', hidden); try { ac?.close(); } catch {} },
+  return { unmount() { if (held) phase = 'intro'; giveUp(); dead = true; cancelAnimationFrame(raf); removeEventListener('resize', fit); document.removeEventListener('visibilitychange', hidden); try { ac?.close(); } catch {} },
     ...(ctx.test ? { state: () => ({ phase, no: level.no, map: !!map, end: end?.innerText, tale: !!tale, tip: tip.textContent, ok: tr?.ok, st: tr?.st, moves, seen, got, P: [...P].map(([c, p]) => [c, ...p]), go: !go.hidden, S, level }), cell: c => [cx(c), cy(c)], slot: t => { const s = slot(kinds.indexOf(t)); return [s.x + s.w * .3, s.y + s.h / 2]; } } : {}) };
 }
