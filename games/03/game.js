@@ -57,12 +57,14 @@ export async function mount(root, ctx) {
   const bulb = el('button', 'ico lamp'); bulb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M9 17.5c0-2.2-3-3.6-3-7.5a6 6 0 0 1 12 0c0 3.9-3 5.3-3 7.5"/></svg>'; bulb.setAttribute('aria-label', '힌트 보기');
   let seen = 0, tips = null; const cutoff = (pt, n = seen) => pt ? Math.max(5, pt - CUT[n]) : 0;
   const closeTips = () => { tips?.remove(); tips = null; };
+  // 그림을 가리지 않게 창을 띄우지 않는다. 힌트 글은 위쪽 안내 줄에, 다음 힌트 단추는 전구 바로 밑에 작게 나온다
+  const hintSay = () => { why.hidden = true; const H = HINTS[level.no], t = [, H.say, H.ta || '노란 동그라미 자리에 이음매를 만들어 보세요', H.tb || '흐린 선을 따라 지어 보세요'][seen]; say(seen === 3 && ![1, 2, 3, 16, 22].includes(level.no) ? t + '. 별 3개는 더 고민해야 해요' : t); };
   function showTips() {
-    closeTips(); const H = HINTS[level.no], n = seen + 1, more = n <= 3, tried = (ctx.data.stages[level.id]?.c || 0) > 0;
-    const say2 = H.ta || '노란 동그라미 자리에 이음매를 만들어 보세요', say3 = H.tb || '흐린 선을 따라 지어 보세요'; const dot = [1, 2, 3].map(i => el('i', i <= seen ? 'on' : '', String(i))), body = el('p', '', !tried ? '먼저 한 번 출발해 보세요. 그다음에 힌트가 열려요' : seen ? seen === 1 ? H.say : seen === 2 ? say2 : ![1, 2, 3, 16, 22].includes(level.no) ? say3 + '. 별 3개는 더 고민해야 해요' : say3 : '힌트를 보면 점수가 깎여요. 별은 그대로예요');
-    const no = el('button', '', '닫기'), yes = el('button', 'main', `힌트 ${n} 보기`), price = el('small', '', more ? `힌트 ${n}: ${['생각할 점', '막대가 필요한 자리', '본보기 다리'][n - 1]} · 별 3개일 때 ${cutoff(40)}점 → ${cutoff(40, n)}점` : '힌트를 모두 봤어요');
-    no.onclick = closeTips; yes.onclick = () => { seen = n; ctx.store.set('hint-' + level.id, seen); if (seen === 1) showTips(); else { closeTips(); say(seen === 2 ? say2 : say3); } };
-    tips = el('div', 'tips', el('div', 'tips-card', el('div', 'steps', ...dot), body, ...(tried ? [price] : []), el('div', 'btns', no, ...(tried && more ? [yes] : [])))); tips.onclick = e => { if (e.target === tips) closeTips(); }; box.append(tips);
+    if (tips) return closeTips(); if (phase !== 'build' || demo) return; if (!(ctx.data.stages[level.id]?.c > 0)) return say('먼저 한 번 출발해 보세요. 그다음에 힌트가 열려요');
+    if (seen) hintSay(); else { why.hidden = true; say('힌트를 보면 점수만 깎이고 별은 그대로예요'); } const n = seen + 1; if (n > 3) return;
+    // 실수로 누르는 것 막기: 전구를 누르고 단추를 한 번 더 눌러야 열린다. 뜨자마자 누른 것은 무시하고, 안 누르면 저절로 닫힌다
+    const born = performance.now(), kind = ['생각할 점', '눈여겨볼 자리', ['cut', 'swap'].includes(level.mode) ? '답에 가까운 자리' : '본보기 모양'][n - 1]; const card = tips = el('button', 'tips', el('b', '', `힌트 ${n} 보기`), el('span', '', kind), el('small', '', `${CUT[n] - CUT[seen]}점 깎여요`)); setTimeout(() => { if (tips === card) closeTips(); }, 8000);
+    tips.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); hintSay(); }; box.append(tips);
   }
   bulb.onclick = () => { if (map || end || card || phase !== 'build') return; showTips(); };
   go.onclick = () => begin();
@@ -136,7 +138,7 @@ export async function mount(root, ctx) {
   const swap = (x, y) => { const h = barAt(x, y, Math.max(.2, 18 / S)); if (!h) return; const on = bars[h.i][4] === 'steel'; if (!on && count(bars, 'steel') >= level.swap) return say(`쇠는 ${level.swap}개까지예요. 바꾼 막대를 누르면 되돌아와요`); edit(() => { bars[h.i][4] = on ? 'wood' : 'steel'; }); say(''); tone(on ? 260 : 520, 0, .12); };
   const hang = (x, y) => { const d = near(x, y, grab() * 1.4); if (!d) return say('이음매를 누르면 쇠공이 달려요'); const i = bars.findIndex(b => b[4] === 'ball' && b[0] === d.x && b[1] === d.y), b = [d.x, d.y, d.x, d.y, 'ball']; if (i >= 0) { edit(() => bars.splice(i, 1)); return; } const bad = refuse(level, bars, b); if (bad) return say(`쇠공은 ${level.max.ball}개까지예요`); edit(() => bars.push(b)); say(''); tone(180, 0, .15); };
   const wipe = (x, y) => { const n = bars.findIndex(b => b[4] === 'ball' && Math.hypot(b[0] - x, b[1] - .3 - y) < .25); if (n >= 0) return edit(() => bars.splice(n, 1)); const h = barAt(x, y, Math.max(.16, 14 / S)); if (h) { edit(() => bars.splice(h.i, 1)); tone(240, 0, .1, 'triangle', .15, 140); jig = Math.min(1.4, jig + .5); } };
-  cv.onpointerdown = e => { if (map || end || card) return; e.preventDefault(); if (demo) { if (sim.fail) endDemo(); return; } if (look > 0) { look = 0; return; } if (phase === 'crash') { if (stop > .8) retry(); return; } if (phase !== 'build' || press) return;
+  cv.onpointerdown = e => { if (map || end || card) return; e.preventDefault(); closeTips(); if (demo) { if (sim.fail) endDemo(); return; } if (look > 0) { look = 0; return; } if (phase === 'crash') { if (stop > .8) retry(); return; } if (phase !== 'build' || press) return;
     const [x, y] = at(e), [a, b] = world(x, y); try { cv.setPointerCapture(e.pointerId); } catch {} press = { id: e.pointerId, px: x, py: y, sx: x, sy: y, touch: e.pointerType !== 'mouse', from: null };
     if (tool === 'erase') return wipe(a, b); if (tool === 'swap') return swap(a, b); if (tool === 'ball') return hang(a, b);
     if (tool === 'move') { const d = near(a, b, grab() * 1.3, d => d.own && !d.land); if (d) { press.node = d; past.push(copy(bars)); } else say('직접 만든 이음매만 옮길 수 있어요'); return; }
@@ -162,7 +164,7 @@ export async function mount(root, ctx) {
   // 두 번 실패하면 가장 많이 처진 이음매를 알려 준다
   function propAt() { if (level.x1 == null || level.bin || level.own || level.reverse != null || (fails[level.id] || 0) < 2) return null; const t = new Sim(level, bars); t.run(); let b = null, m = .15; for (const r of t.roads) for (const i of [r.a, r.c]) { const n = t.N[i]; if (n.fix || n.slide) continue; const d = n.y0 - n.y; if (d > m) { m = d; b = [n.x0, n.y0]; } } return b; }
   const fails = {};
-  function begin() { if (map || end || card || phase !== 'build' || press) return; if (!ready(level, bars)) return say(`막대를 ${level.cut - used(level, bars)}개 더 빼세요`); phase = 'run'; weak = null; why.hidden = true; say(''); look = 0; sim = new Sim(level, bars); acc = 0; told = 0; saved = false; slow = 1; stop = 0; jig = 0; bits = []; puffs = []; cheerT = 0; shout = null; box.classList.add('shake'); tone(220, 0, .25, 'triangle', .2, 330); }
+  function begin() { if (map || end || card || phase !== 'build' || press) return; closeTips(); if (!ready(level, bars)) return say(`막대를 ${level.cut - used(level, bars)}개 더 빼세요`); phase = 'run'; weak = null; why.hidden = true; say(''); look = 0; sim = new Sim(level, bars); acc = 0; told = 0; saved = false; slow = 1; stop = 0; jig = 0; bits = []; puffs = []; cheerT = 0; shout = null; box.classList.add('shake'); tone(220, 0, .25, 'triangle', .2, 330); }
   function retry() { if (phase !== 'crash') return; build(); say(prop ? '화살표가 있는 곳을 받쳐 보세요' : weak ? '동그라미 친 막대가 가장 먼저 부러졌어요' : ''); }
   const spark = (n, x, y, w, life, o = {}) => puffs.push({ n, x, y, w, life, max: life, vx: 0, vy: 0, a: 0, ...o });
   function events() {

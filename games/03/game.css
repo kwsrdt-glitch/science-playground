@@ -56,13 +56,9 @@
 .g3 .tray .clear { flex-direction: column; height: 54px; padding: 0 12px; border-radius: 18px; background: #ffffffe0; font-size: 14px; line-height: 1.25; color: #3a5375; white-space: nowrap; }
 .g3 .tray .part small { font-size: 15px; color: #1d3350; }
 .g3 .top .lamp { position: absolute; top: 8px; right: 174px; color: #b87400; } .g3 .top .lamp[hidden] { display: none; }
-.g3 .tips { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; background: #1d2d4066; }
-.g3 .tips-card { background: #fff; border-radius: 26px; padding: 20px 34px; text-align: center; max-width: 88vw; box-sizing: border-box; color: #1d3350; } .g3 .tips .steps { display: flex; justify-content: center; gap: 10px; } .g3 .tips .steps i { width: 30px; height: 30px; border-radius: 50%; background: #e6ebf0; color: #7a8794; font: 700 16px/30px system-ui; } .g3 .tips .steps i.on { background: #ffd34d; color: #6b4700; }
-.g3 .tips p { font-size: 24px; margin: 14px 0 8px; word-break: keep-all; } .g3 .tips small { font-size: 16px; color: #9a6200; } .g3 .tips .btns { display: flex; justify-content: center; gap: 12px; margin-top: 16px; } .g3 .tips .btns button { min-height: 46px; padding: 8px 24px; border-radius: 12px; background: #eef2f5; font-size: 18px; } .g3 .tips .btns .main { background: #b8472a; color: #fff; }
 @media (max-height: 500px) {
   .g3 .tray { gap: 6px; } .g3 .purse { width: 138px; height: 46px; padding: 5px 11px; border-radius: 15px; } .g3 .purse b { font-size: 15px; } .g3 .purse > div:first-child { font-size: 12px; } .g3 .purse .bar { height: 10px; margin-top: 4px; } .g3 .purse .goal { font-size: 18px; }
   .g3 .tray .clear { height: 46px; font-size: 12px; padding: 0 9px; border-radius: 15px; } .g3 .tray .part small { font-size: 12.5px; }
-  .g3 .tips-card { padding: 12px 24px; border-radius: 20px; } .g3 .tips p { font-size: 18px; margin: 8px 0 4px; } .g3 .tips small { font-size: 13px; } .g3 .tips .btns { margin-top: 8px; } .g3 .tips .btns button { min-height: 38px; padding: 4px 18px; font-size: 15px; } .g3 .tips .steps i { width: 24px; height: 24px; font-size: 13px; line-height: 24px; }
 }
 @media (max-width: 760px) { .g3 .tray { justify-content: flex-start; padding-left: 8px; gap: 4px; } .g3 .tray .part { padding: 3px 7px; } .g3 .tray .part img { width: 36px !important; } .g3 .purse { width: 124px; } .g3 .tray .tool { width: 42px; min-width: 42px; } .g3 .tray .tool img { width: 38px; } }
 /* 재료 칸 모서리의 남은 개수, 그림으로 세는 막대 */
@@ -76,3 +72,6 @@
 @media (max-height: 500px) { .g3 .tray .cnt { top: -7px; right: -5px; font-size: 12px; padding: 2px 5px; min-width: 16px; } .g3 .purse .slots i, .g3 .purse .slots img { width: 24px; } .g3 .purse.few { min-width: 110px; } .g3 .purse .slots { gap: 4px; margin-top: 2px !important; } }
 @media (max-height: 500px) { .g3 .purse.balls .slots i, .g3 .purse.balls .slots img { height: 20px; } .g3 .purse.balls .slots img { width: auto; } }
 .g3 .tray .part img[src*="weight"] { object-fit: contain; }
+.g3 .tips { position: absolute; z-index: 3; top: 66px; right: 40px; min-width: 150px; padding: 9px 18px; border-radius: 16px; background: #fff; color: #1d3350; text-align: center; box-shadow: 0 3px 12px #1d2d4040; }
+.g3 .tips b { display: block; font-size: 19px; } .g3 .tips span { display: block; font-size: 16px; } .g3 .tips small { font-size: 15px; color: #9a6200; }
+@media (max-height: 500px) { .g3 .tips { top: 56px; right: 122px; min-width: 120px; padding: 6px 14px; } .g3 .tips b { font-size: 16px; } .g3 .tips span { font-size: 13px; } .g3 .tips small { font-size: 13px; } }
