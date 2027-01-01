@@ -41,3 +41,8 @@
 .g3 .end small { font-size: 19px; color: #3a5375; }
 @media (max-height: 500px) { .g3 .end small { font-size: 15px; } .g3 .end .stars { font-size: 48px; } .g3 .end h2 { font-size: 26px; } .g3 .end .btns { margin-top: 4px; } }
 @media (max-height: 500px) { .g3 .hint, .g3 .why { right: auto; left: 12px; top: 58px; max-width: 32vw; text-align: left; } .g3 .hint span, .g3 .why span { border-radius: 14px; line-height: 1.45; word-break: keep-all; } }
+.g3 .map .cards button { position: relative; overflow: hidden; }
+.g3 .map .cards em { font-style: normal; font-size: clamp(12px, 1vw, 16px); color: #3a5375; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g3 .map .cards .next em { color: #fff; } .g3 .map .cards .lock em { opacity: .6; }
+.g3 .map .mine { position: absolute; top: 2px; right: 3px; width: 38%; height: 38%; opacity: .9; pointer-events: none; } .g3 .map .mine svg { width: 100%; height: 100%; padding: 2px; box-sizing: border-box; }
+.g3 .map .cards .lock { gap: 3px; }
