@@ -28,9 +28,8 @@ button.sw{position:relative;flex:none;width:70px;height:32px;padding:0;border:0;
 .all{display:flex;align-items:center;justify-content:space-between;padding:14px;margin-bottom:12px;font-size:17px}#t-open.wait{pointer-events:none;opacity:.6}
 .one{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
 .p{--c:#2f6fb0;--soft:#e6f0fa}.e{--c:#a5600f;--soft:#fbefdc}.c{--c:#7048ab;--soft:#f0eafa}.b{--c:#27784f;--soft:#e3f3ea}.m{--c:#b8472a;--soft:#fbe9e4}
-.rec{display:grid;grid-template-columns:240px 1fr;gap:14px;align-items:start}@media(max-width:760px){.rec{grid-template-columns:1fr}}
-#who{padding:8px;display:grid;gap:4px;max-height:70vh;overflow:auto}#who button{border:0;text-align:left}#who button.on{background:#e6f0fa;color:var(--blue);font-weight:800}
-.les{padding:14px 18px;margin-bottom:12px}.les h3{margin:0 0 8px;font-size:17px;display:flex;justify-content:space-between;align-items:center;gap:10px}.les td{white-space:normal;vertical-align:top}.empty{padding:24px;color:var(--mute);text-align:center}
+.tags{display:flex;flex-wrap:wrap;gap:6px;white-space:normal}.tags .tag{white-space:nowrap}
+.empty{padding:24px;color:var(--mute);text-align:center}
 </style>
 </head>
 <body>
@@ -48,7 +47,7 @@ button.sw{position:relative;flex:none;width:70px;height:32px;padding:0;border:0;
   <p>비밀번호 초기화와 계정 삭제는 <a href="https://dscience.vercel.app/" target="_blank" rel="noopener">홈페이지</a>의 학생 관리에서 한다. 여기서 삭제하면 놀이터 기록만 지워진다.</p>
   <div class="card scroll"><table><thead><tr><th><input type="checkbox" id="all" aria-label="모두 고르기"></th><th>학번</th><th>이름</th><th>가입</th><th>마지막 로그인</th></tr></thead><tbody id="users"></tbody></table></div>
 </section>
-<section id="t-rec" hidden><div class="bar" style="margin-top:0"><h2>생활기록부 자료</h2><button id="xrec">엑셀 내려받기</button></div><div class="rec"><div class="card" id="who"></div><div id="facts"></div></div></section>
+<section id="t-rec" hidden><div class="bar" style="margin-top:0"><h2>생활기록부 자료</h2><button id="xrec">엑셀 내려받기</button></div><div class="card scroll"><table><thead><tr><th>학생</th><th>모인 자료 (해결한 문제 수)</th></tr></thead><tbody id="facts"></tbody></table></div></section>
 </main>
 </div>
 <script>
@@ -76,7 +75,7 @@ function twice(b,f){b.onclick=()=>{if(b.dataset.sure)return f();const t=b.textCo
 // 기록 한 줄: 단계 | 결과 | 시도 | 문제 상황 | 관련 힘과 개념 | 사용한 방법 | 첫 발 | 성공한 발 | 바꾼 것 | 조건
 const lines=p=>String(p&&p.facts||'').split('\n').filter(x=>x.includes(' | ')).map(x=>x.split(' | '));
 const brief=p=>{const a=lines(p).filter(x=>x[1]==='해결');return[a.length+'개 해결',[...new Set(a.flatMap(x=>x[4].split(', ')))].join(', ')]};
-const picked=new Set();let cur='';
+const picked=new Set();
 const hm=t=>new Date(t).toTimeString().slice(0,5),when=t=>t?`${new Date(t).getMonth()+1}/${new Date(t).getDate()} ${hm(t)}`:'-';
 const btn=(t,f,c)=>{const b=el('button',t,c);b.onclick=f;return b};
 // 열림/닫힘 토글스위치: 누르면 바로 넘어가고 저장 뒤 다시 그린다
@@ -156,17 +155,12 @@ $('delall').onclick=()=>erase({all:true},S.students.length);
 // 생활기록부 자료: 문장은 선생님이 직접 쓰고, 여기서는 재료만 모아 보여 준다
 const solved=p=>lines(p).filter(x=>x[1]==='해결');
 function drawRec(){
-  if(!S.students.some(s=>s.id===cur))cur=(S.students[0]||{}).id||'';
-  $('who').replaceChildren(...S.students.map(s=>btn(s.id+' '+s.name,()=>{cur=s.id;drawRec()},s.id===cur?'on':'')));
-  $('who').hidden=!S.students.length;
-  const cards=S.progress.filter(p=>p.id===cur&&solved(p).length).sort((a,b)=>a.game-b.game).map(p=>{
-    const c=el('div',null,'card les scroll'),h=el('h3'),a=solved(p),t=el('table');
-    const head=el('tr');['단계','문제 상황','관련 힘','쓴 방법','바꾼 것','시도'].forEach(x=>head.append(el('th',x)));t.append(head);
-    a.forEach(x=>t.append(row([x[0],x[3]||'',x[4]||'',x[5]||'',x[8]||'-',x[2]||''])));
-    const text=[`${p.game}차시 ${GAMES[p.game-1]}`,...a.map(x=>`${x[0]} | 문제: ${x[3]} | 힘: ${x[4]} | 방법: ${x[5]}${x[8]?' | 바꾼 것: '+x[8]:''} | ${x[2]}`)].join('\n');
-    const b=btn('복사',()=>navigator.clipboard.writeText(text).then(()=>b.textContent='복사됨',()=>b.textContent='복사 실패'));
-    h.append(el('span',`${p.game}차시 ${GAMES[p.game-1]} · ${a.length}개 해결`),b);c.append(h,t);return c});
-  $('facts').replaceChildren(...(cards.length?cards:[el('div','해결한 기록 없음','card empty')]));
+  $('facts').replaceChildren(...S.students.map(s=>{
+    const name=el('span'),tags=el('span',null,'tags');name.append(el('b',s.name),el('small',' '+s.id));
+    S.progress.filter(p=>p.id===s.id&&solved(p).length).sort((a,b)=>a.game-b.game).forEach(p=>tags.append(el('span',`${p.game}차시 ${GAMES[p.game-1]} ${solved(p).length}`,'tag')));
+    if(!tags.children.length)tags.append(el('small','없음'));
+    return row([name,tags])}));
+  empty($('facts'),2,'아직 가입한 학생 없음');
 }
 function draw(){drawClass();drawOpen();drawUsers();drawRec()}
 ['전체 차시',...GAMES.map((t,i)=>(i+1)+'차시 '+t)].forEach((t,i)=>{const o=el('option',t);o.value=i;$('pick').append(o)});$('pick').onchange=draw;
