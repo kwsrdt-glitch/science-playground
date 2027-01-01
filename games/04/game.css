@@ -2,10 +2,9 @@
 .g4 { background: #d9ebbf; }
 .g4 canvas { left: 0; top: 0; transform: none; width: 100%; height: 100%; }
 .g4 .top .q { position: absolute; top: 8px; right: 122px; font: 700 24px/1 system-ui; color: #3a5375; padding: 0; }
-.g4 .hint { position: absolute; top: 60px; left: 0; right: 0; text-align: center; pointer-events: none; }
+.g4 .hint { position: absolute; top: 8px; left: 0; right: 0; text-align: center; pointer-events: none; }
 .g4 .hint > div { display: inline-block; background: #ffffffe6; border-radius: 22px; padding: 7px 22px; line-height: 1.35; max-width: 92vw; }
-.g4 .hint b { display: block; font-weight: 700; font-size: 20px; color: #b8472a; }
-.g4 .hint span { display: block; font-size: 17px; } .g4 .hint span[hidden] { display: none; }
+.g4 .hint > div > span { display: block; font-size: 17px; } .g4 .hint > div > span[hidden] { display: none; }
 .g4 .aim { background: #fff4dc; border-radius: 16px; padding: 10px 18px; margin-bottom: 8px; }
 .g4 .aim p { margin: 0; font-size: clamp(16px, 3.8vh, 28px); color: #1d3350; } .g4 .aim p b { background: #b8472a; color: #fff; border-radius: 10px; padding: 2px 12px; margin-right: 10px; font-weight: 400; }
 .g4 .aim div { margin-top: 5px; display: flex; justify-content: center; gap: 24px; font-size: clamp(13px, 2.6vh, 20px); } .g4 .aim i { font-style: normal; color: #f0a020; margin-right: 6px; }
@@ -43,16 +42,40 @@
 .g4 .map .cards { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(104px, 1fr)); }
 .g4 .map .cards em { font-style: normal; font-size: clamp(13px, 1.15vw, 18px); color: #3a5375; white-space: nowrap; }
 .g4 .map .cards .next em { color: #fff; } .g4 .map .cards .lock em { opacity: .6; }
+.g4 .faces { display: flex; align-items: center; justify-content: center; gap: 10px; --w: clamp(15px, calc(50vw / var(--m, 22)), 32px); }
+.g4 .faces > b { font: 800 26px/1 system-ui; color: #2f7d4f; min-width: 32px; text-align: right; } .g4 .faces > b.low { color: #d2402c; }
+.g4 .faces > div { display: flex; padding-bottom: 19px; }
+.g4 .faces span { position: relative; width: var(--w); height: calc(var(--w) * .92); display: block; }
+.g4 .faces span i { position: absolute; inset: 0; background: url(img/idle.webp) 50% 0 / 92% auto no-repeat; transition: opacity .2s; }
+.g4 .faces span[data-k=ill] i { background-image: url(img/sneeze.webp); opacity: .75; } .g4 .faces span[data-k=joy] i { background-image: url(img/laugh.webp); } .g4 .faces span[data-k=wait] i, .g4 .faces span[data-k=off] i { opacity: .25; }
+.g4 .faces span.pop i { animation: g4pop .35s; } @keyframes g4pop { 40% { transform: scale(1.5); } }
+.g4 .faces u { position: absolute; right: 50%; margin-right: -10px; top: calc(100% + 1px); display: flex; align-items: center; gap: 3px; text-decoration: none; }
+.g4 .faces u svg { width: 20px; height: 20px; flex: none; fill: #c3ced8; } .g4 .faces u.on svg { fill: #f2a51e; }
+.g4 .faces u em { font: 700 14px/1 'Gowun Dodum', sans-serif; color: #5b6b80; white-space: nowrap; } .g4 .faces u.on em { color: #9a6200; }
+.g4 .faces.glow u { animation: g4glow 1s infinite; } @keyframes g4glow { 50% { transform: scale(1.35); } }
+.g4 .story { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(860px, 94vw); box-sizing: border-box; background: #fffffff2; border-radius: 26px; padding: 12px 22px 14px; text-align: center; display: grid; grid-template-columns: 96px 1fr 128px; align-items: center; column-gap: 10px; box-shadow: 0 6px 24px #1d335026; word-break: keep-all; }
+.g4 .story[hidden] { display: none; }
+.g4 .story p { grid-column: 2; margin: 4px 0 0; font-size: 28px; line-height: 1.3; color: #1d3350; } .g4 .story p b { color: #b8472a; font-weight: 700; }
+.g4 .story small { grid-column: 2; display: block; margin-top: 3px; font-size: 18px; color: #4a5f78; } .g4 .story small[hidden] { display: none; }
+.g4 .story .dots { grid-column: 1 / -1; display: flex; justify-content: center; gap: 7px; } .g4 .story .dots i { width: 8px; height: 8px; border-radius: 4px; background: #c9d3dc; } .g4 .story .dots i.on { width: 22px; background: #f5a92e; }
+.g4 .story .btns { display: contents; } .g4 .story .main, .g4 .story .jump { grid-row: 2 / 4; } .g4 .story .main { grid-column: 3; background: #b8472a; color: #fff; border-radius: 14px; padding: 12px 0; font-size: 21px; }
+.g4 .story .jump { grid-column: 1; background: none; color: #5b6b80; font-size: 16px; padding: 12px 0; }
+.g4.telling .tray, .g4.telling .go { visibility: hidden; }
+.g4 .help .help-card .again { grid-column: 1; justify-self: start; background: none; color: #4a5f78; font-size: 16px; padding: 8px 4px; text-decoration: underline; }
+.g4 .end .faces { --w: clamp(16px, calc(78vw / var(--m, 22)), 44px); margin: 6px 0; } .g4 .end .faces > b { font-size: 40px; min-width: 50px; } .g4 .end .faces > div { padding-bottom: 24px; }
 @media (max-height: 500px) {
-  .g4 .hint { top: 6px; padding: 0 138px 0 92px; } .g4 .got { display: none; } .g4 .hint > div { padding: 3px 12px; border-radius: 14px; line-height: 1.25; } .g4 .hint b { font-size: 13px; } .g4 .hint span { font-size: 12px; }
+  .g4 .faces { --w: clamp(13px, calc((100vw - 330px) / 23), 24px); gap: 5px; } .g4 .faces > b { font-size: 18px; min-width: 22px; } .g4 .faces > div { padding-bottom: 13px; } .g4 .faces u svg { width: 14px; height: 14px; } .g4 .faces u { margin-right: -7px; } .g4 .faces u em { font-size: 10px; }
+  .g4 .story { bottom: 8px; padding: 7px 14px 8px; border-radius: 18px; } .g4 .story p { font-size: 18px; margin-top: 3px; } .g4 .story small { font-size: 13px; margin-top: 1px; } .g4 .story { grid-template-columns: 62px 1fr 78px; } .g4 .story .main { font-size: 15px; padding: 9px 0; } .g4 .story .jump { font-size: 13px; }
+  .g4 .end { gap: 3px; } .g4 .end .faces { --w: clamp(14px, calc(70vw / 23), 28px); margin: 0; } .g4 .end .faces > b { font-size: 24px; } .g4 .end .faces > div { padding-bottom: 16px; } .g4 .help .help-card .again { font-size: 13px; }
+  .g4 .hint { top: 6px; padding: 0 138px 0 92px; } .g4 .hint > div { padding: 3px 12px; border-radius: 14px; line-height: 1.25; } .g4 .hint > div > span { font-size: 12px; }
   .g4 .aim { padding: 3px 10px; margin-bottom: 3px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 14px; } .g4 .aim div { margin: 0; gap: 10px; } .g4 .help-card { padding-top: 6px; } .g4 .help-card h3 { margin: 0 0 3px; } .g4 .help-card figure { width: 42vw; } .g4 .help-card figure > div { width: min(38vw, calc((100vh - 152px) * 1.19)); margin: 0 auto; } .g4 .help-card figcaption { font-size: 12px; }
 .g4 .back span { display: none; }
   /* 휴대전화: 아래 줄이 맨 아랫집을 가리므로 왼쪽에 세로로 세운다 */
   .g4 .tray { left: max(6px, env(safe-area-inset-left)); right: auto; top: 50px; bottom: 4px; flex-direction: column; align-items: flex-start; justify-content: center; }
-  .g4 .goal > :nth-child(n + 3) { display: none; } .g4 .more { max-width: 104px; box-sizing: border-box; flex-wrap: wrap; height: auto !important; padding: 4px 8px !important; } .g4 .tray .clock { width: 96px; height: 26px; padding: 0 10px; }
+  .g4 .more { max-width: 104px; box-sizing: border-box; flex-wrap: wrap; height: auto !important; padding: 4px 8px !important; } .g4 .tray .clock { width: 96px; height: 26px; padding: 0 10px; }
   .g4 .tray { gap: 6px; } .g4 .tray > * { height: 38px; border-radius: 14px; } .g4 .tray .undo { width: 42px; padding: 10px; }
   .g4 .stock { font-size: 18px; padding: 0 12px 0 8px; } .g4 .stock img { height: 32px; } .g4 .stock.fence img { height: 24px; } .g4 .goal { font-size: 14px; padding: 0 12px; gap: 7px; } .g4 .goal b { font-size: 18px; } .g4 .tray .redo { font-size: 14px; padding: 0 12px; }
   .g4 .more { font-size: 14px; padding: 0 10px; gap: 3px; } .g4 .more svg { width: 22px; height: 22px; } .g4 .more svg:first-of-type { width: 34px; height: 34px; padding: 4px; } .g4 .more img { height: 26px; }
-  .g4 .go { width: 76px; bottom: 4px; } .g4 .end small { font-size: 15px; } .g4 .end .stars { font-size: 48px; } .g4 .end h2 { font-size: 26px; } .g4 .end .btns { margin-top: 4px; }
+  .g4 .go { width: 76px; bottom: 4px; } .g4 .end small { font-size: 15px; } .g4 .end .stars { font-size: 36px; } .g4 .end h2 { font-size: 26px; } .g4 .end .btns { margin-top: 4px; }
 }
 body:has(.g4 .help) #fs { display: none; } /* 좁은 화면에서 전체화면 단추가 목표를 가리지 않게 */

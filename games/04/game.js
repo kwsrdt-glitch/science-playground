@@ -2,6 +2,7 @@ import { LEVELS, TITLES } from './levels.js';
 import * as G from './rules.js';
 import { helpCard } from '../../shared/help.js';
 import { scenes } from './help.js';
+import { STORY, goalText } from './story.js';
 
 const { OK, SICK, SAFE, WAIT, WELL } = G, here = p => new URL(p, import.meta.url).href;
 const NAMES = ['idle', 'scared', 'vax', 'laugh', 'sick', 'sneeze', 'rest', 'nurse', 'student', 'student-sick', 'student-scared', 'student-laugh', 'desk', 'yard', 'syringe', 'germ', 'fence-h', 'bg-meadow', 'bg-class', 'bg-plaza', 'bg-river', 'baby', 'doctor', 'guest', 'mosq', 'spring', 'dirty', 'sieve', 'puddle', 'filled', 'gate', 'bus', 'stop', 'wheel'];
@@ -29,32 +30,46 @@ export async function mount(root, ctx) {
   const icon = () => { speaker.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3.5L12 5v14l-4.5-4H4z${sound ? 'M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11' : 'M16 9.5l5 5M21 9.5l-5 5'}"/></svg>`; speaker.setAttribute('aria-label', sound ? '소리 끄기' : '소리 켜기'); };
   speaker.onclick = () => { sound = !sound; ctx.store.set('sound', sound); icon(); tone(660); }; icon();
 
-  const hud = el('div', 'got'); for (let i = 0; i < 3; i++) { const x = el('i'); x.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg>`; hud.append(x); }
-  const tip = el('span'), want = el('b'), hint = el('div', 'hint', el('div', '', want, tip)), say = t => { tip.textContent = t; tip.hidden = !t; };
+  // 얼굴 줄: 지켜야 할 몬스터가 한 줄로 서 있고, 아프면 얼굴이 초록으로 바뀐다. 별은 그 자리까지 지키면 켜진다
+  const star = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg>`;
+  function faceRow() {
+    const box = el('div', 'faces'), num = el('b'), row = el('div'); box.append(num, row); let was = '';
+    return { box, draw(n, h, wait, marks, lit) { // h 지킨 수, wait 아직 안 온 손님
+      const key = [n, h, wait, lit, marks].join(); if (key === was) return; was = key; box.style.setProperty('--m', n);
+      if (row.children.length !== n || row.dataset.m !== String(marks)) { row.dataset.m = marks; row.replaceChildren(...Array.from({ length: n }, (_, i) => { const f = el('span', '', el('i')), k = marks.indexOf(i + 1); if (k >= 0) { const m = el('u'); m.innerHTML = (k ? '' : '<em>성공</em>') + star; f.append(m); } return f; })); }
+      [...row.children].forEach((f, i) => { const laugh = level.mode === 'laugh', kind = level.kind === 'find' ? i < h ? 'ok' : 'off' : i < h ? laugh ? 'joy' : 'ok' : i < h + wait ? 'wait' : laugh ? 'ok' : 'ill'; if (f.dataset.k !== kind) { f.className = f.dataset.k ? 'pop' : ''; f.dataset.k = kind; } f.querySelector('u')?.classList.toggle('on', lit && h > i); });
+      num.textContent = level.kind === 'find' ? '남은 기회' : h; num.classList.toggle('low', lit && h < marks[0]);
+    } };
+  }
+  const marks = () => level.kind === 'find' ? [] : [level.pass, level.two ?? level.best - 1, level.best], faces = faceRow();
+  const showFaces = () => faces.draw(level.kind === 'find' ? 3 : people(), healthy(), level.guests ? level.guests.slice(pz.g).filter(g => !g[4]).length : 0, marks(), !(level.kind === 'plan' && phase === 'play'));
+  const tip = el('span'), hint = el('div', 'hint', el('div', '', faces.box, tip)), say = t => { tip.textContent = t; tip.hidden = !t; };
   // 목표: 설명 창 맨 위와 게임 화면 위에 늘 보인다
   const people = () => level.kind === 'class' ? [...level.seats].filter(c => c === 'o').length : level.mon ? [...level.mon, ...(level.guests || []).map(g => g.slice(1))].filter(m => !m[3]).length : level.mode === 'laugh' ? level.at.length : level.at.length - (level.sick?.length || 0) - (level.spring?.length || 0);
   const aimText = () => { const n = people(), p = level.pass; return level.kind === 'find' ? '세 번 안에 첫 환자 찾기' : level.mode === 'laugh' ? `${n}마리 가운데 ${p}마리 이상 웃기기` : level.mode === 'river' ? `${n}마리 가운데 ${p}마리 이상 깨끗한 물 마시게 하기` : level.baby ? `아기 ${level.baby.length}마리를 꼭 지키고, 모두 ${p}마리 이상 지키기` : `건강한 몬스터 ${n}마리 가운데 ${p}마리 이상 지키기`; };
   const starText = () => [level.pass, level.two ?? level.best - 1, level.best].map((v, i) => `<span><i>${'★'.repeat(i + 1)}</i>${level.kind === 'find' ? `${3 - i}번 만에` : v + '마리'}</span>`).join('');
   const help = scenes(img), ask = el('button', 'ico q', '?'); ask.setAttribute('aria-label', '설명 다시 보기');
   const closeHelp = () => { card?.remove(); card = null; };
-  const showHelp = () => { closeHelp(); card = helpCard(box, { ...help[level.no](), onClose: never => { if (never) ctx.store.set('help-' + level.id, 'off'); card = null; } }); const a = el('div', 'aim'); a.innerHTML = `<p><b>목표</b>${aimText()}</p><div>${starText()}</div>`; card.firstChild.prepend(a); };
+  const showHelp = () => { closeHelp(); card = helpCard(box, { ...help[level.no](), onClose: () => { card = null; } }); card.querySelector('label').remove(); card.querySelector('button').textContent = '닫기'; const a = el('div', 'aim'), again = el('button', 'again', '처음 장면 다시 보기'); a.innerHTML = `<p><b>목표</b>${aimText()}</p><div>${starText()}</div>`; card.firstChild.prepend(a); card.querySelector('.help-foot').prepend(hist.length || tried.length || wrong ? el('span') : again); again.onclick = e => { e.stopPropagation(); startStory(); }; };
   ask.onclick = () => { if (!map && !end && !busy()) showHelp(); };
 
   // 아래: 남은 도구, 건강한 수와 목표, 되돌리기, 처음부터
-  const stockN = el('b'), stockP = el('span'), stock = el('div', 'stock', stockP, stockN), now = el('b'), aim = el('b'), nowT = el('span'), goal = el('div', 'goal', nowT, now, el('i'), el('span', '', '목표'), aim), undo = el('button', 'undo'), redo = el('button', 'redo', '처음부터'), left = el('u'), time = el('div', 'clock', el('i', '', left)), go = el('button', 'go', pic('go')), more = el('div', 'more'); // more: 바람 예보, 들어올 손님
+  const stockN = el('b'), stockP = el('span'), stock = el('div', 'stock', stockP, stockN), undo = el('button', 'undo'), redo = el('button', 'redo', '처음부터'), left = el('u'), time = el('div', 'clock', el('i', '', left)), go = el('button', 'go', pic('go')), more = el('div', 'more'); // more: 바람 예보, 들어올 손님
   undo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H9"/></svg>'; undo.setAttribute('aria-label', '되돌리기'); go.setAttribute('aria-label', '시작');
-  const tray = el('div', 'tray', stock, more, time, goal, undo, redo);
-  box.append(cv, el('div', 'top', back, speaker, ask), hud, hint, tray, go); root.append(box);
+  const tray = el('div', 'tray', stock, more, time, undo, redo);
+  box.append(cv, el('div', 'top', back, speaker, ask), hint, tray, go); root.append(box);
 
   // 1280×768 화면을 기기에 맞춰 키운다. 저사양 태블릿을 위해 픽셀 수는 1.5배까지만
   let ratio = 1, vw = 1, vh = 1, K = 1, DX = 0, DY = 0, back0 = null;
   const X = x => flip > 0 ? x : 1280 - x;
-  const fit = () => { vw = box.clientWidth || 1; vh = box.clientHeight || 1; ratio = Math.min(devicePixelRatio || 1, 1.5); cv.width = vw * ratio; cv.height = vh * ratio; K = Math.min(vw / 1280, vh / 768); DX = (vw - 1280 * K) / 2; DY = (vh - 768 * K) / 2; paint(); };
+  const fit = () => { vw = box.clientWidth || 1; vh = box.clientHeight || 1; ratio = Math.min(devicePixelRatio || 1, 1.5); cv.width = vw * ratio; cv.height = vh * ratio; K = Math.min(vw / 1280, vh / 768); DX = (vw - 1280 * K) / 2; DY = (vh - 768 * K) / 2; cam.x = vw / 2; cam.y = vh / 2; paint(); };
   addEventListener('resize', fit);
   const at = e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left - DX) / K; return [flip > 0 ? x : 1280 - x, (e.clientY - r.top - DY) / K]; };
 
+  // 카메라: 보여 줄 곳으로 천천히 다가간다
+  const cam = { x: 0, y: 0, z: 1, to: null }, look = (p, z = 1) => { cam.to = p ? { p, z } : null; };
   /* 상태. phase: play(두는 중) show(번지는 중) run(광장에서 걷는 중) party(끝 장면) */
-  let phase = 'play', s = null, hist = [], spent = 0, anim = null, party = null, press = null, pz = null, seats = [], held = null, tried = [], bits = [], acc = 0, last = 0, drop = [], bump = [], P = [], wrong = 0, pickd = -1, route = null, ride = null, idleT = 0; // P: 미리 고른 집, wrong: 첫 환자를 틀린 수
+  let phase = 'play', s = null, hist = [], spent = 0, anim = null, party = null, press = null, pz = null, seats = [], held = null, tried = [], bits = [], acc = 0, last = 0, drop = [], bump = [], P = [], wrong = 0, pickd = -1, kin = [], route = null, ride = null, idleT = 0; // P: 미리 고른 집, wrong: 첫 환자를 틀린 수
   const busy = () => phase !== 'play';
   const healthy = () => level.kind === 'find' ? level.best - wrong : level.kind === 'plan' ? s.I.filter((v, i) => level.mode === 'laugh' ? v === SICK : v !== SICK && !level.spring?.includes(i)).length : level.kind === 'vac' ? G.healthy(s) : level.kind === 'class' ? G.well(seats) : pz.safe;
   const roadAt = (k, t, rev) => { const [a, b, c] = level.roads[k], A = level.at[a], B = level.at[b], u = rev ? 1 - t : t, m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + c * 2], v = 1 - u; return [v * v * A[0] + 2 * v * u * m[0] + u * u * B[0], v * v * A[1] + 2 * v * u * m[1] + u * u * B[1]]; };
@@ -73,28 +88,62 @@ export async function mount(root, ctx) {
 
   function reset() { // 단계를 처음 모습으로
     phase = 'play'; anim = party = press = held = null; hist = []; tried = []; spent = 0; bits = []; acc = 0; drop = []; bump = []; box.classList.remove('busy'); pz = null; s = null; P = []; wrong = 0; pickd = -1; ride = null; idleT = 0; board();
-    if (level.kind === 'vac') s = G.begin(level); else if (isTown()) s = { I: level.at.map((_, i) => level.kind === 'find' || level.sick?.includes(i) ? SICK : OK), t: 0 }; else if (level.kind === 'class') seats = G.sit(level); else pz = new G.Plaza(level); hudStars(0); bar();
+    if (level.kind === 'vac') s = G.begin(level); else if (isTown()) s = { I: level.at.map((_, i) => level.kind === 'find' || level.sick?.includes(i) ? SICK : OK), t: 0 }; else if (level.kind === 'class') seats = G.sit(level); else pz = new G.Plaza(level); kin = []; look(); bar();
   }
-  const hudStars = n => [...hud.children].forEach((x, i) => x.classList.toggle('on', i < n));
   const arrow = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(${[0, 90, 180, 270][flip < 0 && !(d % 2) ? (d + 2) % 4 : d]} 12 12)" d="M4 12h15M13 6l6 6-6 6"/></svg>`;
   let moreKey = '';
   function bar() {
-    const k = level.kind, l = level, h = healthy(), tool = k === 'class' ? 'student' : k === 'plaza' || l.fence ? 'fence-h' : l.mode === 'laugh' ? 'laugh' : l.mode === 'river' ? 'sieve' : l.pud ? 'filled' : 'syringe';
+    const k = level.kind, l = level, tool = k === 'class' ? 'student' : k === 'plaza' || l.fence ? 'fence-h' : l.mode === 'laugh' ? 'laugh' : l.mode === 'river' ? 'sieve' : l.pud ? 'filled' : 'syringe';
     if (stock.dataset.t !== tool) { stock.dataset.t = tool; stockP.replaceChildren(pic(tool)); } stock.classList.toggle('fence', tool === 'fence-h' || tool === 'filled'); stock.hidden = l.nurse != null || k === 'find'; stockN.textContent = '×' + (k === 'vac' ? (busy() ? 0 : s.n) : k === 'plan' ? l.picks - P.length : k === 'class' ? l.swaps - tried.length : pz?.left);
-    stock.style.setProperty('--w', k === 'plaza' && pz.left ? clamp((pz.ready - pz.t) / G.REST, 0, 1) * 100 + '%' : '0%'); nowT.textContent = k === 'find' ? '남은 기회' : l.mode === 'laugh' ? '웃음' : l.mode === 'river' ? '깨끗한 물' : '건강'; now.textContent = k === 'plan' && phase === 'play' ? '?' : h; now.classList.toggle('low', k !== 'plan' && h < l.pass); aim.textContent = k === 'find' ? '첫 환자' : l.pass + '마리'; time.hidden = k !== 'plaza';
+    stock.style.setProperty('--w', k === 'plaza' && pz.left ? clamp((pz.ready - pz.t) / G.REST, 0, 1) * 100 + '%' : '0%'); showFaces(); time.hidden = k !== 'plaza';
     undo.hidden = k !== 'vac' && k !== 'class'; redo.hidden = k === 'plaza' || k === 'find'; undo.disabled = k === 'vac' ? !hist.length || spent > 0 : !tried.length; redo.disabled = k === 'vac' ? !hist.length : k === 'plan' ? !P.length : !tried.length; go.hidden = k === 'vac' || busy() || k === 'plan' && P.length < l.picks || k === 'find' && pickd < 0;
     let key = '', html = ''; if (l.wind) { key = 'w' + s.t; html = '<em>바람</em>' + [0, 1, 2, 3].map(i => arrow(G.gust(l, s.t + i))).join(''); } else if (l.guests) { const q = l.guests.slice(pz.g); key = 'g' + pz.g; html = q.length ? '<em>손님</em>' + q.map(g => `<img src="${here(`img/${g[4] ? 'sneeze' : 'guest'}.webp`)}" alt="">`).join('') : ''; }
     more.hidden = !html; if (key !== moreKey) { moreKey = key; more.innerHTML = html; }
   }
   function enter(l = level) {
-    level = l; map?.remove(); map = null; end?.remove(); end = null; clock = 0; back.replaceChildren(`${l.no}단계`, el('span', '', ' ' + TITLES[l.no - 1])); reset(); fit(); want.textContent = '목표: ' + aimText(); say(l.tip); ask.hidden = false;
+    level = l; map?.remove(); map = null; end?.remove(); end = null; clock = 0; back.replaceChildren(`${l.no}단계`, el('span', '', ' ' + TITLES[l.no - 1])); reset(); fit(); say(l.tip); ask.hidden = false;
     // 새로고침해도 두던 수가 그대로 이어진다. 되돌리기도 한 판에 한 번뿐이다
     const r = ctx.store.get('run-' + l.id, null);
     try { if (l.kind === 'find' && r?.w) wrong = Math.min(2, r.w); if (l.kind === 'vac' && r?.m) { for (const m of r.m) { if (G.over(l, s) || (m == null ? G.moves(l, s).length : !G.moves(l, s).includes(m))) throw 0; hist.push({ s, m }); s = G.play(l, s, m); } spent = r.u || 0; if (G.over(l, s)) throw 0; }
       if (l.kind === 'class' && r?.m) for (const m of r.m) if (tried.length < l.swaps && seats[m[0]] != null && seats[m[1]] === null) { seats = G.shift(seats, m); tried.push(m); } } catch { reset(); }
     if (l.kind === 'plaza' && ctx.store.get('run-' + l.id, null)) { ctx.store.set('run-' + l.id, null); record('quit', 0, '하던 중에 화면을 벗어남'); }
-    bar(); if (ctx.store.get('help-' + l.id, 0) !== 'off') showHelp();
+    bar(); if (!hist.length && !tried.length && !wrong && !ctx.store.get('intro-' + l.id, 0)) startStory();
   }
+
+  /* 시작 장면: 실제 마을에서 무엇이 문제인지, 그냥 두면 어떻게 되는지, 무엇을 하면 성공인지 차례로 보여 준다. 단계를 처음 열 때만 나오고 ? 에서 다시 볼 수 있다 */
+  let story = null;
+  const storyBox = el('div', 'story'), line = el('p'), sub = el('small'), dots = el('div', 'dots'), onward = el('button', 'main'), jump = el('button', 'jump', '건너뛰기'); storyBox.append(dots, line, sub, el('div', 'btns', jump, onward)); storyBox.hidden = true; box.append(storyBox);
+  const spotOf = f => { const l = level; if (f === 'sick') return l.kind === 'class' ? spot(l.seats.indexOf('x')) : l.mon ? [OX + pz.M[0].x * U, OY + pz.M[0].y * U] : l.at[l.sick[0]]; if (f === 'late') return l.at[l.late[0][1]]; if (f === 'see') return l.at[l.see[0]]; if (f === 'nurse') return l.at[l.nurse]; if (f === 'gate') return [OX + 60, OY + 4.4 * U]; if (f === 'pud') return l.pud[0]; if (Array.isArray(l[f])) return l.at[l[f][0]]; return null; };
+  function startStory() { story = { k: -1, t: 0 }; closeHelp(); storyBox.hidden = false; box.classList.add('telling'); nextStory(); }
+  function nextStory() {
+    const S = STORY[level.no]; if (++story.k >= S.length) return endStory(); reset(); phase = 'intro'; const [f, text, small] = S[story.k], last = story.k === S.length - 1; Object.assign(story, { f, t: 0, n: 0, wait: f === 'run' ? .9 : 0 }); say('');
+    line.innerHTML = f === 'goal' ? goalText(level) : text || ''; sub.textContent = f === 'goal' ? level.tip : small || ''; sub.hidden = !sub.textContent; onward.textContent = last ? '시작' : '다음'; jump.hidden = last; dots.replaceChildren(...S.map((_, i) => el('i', i === story.k ? 'on' : ''))); faces.box.classList.toggle('glow', f === 'goal');
+    const p = f === 'run' || f === 'goal' || f === 'all' ? null : spotOf(f); look(p, 1.75);
+    if (f === 'run' && level.kind === 'plan') { const r = G.plan(level, level.mode === 'laugh' ? [0] : []); story.waves = r.waves; s = { I: r.from, t: 0 }; if (level.mode === 'early') drop[r.from.indexOf(SICK)] = 0; } bar();
+  }
+  function endStory() { story = null; storyBox.hidden = true; box.classList.remove('telling'); faces.box.classList.remove('glow'); ctx.store.set('intro-' + level.id, 1); reset(); say(level.tip); hand = HAND.includes(level.no) ? 0 : null; }
+  onward.onclick = () => story && nextStory(); jump.onclick = () => story && endStory();
+  function tell(dt) { // 아무것도 안 했을 때를 빠르게 보여 준다
+    story.t += dt; const l = level, f = story.f, sickSound = n => { if (n) tone(240, 0, .16, 'sawtooth', .07, 120); };
+    if (f === 'line') { const k = clamp((story.t - .5) / .9, 0, 1); if (k >= 1 && !pz.fence.length) { pz.cut(5, 4, 1); pz.fence[0].push(T); tone(150, 0, .2, 'square', .12, 70); } return; }
+    if (f !== 'run') return;
+    if (l.kind === 'plaza') { if (story.t > .6 && !pz.done) { for (let i = 0; i < 5 && !pz.done; i++) pz.step(); for (const m of pz.ev.splice(0)) { m.pop = 0; sickSound(1); } bar(); } if (story.t > 5) line.textContent = '아픈 몬스터와 부딪히면 병이 옮아요'; return; }
+    if (story.done || story.t < story.wait) return; story.wait += .55; let more = false;
+    if (l.kind === 'class') { const w = G.wave(l, seats); w.forEach(([, u]) => { drop[u] = 0; splash(...spot(u), 5); }); seats = G.cough(l, seats); more = w.length; }
+    else if (l.kind === 'plan') { const w = story.waves.shift(); if (w) { const I = [...s.I]; for (const x of w) if (x.hit) { I[x.to] = SICK; drop[x.to] = 0; } s = { ...s, I }; more = true; } }
+    else if (!G.over(l, s) && s.t < 14) { const r = G.spread(l, s); for (const x of r.fly) if (x.hit) { drop[x.to] = 0; splash(l.at[x.to][0], l.at[x.to][1] - 40, 5); } s = r.s; if (l.bus) ride = 0; more = true; }
+    sickSound(more && l.mode !== 'laugh'); if (!more) { story.done = true; const n = healthy(); if (l.mode !== 'laugh') line.textContent = l.baby ? '막지 않으면 아기까지 아파져요' : l.rest ? `막지 않으면 ${people() - n}마리가 앓아요` : n ? `막지 않으면 ${people()}마리 가운데 ${n}마리만 남아요` : '막지 않으면 모두 아파져요'; } bar();
+  }
+  const aimCam = dt => { const t = cam.to, k = 1 - Math.exp(-dt * 5), x = t ? DX + X(t.p[0]) * K : vw / 2, y = t ? DY + (t.p[1] - 20) * K + (story ? vh * .1 : 0) : vh / 2; cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * k; cam.z += ((t?.z || 1) - cam.z) * k; const w = vw / 2 / cam.z, h = vh / 2 / cam.z; cam.x = clamp(cam.x, w, vw - w); cam.y = clamp(cam.y, h, vh - h); };
+  // 손가락 안내: 새 도구가 나오는 단계에서 첫 수를 두기 전까지. 답을 알려 주지 않도록 여러 곳을 돌아가며 누른다
+  const HAND = [1, 2, 5, 7, 9, 13, 15, 17]; let hand = null;
+  function pointing() {
+    if (story?.f === 'line') { const k = clamp((story.t - .5) / .9, 0, 1); if (k < 1 || story.t < 1.8) finger(OX + 5 * U, OY + (.6 + 6.8 * ease(k)) * U, 1); return; }
+    if (hand == null || phase !== 'play' || card || end) return; if (hist.length || tried.length || P.length || pickd >= 0 || press) { hand = null; return; }
+    const c = T % 2 / 2, n = T / 2 | 0, l = level; if (l.kind === 'class') { const a = [7, 14, 9].map(i => seats[i] === OK ? i : 0)[n % 3], b = seats.indexOf(null, n % 3 * 6), A = spot(a), B = spot(b), k = ease(clamp((c - .2) / .55, 0, 1)); return finger(A[0] + (B[0] - A[0]) * k, A[1] - 20 + (B[1] - A[1]) * k, c > .15 && c < .8); }
+    const M = l.kind === 'vac' ? G.moves(l, s).filter(i => i !== s.w) : l.at.flatMap((_, i) => G.can(l, i) ? [i] : []), m = M[l.nurse != null ? n % M.length : Math.floor(M.length * [.15, .8, .5][n % 3])], p = l.pud ? l.pud[m] : l.fence ? mid(m) : l.at[m]; finger(p[0], p[1] - (l.pud || l.fence ? 0 : 20), c > .35 && c < .65);
+  }
+  function finger(x, y, down) { if (down) ring(x, y, 30, 30, '#f08c00', 5); g.save(); g.translate(X(x), y + (down ? 8 : 20)); g.font = "64px 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#1d3350'; g.fillText('👆', 0, 0); g.restore(); }
 
   // 기록: 서버는 마지막에 받은 정리 글만 남기므로, 해 본 단계를 모두 다시 보낸다
   const cost = (pt, c) => pt ? Math.max(pt / 2, pt - 2 * c) : 0; // 다시 도전할 때마다 2점씩, 절반까지만
@@ -133,25 +182,28 @@ export async function mount(root, ctx) {
   // 첫 환자 찾기: 고른 집에서 시작했다면 며칠째였을지 견주어 보여 준다
   function guess() { const ok = pickd === level.first, d = G.far(level, pickd); phase = 'show'; box.classList.add('busy'); say(ok ? '날짜가 모두 맞아요' : '날짜가 맞지 않아요'); anim = { kind: 'guess', t: 0, d, ok }; if (!ok) { wrong++; ctx.store.set('board', ctx.store.get('board', 0) + 1); keep(); tone(220, 0, .3, 'sawtooth', .1, 120); } else { ctx.store.set('board', ctx.store.get('board', 0) + 1); tone(700, 0, .2); } if (ok) verdict(3 - wrong); else if (wrong > 2) verdict(0); bar(); }
   const splash = (x, y, n = 9, c = '#9ccf7c') => { for (let i = 0; i < n; i++) { const a = i / n * 6.28 + Math.random(), v = 60 + Math.random() * 110; bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, r: 4 + Math.random() * 6, c, t: .5 }); } };
-  const cheer = () => { phase = 'party'; party.t = 0; hudStars(party.st); if (party.st) [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .11, .25, 'triangle', .18)); else tone(260, 0, .5, 'triangle', .18, 130); bar(); };
+  // 실패하면 병이 가장 많이 갈라져 나간 집을 비춘다
+  const worst = () => { if (level.kind === 'find') return { i: level.first, text: '첫 환자는 여기였어요' }; if (level.mode === 'laugh') return null; const n = {}; kin.forEach((_, i) => { for (let j = kin[i], k = 0; j != null && k < 40; j = kin[j], k++) n[j] = (n[j] || 0) + 1; }); const i = Object.keys(n).filter(i => kin[i] != null).sort((a, b) => n[b] - n[a])[0]; return n[i] > 1 ? { i: +i, text: `여기를 지나 ${n[i]}마리가 아파졌어요` } : null; };
+  const cheer = () => { phase = 'party'; party.t = 0; party.bad = party.st ? null : worst(); if (party.bad) look(level.kind === 'class' ? spot(party.bad.i) : level.at[party.bad.i], 1.5); if (party.st) [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .11, .25, 'triangle', .18)); else tone(260, 0, .5, 'triangle', .18, 130); bar(); };
   function tick(dt) {
+    if (story) tell(dt);
     if (anim?.kind === 'town') { const a = anim, t0 = a.t; a.t += dt; const W = a.walk != null ? .42 : a.m == null ? .1 : .3; if (t0 < W && a.t >= W) { s = a.mid; } if (t0 < W + .2 && a.t >= W + .2 && a.fly.length) tone(900, 0, .12, 'square', .05, 300);
-      const L = W + .95; if (t0 < L && a.t >= L) { s = a.to; const laugh = level.mode === 'laugh'; for (const u of s.boom || []) { drop[u] = 0; splash(level.at[u][0], level.at[u][1] - 45 * level.size, 14); tone(300, .1, .3, 'sawtooth', .1, 90); } if (level.bus) ride = 0; for (const f of a.fly) { const [x, y] = level.at[f.to]; if (f.hit) { drop[f.to] = 0; if (!laugh) splash(x, y - 45 * level.size); } else bump[f.to] = 0; } const hits = a.fly.filter(f => f.hit).length; for (let i = 0; i < Math.min(hits, 8); i++) laugh ? tone(520 + i * 50, i * .05, .14, 'triangle', .14) : tone(240 - i * 14, i * .06, .16, 'sawtooth', .1, 120); if (a.fly.some(f => !f.hit)) tone(1200, 0, .2, 'sine', .14, 1700); bar(); }
+      const L = W + .95; if (t0 < L && a.t >= L) { s = a.to; const laugh = level.mode === 'laugh'; for (const u of s.boom || []) { drop[u] = 0; splash(level.at[u][0], level.at[u][1] - 45 * level.size, 14); tone(300, .1, .3, 'sawtooth', .1, 90); } if (level.bus) ride = 0; for (const f of a.fly) { const [x, y] = level.at[f.to]; if (f.hit) { if (!f.bus) kin[f.to] ??= f.from; drop[f.to] = 0; if (!laugh) splash(x, y - 45 * level.size); } else bump[f.to] = 0; } const hits = a.fly.filter(f => f.hit).length; for (let i = 0; i < Math.min(hits, 8); i++) laugh ? tone(520 + i * 50, i * .05, .14, 'triangle', .14) : tone(240 - i * 14, i * .06, .16, 'sawtooth', .1, 120); if (a.fly.some(f => !f.hit)) tone(1200, 0, .2, 'sine', .14, 1700); bar(); }
       if (a.t >= L + (level.kind === 'plan' ? .2 : .45)) { anim = null; if (level.kind === 'plan') wave(.1); else if (party) cheer(); else { phase = 'play'; box.classList.remove('busy'); bar(); } } }
     if (anim?.kind === 'rest' && (anim.t += dt) > .4) { anim = null; cheer(); }
     if (anim?.kind === 'guess' && (anim.t += dt) > (anim.ok ? 1.3 : 2.8)) { anim = null; if (party) cheer(); else { const w = wrong; reset(); wrong = w; fit(); say('다른 마을이에요. 날짜가 모두 맞는 집을 찾으세요'); bar(); } }
     if (ride != null) ride += dt; if (level.kind === 'vac' && phase === 'play' && !G.moves(level, s).length && (idleT += dt) > .5) { idleT = 0; act(null); }
-    if (anim?.kind === 'seat') { const a = anim; a.t += dt; if (a.t >= .8) { for (const [, u] of a.list) { drop[u] = 0; const [x, y] = spot(u); splash(x, y - 50, 7); } tone(230, 0, .18, 'sawtooth', .1, 110); seats = G.cough(level, seats); bar(); const n = G.wave(level, seats); if (n.length) anim = { kind: 'seat', t: -.25, list: n }; else { anim = null; cheer(); } } }
+    if (anim?.kind === 'seat') { const a = anim; a.t += dt; if (a.t >= .8) { for (const [from, u] of a.list) { kin[u] ??= from; drop[u] = 0; const [x, y] = spot(u); splash(x, y - 50, 7); } tone(230, 0, .18, 'sawtooth', .1, 110); seats = G.cough(level, seats); bar(); const n = G.wave(level, seats); if (n.length) anim = { kind: 'seat', t: -.25, list: n }; else { anim = null; cheer(); } } }
     if (phase === 'run') { acc += dt; while (acc >= G.DT && !pz.done) { acc -= G.DT; pz.step(); } for (const m of pz.ev.splice(0)) { m.pop = 0; if (m.guest && m.in === 0) { m.in = 1; tone(m.s ? 330 : 620, 0, .15); continue; } splash(OX + m.x * U, OY + m.y * U - 20); tone(240, 0, .18, 'sawtooth', .1, 110); } left.style.width = (1 - pz.t / level.time) * 100 + '%'; bar(); if (pz.done) { press = null; verdict(pz.safe); cheer(); } }
     for (const m of pz?.M || []) if (m.pop != null) m.pop += dt; for (let i = 0; i < 30; i++) { if (drop[i] != null) drop[i] += dt; if (bump[i] != null) bump[i] += dt; }
     for (const b of bits) { b.t -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 260 * dt; } bits = bits.filter(b => b.t > 0);
-    if (phase === 'party' && !end && (party.t += dt) > 1.9) finish();
+    if (phase === 'party' && !end && (party.t += dt) > (party.bad ? 3.2 : 1.9)) finish();
   }
 
   // 손가락
   const seatAt = (x, y) => { let b = -1, m = 84; for (let i = 0; i < level.w * level.h; i++) { const [a, c] = spot(i), d = Math.hypot(a - x, (c - 46 - y) * 1.2); if (d < m) { m = d; b = i; } } return b; };
   const move = (a, b) => { if (tried.length >= level.swaps) return say('두 번 다 옮겼어요. 되돌리거나 시작을 누르세요'); seats = G.shift(seats, [a, b]); tried.push([a, b]); keep(); bar(); drop[b] = null; say(tried.length < level.swaps ? '한 마리 더 옮길 수 있어요' : '다 옮겼으면 시작을 누르세요'); tone(420, 0, .1, 'triangle', .2, 300); };
-  cv.onpointerdown = e => { if (map || end || card) return; e.preventDefault(); const [x, y] = at(e); if (phase === 'party') { if (party.t > .5) party.t = 9; return; }
+  cv.onpointerdown = e => { if (map || end || card) return; e.preventDefault(); const [x, y] = at(e); if (story) return nextStory(); if (phase === 'party') { if (party.t > .5) party.t = 9; return; }
     if (isTown()) { if (busy()) return; let b = -1, m = (level.fence ? 74 : 92) * (level.pud ? .9 : level.size); const spots = level.pud || (level.fence ? level.roads.map((_, k) => mid(k)) : level.at); spots.forEach(([a, c], i) => { const d = Math.hypot(a - x, c - (level.pud || level.fence ? 0 : 36 * level.size) - y); if (d < m) { m = d; b = i; } }); if (b < 0) return;
       if (level.kind === 'plan') toggle(b); else if (level.kind === 'find') { pickd = pickd === b ? -1 : b; tone(520, 0, .1); say(pickd < 0 ? level.tip : '이 집이 맞으면 시작을 누르세요'); bar(); } else if (!level.pud || !s.F[b]) act(b); return; }
     if (press) return; try { cv.setPointerCapture(e.pointerId); } catch {}
@@ -229,13 +281,14 @@ export async function mount(root, ctx) {
     if (press && Math.hypot(press.x - press.sx, press.y - press.sy) > 14) { const { c, f, tall } = ruler(press), q = f || (tall ? [c[0], c[1] - .6, c[0], c[1] + .6] : [c[0] - .6, c[1], c[0] + .6, c[1]]); g.strokeStyle = f ? '#f08c00' : '#d2402c'; g.lineWidth = 7; g.lineCap = 'round'; g.setLineDash([3, 14]); g.beginPath(); g.moveTo(X(OX + q[0] * U), OY + q[1] * U); g.lineTo(X(OX + q[2] * U), OY + q[3] * U); g.stroke(); g.setLineDash([]); }
   }
   function draw() {
-    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(back0, 0, 0); g.setTransform(ratio * K, 0, 0, ratio * K, DX * ratio, DY * ratio); g.globalAlpha = 1;
+    const z = cam.z, ox = vw / 2 - cam.x * z, oy = vh / 2 - cam.y * z; g.setTransform(z, 0, 0, z, ox * ratio, oy * ratio); g.globalAlpha = 1; g.drawImage(back0, 0, 0); g.setTransform(ratio * K * z, 0, 0, ratio * K * z, (DX * z + ox) * ratio, (DY * z + oy) * ratio);
     if (isTown()) town(); else if (level.kind === 'class') room(); else plaza();
+    if (phase === 'party' && party.bad && party.t > .3) { const p = level.kind === 'class' ? spot(party.bad.i) : level.at[party.bad.i]; ring(p[0], p[1], 90, 48, '#d2402c', 6); shout(party.bad.text, p[0], p[1] - 128); } pointing();
     for (const b of bits) { g.globalAlpha = clamp(b.t * 3, 0, 1); g.fillStyle = b.c; g.beginPath(); g.arc(X(b.x), b.y, b.r, 0, 7); g.fill(); } g.globalAlpha = 1;
   }
 
   function openMap() {
-    if (phase === 'run') { ctx.store.set('run-' + level.id, null); record('quit', 0, '하던 중에 나감'); } closeHelp(); ask.hidden = true; if (phase !== 'play') reset(); press = null; map?.remove(); end?.remove(); end = null;
+    if (phase === 'run') { ctx.store.set('run-' + level.id, null); record('quit', 0, '하던 중에 나감'); } closeHelp(); if (story) { story = null; storyBox.hidden = true; box.classList.remove('telling'); faces.box.classList.remove('glow'); } hand = null; ask.hidden = true; if (phase !== 'play') reset(); press = null; map?.remove(); end?.remove(); end = null;
     const next = ALL.find(l => !info(l).ok), sum = ALL.reduce((a, l) => a + info(l).b, 0), total = ALL.reduce((a, l) => a + info(l).sc, 0), out = el('button', '', '← 나가기'); out.onclick = () => ctx.exit();
     const cards = TITLES.map((t, i) => { const l = ALL.find(l => l.no === i + 1), k = ALL.indexOf(l), lock = !l || (!ctx.teacher && k > 0 && !info(ALL[k - 1]).ok), x = info(l), c = el('button', `k${i / 6 | 0} ${lock ? 'lock' : l === next ? 'next' : ''}`, el('b', '', String(i + 1)), el('em', '', t));
       if (lock) c.append(el('i', 'key')); else { c.append(el('span', 'st', el('u', '', '★'.repeat(x.b)), '★'.repeat(3 - x.b))); if (x.c) c.append(el('strong', '', `${x.sc}점`), el('small', '', `${x.c}번 도전`)); else c.append(el('small', '', l === next ? '시작' : '도전 전')); c.onclick = () => enter(l); }
@@ -243,17 +296,18 @@ export async function mount(root, ctx) {
     map = el('div', 'map', el('header', '', out, el('b', '', '감염병 막기'), el('span', '', `★ ${sum} / ${ALL.length * 3} · 총 ${Math.min(1000, total)}점`)), el('div', 'cards', ...cards)); box.append(map);
   }
   function finish() {
-    const { n, st } = party, row = el('div', 'stars'); for (let i = 0; i < st; i++) row.append(el('i', '', '★')); row.append('★'.repeat(3 - st));
+    const { n, st } = party, row = el('div', 'stars'); for (let i = 0; i < st; i++) row.append(el('i', '', '★')); row.append('★'.repeat(3 - st)); const sum = faceRow(), all = people(); // 지킨 몬스터를 하나씩 센다
     const next = st && ALL[ALL.indexOf(level) + 1], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', '다시'), ahead = next && el('button', 'main', '다음'); out.onclick = () => openMap(); again.onclick = () => { end.remove(); end = null; reset(); paint(); say(level.tip); }; if (ahead) ahead.onclick = () => enter(next);
     const laugh = level.mode === 'laugh', ill = level.baby?.some(i => s.I[i] === SICK), two = level.two ?? level.best - 1, left = level.kind === 'find' ? st === 3 ? '' : st ? '한 번에 찾으면 별 세 개예요' : '숫자가 가장 작은 집 둘레부터 살펴보세요' : ill ? '아기가 아파졌어요. 아기 옆집을 먼저 막으세요' : null, more = left ?? ( st === 3 ? '' : st ? `${(st === 2 ? level.best : two) - n}마리 더 ${laugh ? '웃기면' : '지키면'} 별 하나 더` : `${level.pass}마리를 ${laugh ? '웃겨야' : '지켜야'} 해요. ${n}마리를 ${laugh ? '웃겼어요' : '지켰어요'}`);
-    end = el('div', 'end', row, el('h2', '', st === 3 ? '완벽해요!' : st ? '성공!' : '아쉬워요'), ...(st ? [el('p', '', `${level.kind === 'find' ? `${4 - n}번 만에 찾았어요` : laugh ? `${n}마리가 웃었어요` : `${n}마리를 지켰어요`} · ${got}점`)] : []), ...(more ? [el('small', '', more)] : []), el('div', 'btns', out, again, ...(ahead ? [ahead] : []))); box.append(end);
+    end = el('div', 'end', row, ...(level.kind === 'find' ? [] : [sum.box]), el('h2', '', st === 3 ? '완벽해요!' : st ? '성공!' : '아쉬워요'), ...(st ? [el('p', '', `${level.kind === 'find' ? `${4 - n}번 만에 찾았어요` : laugh ? `${n}마리가 웃었어요` : `${n}마리를 지켰어요`} · ${got}점`)] : []), ...(more ? [el('small', '', more)] : []), el('div', 'btns', out, again, ...(ahead ? [ahead] : []))); box.append(end);
+    if (level.kind !== 'find') { const my = end, step = k => { if (end !== my || dead) return; sum.draw(all, Math.min(k, n), all - Math.min(k, n) - (k > n ? all - n : 0), marks(), true); if (k <= n) { if (k) tone(440 + k * 22, 0, .07, 'triangle', .1); setTimeout(step, 55, k + 1); } }; const n = healthy(); step(0); }
   }
 
-  function frame(t) { if (dead) return; raf = requestAnimationFrame(frame); const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t; if (map) return; T += dt; if (!end && !card) { clock += dt; tick(dt); } draw(); }
+  function frame(t) { if (dead) return; raf = requestAnimationFrame(frame); const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t; if (map) return; T += dt; if (!end && !card) { if (!story) clock += dt; tick(dt); } aimCam(dt); draw(); }
   // 꼼수 막기: 광장에서 화면을 내리면 멈춰 놓고 살펴볼 수 없게 그 판은 실패로 세고 처음부터 한다. 차례대로 두는 단계는 생각하는 시간이라 막지 않는다
   const hidden = () => { last = 0; if (!document.hidden || phase !== 'run') return; leaves++; ctx.store.set('run-' + level.id, null); record('quit', 0, '하던 중에 화면을 벗어남'); reset(); say('화면을 벗어나 처음부터 다시 해요'); };
   document.addEventListener('visibilitychange', hidden);
   reset(); fit(); openMap(); raf = requestAnimationFrame(frame);
   return { unmount() { dead = true; cancelAnimationFrame(raf); removeEventListener('resize', fit); document.removeEventListener('visibilitychange', hidden); try { ac?.close(); } catch {} },
-    ...(ctx.test ? { state: () => ({ phase, no: level.no, map: !!map, end: end?.innerText, card: !!card, n: healthy(), tip: tip.hidden ? '' : tip.textContent, want: want.textContent, first: level.first, board: ctx.store.get('board', 0), s, hist: hist.length, t: pz?.t }), px: (x, y) => [DX + X(x) * K, DY + y * K], home: i => level.at[i], mid, pud: k => level.pud[k], seat: i => spot(i), arena: (x, y) => [OX + x * U, OY + y * U] } : {}) };
+    ...(ctx.test ? { state: () => ({ phase, no: level.no, map: !!map, end: end?.innerText, card: !!card, n: healthy(), tip: tip.hidden ? '' : tip.textContent, story: story?.k, h: healthy(), faces: faces.box.innerText, first: level.first, board: ctx.store.get('board', 0), s, hist: hist.length, t: pz?.t }), px: (x, y) => [DX + X(x) * K, DY + y * K], home: i => level.at[i], mid, pud: k => level.pud[k], seat: i => spot(i), arena: (x, y) => [OX + x * U, OY + y * U] } : {}) };
 }
