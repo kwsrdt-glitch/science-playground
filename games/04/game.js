@@ -160,17 +160,17 @@ export async function mount(root, ctx) {
     return (l.kind === 'plan' ? l.at.flatMap((_, i) => G.can(l, i) ? [i] : []) : G.moves(l, s).filter(i => l.nurse == null || i !== s.w)).filter((m, _, a) => { const low = m => (l.pud ? l.pud[m] : l.fence ? mid(m) : l.at[m])[1] > 540; return !low(m) || a.every(low); }).map(m => [score(m), m]).sort((a, b) => a[0] - b[0])[0][1];
   }
   const aimCam = dt => { const t = cam.to, k = 1 - Math.exp(-dt * 5), x = t ? DX + X(t.p[0]) * K : vw / 2, y = t ? DY + (t.p[1] - 20) * K + (story ? vh * .1 : 0) : vh / 2; cam.x += (x - cam.x) * k; cam.y += (y - cam.y) * k; cam.z += ((t?.z || 1) - cam.z) * k; const w = vw / 2 / cam.z, h = vh / 2 / cam.z; cam.x = clamp(cam.x, w, vw - w); cam.y = clamp(cam.y, h, vh - h); };
-  // 손가락 안내: 시작 장면을 본 뒤 첫 수를 두기 전까지. 답을 알려 주지 않도록 여러 곳을 돌아가며 누른다
+  // 시작 장면의 손가락 시범. 예시라고 적어 답으로 오해하지 않게 한다.
   let hand = null;
   function pointing() {
     if (story?.f === 'line') { const k = clamp((story.t - .5) / .9, 0, 1); if (k < 1 || story.t < 1.8) finger(OX + 5 * U, OY + (.6 + 6.8 * ease(k)) * U, 1); return; }
     if (story?.f === 'how') { const t = story.t, m = story.m, l = level; if (t > 1.9) return; if (l.kind === 'class') { const A = spot(m[0]), B = spot(m[1]), k = ease(clamp((t - .3) / .7, 0, 1)); return finger(A[0] + (B[0] - A[0]) * k, A[1] - 20 + (B[1] - A[1]) * k, t > .25 && t < 1.15); }
       const p = l.pud ? l.pud[m] : l.fence ? mid(m) : l.at[m]; return finger(p[0], p[1] - (l.pud || l.fence ? 0 : 20), t > .8 && t < 1.3); }
-    if (hand == null || phase !== 'play' || card || end) return; if (hist.length || tried.length || P.length || pickd >= 0 || press) { hand = null; return; }
-    const c = T % 2 / 2, n = T / 2 | 0, l = level; if (l.kind === 'class') { const a = [7, 14, 9].map(i => seats[i] === OK ? i : 0)[n % 3], b = seats.indexOf(null, n % 3 * 6), A = spot(a), B = spot(b), k = ease(clamp((c - .2) / .55, 0, 1)); return finger(A[0] + (B[0] - A[0]) * k, A[1] - 20 + (B[1] - A[1]) * k, c > .15 && c < .8); }
-    const M = l.kind === 'vac' ? G.moves(l, s).filter(i => i !== s.w) : l.at.flatMap((_, i) => G.can(l, i) ? [i] : []), m = M[l.nurse != null ? n % M.length : Math.floor(M.length * [.15, .8, .5][n % 3])], p = l.pud ? l.pud[m] : l.fence ? mid(m) : l.at[m]; finger(p[0], p[1] - (l.pud || l.fence ? 0 : 20), c > .35 && c < .65);
   }
-  function finger(x, y, down) { if (down) ring(x, y, 30, 30, '#f08c00', 5); g.save(); g.translate(X(x), y + (down ? 8 : 20)); g.font = "64px 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#1d3350'; g.fillText('👆', 0, 0); g.restore(); }
+  // 첫 수를 두기 전까지 누를 수 있는 곳을 모두 똑같이 빛나게 한다. 한 곳만 가리키면 답처럼 보인다
+  const glow = () => { if (hand == null || phase !== 'play' || end) return 0; if (hist.length || tried.length || P.length || pickd >= 0 || press || held != null) { hand = null; return 0; } return .35 + Math.sin(T * 3) * .3; };
+  const halo = (x, y, rx, ry, k) => { g.save(); g.globalAlpha = Math.max(.08, k); ring(x, y, rx, ry, '#f08c00', 6); g.restore(); };
+  function finger(x, y, down) { if (down) ring(x, y, 30, 30, '#f08c00', 5); g.save(); g.translate(X(x), y + (down ? 8 : 20)); g.font = "64px 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#1d3350'; g.fillText('👆', 0, 0); g.restore(); if (story?.f === 'how') pill('예시', x + 62, y + 62); }
 
   // 기록: 서버는 마지막에 받은 정리 글만 남기므로, 해 본 단계를 모두 다시 보낸다
   const cost = (pt, c) => pt ? Math.max(pt / 2, pt - 2 * c) : 0; // 다시 도전할 때마다 2점씩, 절반까지만
@@ -258,6 +258,7 @@ export async function mount(root, ctx) {
     if (l.nurse != null) for (const i of mv) { if (i === s.w) continue; const [x, y] = l.at[i], p = 1 + Math.sin(T * 4) * .05; g.setLineDash([11, 9]); ring(x, y, 80 * z * p, 42 * z * p, '#f08c00', 5); g.setLineDash([]); }
     if (l.fence) { for (const k of mv) { const [x, y] = mid(k); g.fillStyle = '#fffdf5'; g.beginPath(); g.arc(X(x), y, 8, 0, 7); g.fill(); g.strokeStyle = '#f08c00'; g.lineWidth = 3; g.stroke(); } }
     if (l.pud) l.pud.forEach(([x, y], k) => { const f = s.F[k] || a?.fill === k; g.drawImage(img[f ? 'filled' : 'puddle'], X(x) - 46, y - 20, 92, 40); if (!f && !done) for (let j = 0; j < 2; j++) { const t = T * 2.2 + k * 2 + j * 3; stamp('mosq', x + Math.cos(t) * 24, y - 14 + Math.sin(t * 1.7) * 9 - j * 8, 34); } });
+    const lit = l.nurse != null || l.fence ? 0 : glow(); if (lit) (l.pud || l.at).forEach(([x, y], i) => { if (l.pud) halo(x, y, 58, 30, lit); else if (vac ? G.moves(l, s).includes(i) : G.can(l, i) || find) halo(x, y, 82 * z, 44 * z, lit); });
     const order = l.at.map((p, i) => i).sort((p, q) => l.at[p][1] - l.at[q][1]);
     for (const i of order) { const [x, y] = l.at[i], v = I[i], nurse = l.nurse != null && s.w === i && !(a && a.walk != null && a.t < W) ? 1 : 0, d = drop[i] ?? 9, px = nurse ? x - flip * 24 * z : x, baby = l.baby?.includes(i), doc = l.doc?.includes(i), mine = P.includes(i); let h = 122 * z;
       if (river && !G.can(l, i)) { const im = img[l.sick.includes(i) ? 'dirty' : 'spring'], w = 150 * z + Math.sin(T * 2 + i) * 2; g.drawImage(im, X(x) - w / 2, y - w * im.height / im.width / 2, w, w * im.height / im.width); continue; }
@@ -285,7 +286,7 @@ export async function mount(root, ctx) {
       if (flyT < 1) { const t = f.hit ? ease(flyT) : Math.min(ease(flyT), cap), [x, y] = go(t); if (f.hit || flyT < .55) bug(x, y + lift, 54 * z, Math.sin(a.t * 20) * .2, 1); else { const q = (flyT - .55) / .45; bug(x, y + lift - q * 80, 54 * z * (1 - q * .4), q * 5, 1 - q); } if (!pd && !laugh) for (let j = 1; j < 4; j++) { const u = t - j * .11; if (u > 0) { const [p, r] = go(u); g.fillStyle = '#9ccf7c'; g.globalAlpha = .5 - j * .12; g.beginPath(); g.arc(X(p), r + lift, 11 * z - j * 2, 0, 7); g.fill(); g.globalAlpha = 1; } } if (!f.hit && !f.wall && flyT > .5) bump[f.to] ??= 0; } }
   }
   function room() {
-    const a = anim, soon = busy() ? new Set() : new Set(G.wave(level, seats).map(x => x[1])), drag = press && Math.hypot(press.x - press.sx, press.y - press.sy) > 16;
+    const a = anim, soon = busy() ? new Set() : new Set(G.wave(level, seats).map(x => x[1])), drag = press && Math.hypot(press.x - press.sx, press.y - press.sy) > 16, lit = glow(); if (lit) seats.forEach((v, i) => v !== null && halo(spot(i)[0], spot(i)[1] + 6, 78, 28, lit));
     for (let i = 0; i < seats.length; i++) { const [x, y] = spot(i), v = seats[i], h = 122, d = drop[i] ?? 9; if (v === null || drag && held === i) { stamp('desk', x, y + 14, 78, { al: .92 }); if (held != null) { g.setLineDash([10, 8]); ring(x, y - 26, 70, 46, '#f08c00', 4); g.setLineDash([]); } continue; }
       const n = v === SICK ? 'student-sick' : phase === 'party' ? 'student-laugh' : soon.has(i) ? 'student-scared' : 'student', q = a && a.t > 0 && v === SICK ? Math.sin(clamp(a.t / .3, 0, 1) * 3.14) : 0; if (held === i) ring(x, y + 4, 74, 26, '#f08c00', 5);
       stamp(n, x, y + 14 + (v !== SICK ? hop(i) * .6 : 0), h, d < .3 ? { k: pop(d / .3) } : { sx: 1 + q * .06, sy: 1 - q * .08, a: n === 'student-scared' ? Math.sin(T * 26 + i) * .015 : 0 }); }
