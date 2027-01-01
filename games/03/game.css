@@ -1,0 +1,77 @@
+/* 단계 고르기·끝 화면·위 단추는 1차시(games/01/game.css)와 같은 모양을 그대로 쓴다 */
+.g3 { background: #d6e8ec; }
+.g3 canvas { left: 0; top: 0; transform: none; width: 100%; height: 100%; }
+.g3 .got i svg { filter: drop-shadow(0 1px 1px #2b2a4a40); }
+.g3 .hint { position: absolute; top: 58px; bottom: auto; left: 0; right: 0; text-align: center; pointer-events: none; }
+.g3 .hint[hidden] { display: none; }
+.g3 .hint span { display: inline-block; background: #ffffffd0; border-radius: 22px; padding: 7px 20px; font-size: 18px; box-shadow: none; }
+.g3 .hint span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f5a92e; margin-right: 9px; vertical-align: 2px; }
+.g3 .tray { position: absolute; left: 0; right: clamp(90px, 13vw, 160px); bottom: max(6px, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 12px; pointer-events: none; transition: opacity .2s; }
+.g3 .tray button { pointer-events: auto; background: none; padding: 0; min-width: 48px; min-height: 48px; display: flex; align-items: center; justify-content: center; }
+.g3 .tray img { display: block; pointer-events: none; -webkit-user-drag: none; }
+.g3 .tray .part { background: #ffffffb8; border-radius: 30px; height: 50px; padding: 0 18px 0 14px; gap: 10px; font-size: 24px; }
+.g3 .tray .part small { font-size: 14px; color: #5b6b80; white-space: nowrap; }
+.g3 .tray .part small.ok { color: #b87400; }
+.g3 .tray .part { height: 54px; flex-direction: column; gap: 3px; padding: 4px 16px; border-radius: 18px; }
+.g3 .tray .part img { max-height: 24px; object-fit: fill; }
+.g3 .tray .part small { line-height: 1; }
+.g3 .coins { display: flex; align-items: center; gap: 7px; height: 54px; padding: 0 16px 0 10px; border-radius: 27px; background: #ffffffd0; font-size: 26px; }
+.g3 .coins b { font-weight: 400; min-width: 1.2em; } .g3 .coins small { font-size: 14px; color: #5b6b80; white-space: nowrap; } .g3 .coins small.ok { color: #b87400; }
+.g3 .tray .on { box-shadow: 0 0 0 3px #f5a92e; background-color: #fff; }
+.g3 .tray .tool { border-radius: 50%; width: 58px; height: 58px; }
+.g3 .tray .tool img { width: 54px; }
+.g3 .tray .tool.on { background: #fff; }
+.g3 .go { position: absolute; right: 20px; bottom: max(10px, env(safe-area-inset-bottom)); width: clamp(72px, 8vw, 112px); padding: 0; background: none; transition: opacity .2s; }
+.g3 .go img { display: block; width: 100%; pointer-events: none; }
+.g3 .go:active { transform: translateY(3px); }
+.g3.shake .tray, .g3.shake .go { opacity: 0; pointer-events: none; }
+.g3.shake .tray button, .g3.shake .go { pointer-events: none; }
+.g3 .why { position: absolute; top: 58px; left: 0; right: 0; text-align: center; pointer-events: none; }
+.g3 .why span { display: inline-block; background: #ffffffec; border-radius: 30px; padding: 9px 26px; font-size: 21px; animation: g1in .2s; }
+.g3 .why[hidden] { display: none; }
+.g3 .top .q { position: absolute; top: 8px; right: 122px; font: 700 24px/1 system-ui; color: #3a5375; padding: 0; }
+.g3 .top .q[hidden] { display: none; }
+@media (max-height: 500px) {
+  .g3 .hint { top: 50px; } .g3 .why { top: 50px; }
+  .g3 .hint span { font-size: 13px; padding: 4px 12px; } .g3 .why span { font-size: 15px; padding: 6px 16px; }
+  .g3 .hint span::before { width: 6px; height: 6px; margin-right: 6px; vertical-align: 1px; }
+  .g3 .tray { bottom: 4px; gap: 8px; } .g3 .tray .part { height: 44px; font-size: 18px; padding: 0 12px 0 10px; gap: 7px; } .g3 .tray .part small { font-size: 12px; }
+  .g3 .tray .part { height: 46px; padding: 3px 10px; } .g3 .tray .part img { width: 42px !important; } .g3 .coins { height: 44px; font-size: 20px; padding: 0 10px 0 7px; } .g3 .coins img { width: 24px !important; } .g3 .coins small { font-size: 12px; } .g3 .tray .tool { width: 48px; height: 48px; } .g3 .tray .tool img { width: 42px; } .g3 .go { bottom: 4px; width: 78px; }
+}
+.g3 .end small { font-size: 19px; color: #3a5375; }
+@media (max-height: 500px) { .g3 .end small { font-size: 15px; } .g3 .end .stars { font-size: 48px; } .g3 .end h2 { font-size: 26px; } .g3 .end .btns { margin-top: 4px; } }
+@media (max-height: 500px) { .g3 .hint, .g3 .why { right: auto; left: 12px; top: 58px; max-width: 32vw; text-align: left; } .g3 .hint span, .g3 .why span { border-radius: 14px; line-height: 1.45; word-break: keep-all; } }
+.g3 .map .cards button { position: relative; overflow: hidden; }
+.g3 .map .cards em { font-style: normal; font-size: clamp(12px, 1vw, 16px); color: #3a5375; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g3 .map .cards .next em { color: #fff; } .g3 .map .cards .lock em { opacity: .6; }
+.g3 .map .mine { position: absolute; top: 2px; right: 3px; width: 38%; height: 38%; opacity: .9; pointer-events: none; } .g3 .map .mine svg { width: 100%; height: 100%; padding: 2px; box-sizing: border-box; }
+.g3 .map .cards .lock { gap: 3px; }
+
+/* 예산 막대 */
+.g3 .purse { width: 190px; height: 54px; box-sizing: border-box; padding: 6px 16px 8px; border-radius: 18px; background: #ffffffe0; }
+.g3 .purse > div:first-child { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; color: #5b6b80; line-height: 1.2; } .g3 .purse b { font-size: 18px; color: #1d3350; white-space: nowrap; }
+.g3 .purse .bar { position: relative; height: 12px; margin-top: 6px; } .g3 .purse .track { position: absolute; inset: 0; border-radius: 6px; background: #d5dde4; overflow: hidden; }
+.g3 .purse .rest, .g3 .purse .use { position: absolute; top: 0; bottom: 0; left: 0; background: #38a169; } .g3 .purse .use { background: #f5a92e; animation: g3use .5s infinite alternate; } @keyframes g3use { to { opacity: .35; } } .g3 .purse.low .rest { background: #e2452f; }
+.g3 .purse .goal { position: absolute; top: 50%; transform: translate(-50%, -54%); font: 700 22px/1 system-ui; color: #a9b4be; -webkit-text-stroke: 3px #fff; paint-order: stroke fill; } .g3 .purse .goal.lit { color: #f2a51e; }
+.g3 .tray .clear { flex-direction: column; height: 54px; padding: 0 12px; border-radius: 18px; background: #ffffffe0; font-size: 14px; line-height: 1.25; color: #3a5375; white-space: nowrap; }
+.g3 .tray .part small { font-size: 15px; color: #1d3350; }
+.g3 .top .lamp { position: absolute; top: 8px; right: 174px; color: #b87400; } .g3 .top .lamp[hidden] { display: none; }
+@media (max-height: 500px) {
+  .g3 .tray { gap: 6px; } .g3 .purse { width: 138px; height: 46px; padding: 5px 11px; border-radius: 15px; } .g3 .purse b { font-size: 15px; } .g3 .purse > div:first-child { font-size: 12px; } .g3 .purse .bar { height: 10px; margin-top: 4px; } .g3 .purse .goal { font-size: 18px; }
+  .g3 .tray .clear { height: 46px; font-size: 12px; padding: 0 9px; border-radius: 15px; } .g3 .tray .part small { font-size: 12.5px; }
+}
+@media (max-width: 760px) { .g3 .tray { justify-content: flex-start; padding-left: 8px; gap: 4px; } .g3 .tray .part { padding: 3px 7px; } .g3 .tray .part img { width: 36px !important; } .g3 .purse { width: 124px; } .g3 .tray .tool { width: 42px; min-width: 42px; } .g3 .tray .tool img { width: 38px; } }
+/* 재료 칸 모서리의 남은 개수, 그림으로 세는 막대 */
+.g3 .tray .part { position: relative; } .g3 .tray .part.none { opacity: .5; }
+.g3 .tray .cnt { position: absolute; top: -9px; right: -8px; min-width: 20px; padding: 3px 7px; border-radius: 13px; background: #1d3350; color: #fff; font: 700 15px/1.2 system-ui; } .g3 .tray .cnt[hidden] { display: none; }
+.g3 .purse .slots { display: none; } .g3 .purse.few .slots { display: flex; gap: 6px; margin-top: 5px; } .g3 .purse.few .bar { display: none; } .g3 .purse.few { width: auto; min-width: 130px; }
+.g3 .purse .slots i { position: relative; width: 34px; height: 18px; display: grid; place-items: center; } .g3 .purse .slots img { width: 34px; height: 9px; object-fit: fill; } .g3 .purse .slots .gone img { opacity: .18; filter: grayscale(1); }
+.g3 .purse.balls .slots { margin-top: 0; } .g3 .purse.balls .slots i, .g3 .purse.balls .slots img { height: 22px; } .g3 .purse.balls .slots img { width: auto; }
+.g3 .purse .slots b { position: absolute; font: 700 15px/1 system-ui; color: #a9b4be; -webkit-text-stroke: 3px #fff; paint-order: stroke fill; } .g3 .purse .slots b.lit { color: #f2a51e; }
+.g3 .top .q[hidden] + .lamp { right: 122px; }
+@media (max-height: 500px) { .g3 .tray .cnt { top: -7px; right: -5px; font-size: 12px; padding: 2px 5px; min-width: 16px; } .g3 .purse .slots i, .g3 .purse .slots img { width: 24px; } .g3 .purse.few { min-width: 110px; } .g3 .purse .slots { gap: 4px; margin-top: 2px !important; } }
+@media (max-height: 500px) { .g3 .purse.balls .slots i, .g3 .purse.balls .slots img { height: 20px; } .g3 .purse.balls .slots img { width: auto; } }
+.g3 .tray .part img[src*="weight"] { object-fit: contain; }
+.g3 .tips { position: absolute; z-index: 3; top: 66px; right: 40px; min-width: 150px; padding: 9px 18px; border-radius: 16px; background: #fff; color: #1d3350; text-align: center; box-shadow: 0 3px 12px #1d2d4040; }
+.g3 .tips b { display: block; font-size: 19px; } .g3 .tips span { display: block; font-size: 16px; } .g3 .tips small { font-size: 15px; color: #9a6200; }
+@media (max-height: 500px) { .g3 .tips { top: 56px; right: 122px; min-width: 120px; padding: 6px 14px; } .g3 .tips b { font-size: 16px; } .g3 .tips span { font-size: 13px; } .g3 .tips small { font-size: 13px; } }
