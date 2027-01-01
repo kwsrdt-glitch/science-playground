@@ -47,7 +47,7 @@ button.sw{position:relative;flex:none;width:70px;height:32px;padding:0;border:0;
   <p>비밀번호 초기화와 계정 삭제는 <a href="https://dscience.vercel.app/" target="_blank" rel="noopener">홈페이지</a>의 학생 관리에서 한다. 여기서 삭제하면 놀이터 기록만 지워진다.</p>
   <div class="card scroll"><table><thead><tr><th><input type="checkbox" id="all" aria-label="모두 고르기"></th><th>학번</th><th>이름</th><th>가입</th><th>마지막 로그인</th></tr></thead><tbody id="users"></tbody></table></div>
 </section>
-<section id="t-rec" hidden><div class="bar" style="margin-top:0"><h2>생활기록부 자료</h2><button id="xrec">엑셀 내려받기</button></div><div class="card scroll"><table><thead><tr><th>학생</th><th>모인 자료 (해결한 문제 수)</th></tr></thead><tbody id="facts"></tbody></table></div></section>
+<section id="t-rec" hidden><div class="bar" style="margin-top:0"><h2>생활기록부 자료</h2><button id="xrec">엑셀 내려받기</button></div><div class="card scroll"><table><thead><tr><th>학생</th><th>모인 자료</th></tr></thead><tbody id="facts"></tbody></table></div></section>
 </main>
 </div>
 <script>
@@ -157,7 +157,7 @@ const solved=p=>lines(p).filter(x=>x[1]==='해결');
 function drawRec(){
   $('facts').replaceChildren(...S.students.map(s=>{
     const name=el('span'),tags=el('span',null,'tags');name.append(el('b',s.name),el('small',' '+s.id));
-    S.progress.filter(p=>p.id===s.id&&solved(p).length).sort((a,b)=>a.game-b.game).forEach(p=>tags.append(el('span',`${p.game}차시 ${GAMES[p.game-1]} ${solved(p).length}`,'tag')));
+    S.progress.filter(p=>p.id===s.id&&solved(p).length).sort((a,b)=>a.game-b.game).forEach(p=>tags.append(el('span',`${p.game}차시 ${GAMES[p.game-1]}`,'tag')));
     if(!tags.children.length)tags.append(el('small','없음'));
     return row([name,tags])}));
   empty($('facts'),2,'아직 가입한 학생 없음');
