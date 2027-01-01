@@ -170,7 +170,7 @@ export async function mount(root, ctx) {
   // 첫 수를 두기 전까지 누를 수 있는 곳을 모두 똑같이 빛나게 한다. 한 곳만 가리키면 답처럼 보인다
   const glow = () => { if (hand == null || phase !== 'play' || end) return 0; if (hist.length || tried.length || P.length || pickd >= 0 || press || held != null) { hand = null; return 0; } return .35 + Math.sin(T * 3) * .3; };
   const halo = (x, y, rx, ry, k) => { g.save(); g.globalAlpha = Math.max(.08, k); ring(x, y, rx, ry, '#f08c00', 6); g.restore(); };
-  function finger(x, y, down) { if (down) ring(x, y, 30, 30, '#f08c00', 5); g.save(); g.translate(X(x), y + (down ? 8 : 20)); g.font = "64px 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#1d3350'; g.fillText('👆', 0, 0); g.restore(); if (story?.f === 'how') pill('예시', x + 62, y + 62); }
+  function finger(x, y, down) { if (down) ring(x, y, 30, 30, '#f08c00', 5); g.save(); g.translate(X(x), y + (down ? 8 : 20)); g.font = "64px 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#1d3350'; g.fillText('👆', 0, 0); g.restore(); if (story) pill('예시', x + 62, y + 62); }
 
   // 기록: 서버는 마지막에 받은 정리 글만 남기므로, 해 본 단계를 모두 다시 보낸다
   const cost = (pt, c) => pt ? Math.max(pt / 2, pt - 2 * c) : 0; // 다시 도전할 때마다 2점씩, 절반까지만
