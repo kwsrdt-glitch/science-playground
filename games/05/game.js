@@ -44,16 +44,16 @@ export async function mount(root, ctx) {
   const say = (t, long = 2.8) => { note = t; noteT = T; noteL = long; };
   const back = el('button', 'back'), ask = el('button', 'ico ask', '?'); back.onclick = () => openMap(); back.setAttribute('aria-label', '단계 고르기'); ask.setAttribute('aria-label', '설명 다시 보기');
 
-  const undo = el('button'), redo = el('button', '', '처음부터'), lamp = el('button', 'ico lamp'), tray = el('div', 'tray', undo, redo), goTip = el('span', 'call'), goPic = el('img'), go = el('button', 'go', goTip, goPic, el('strong', '', '확인')); goPic.alt = ''; goPic.draggable = false; go.setAttribute('aria-label', '스위치');
+  const undo = el('button'), redo = el('button', '', '처음부터'), lamp = el('button', 'ico lamp'), tray = el('div', 'tray', undo, redo), goTip = el('span', 'call'), goPic = el('img'), conds = el('div', 'conds'), go = el('button', 'go', goTip, goPic, el('strong', '', '확인')); goPic.alt = ''; goPic.draggable = false; go.setAttribute('aria-label', '스위치');
   undo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H9"/></svg>되돌리기';
   lamp.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M9 17.5c0-2.2-3-3.6-3-7.5a6 6 0 0 1 12 0c0 3.9-3 5.3-3 7.5"/></svg>'; lamp.setAttribute('aria-label', '힌트 보기'); // 3차시와 같은 그림, 같은 자리
-  box.append(cv, el('div', 'top', back, speaker, ask, lamp), hint, tray, go); root.append(box); const hand = finger(box);
+  box.append(cv, el('div', 'top', back, speaker, ask, lamp), hint, tray, conds, go); root.append(box); const hand = finger(box);
 
   // 1280×768 화면을 기기에 맞춘다. 시작 장면 동안에는 글 카드 아래 남는 자리에 맞춰 줄인다
   let ratio = 1, vw = 1, vh = 1, K = 1, DX = 0, DY = 0, under = null, glowPic = null;
   const X = x => flip > 0 ? x : 1280 - x;
   const fit = () => { vw = box.clientWidth || 1; vh = box.clientHeight || 1; ratio = Math.min(devicePixelRatio || 1, 1.5); if (cv.width !== Math.round(vw * ratio) || cv.height !== Math.round(vh * ratio)) { cv.width = Math.round(vw * ratio); cv.height = Math.round(vh * ratio); }
-    K = Math.min(vw / 1280, vh / 768); DY = (vh - 768 * K) / 2; const c = phase === 'intro' && box.querySelector('.story'), top = c ? c.offsetTop + c.offsetHeight + 8 : vh < 500 ? 54 : 0; if (top > DY + 140 * K) { K = Math.min(vw / 1280, (vh - top - 4) / 600); DY = top - 140 * K; } DX = (vw - 1280 * K) / 2; paint(); };
+    K = Math.min(vw / 1280, vh / 768); DY = (vh - 768 * K) / 2; const c = phase === 'intro' && box.querySelector('.story'), top = c ? c.offsetTop + c.offsetHeight + 8 : vh < 500 ? 54 : 0; if (top > DY + 140 * K) { const low = level.kind === 'cond' && conds.offsetHeight; K = low ? Math.min(vw / 1280, (vh - top - low - 12) / 510) : Math.min(vw / 1280, (vh - top - 4) / 600); DY = top - 140 * K; } DX = (vw - 1280 * K) / 2; paint(); };
   function paint() { under = el('canvas'); under.width = cv.width; under.height = cv.height; const q = under.getContext('2d'), im = img['bg-' + level.bg], k = Math.max(vw / im.width, vh / im.height); q.scale(ratio, ratio); q.drawImage(im, (vw - im.width * k) / 2, (vh - im.height * k) / 2, im.width * k, im.height * k); if (level.kind !== 'wire') { q.fillStyle = level.kind === 'box' ? '#1d1a4522' : '#1d1a4566'; q.fillRect(0, 0, vw, vh); } }
   { glowPic = el('canvas'); glowPic.width = glowPic.height = 256; const q = glowPic.getContext('2d'), r = q.createRadialGradient(128, 128, 0, 128, 128, 128); r.addColorStop(0, '#ffe9a8'); r.addColorStop(.35, '#ffd86a88'); r.addColorStop(1, '#ffcf4d00'); q.fillStyle = r; q.fillRect(0, 0, 256, 256); }
   addEventListener('resize', fit);
@@ -70,7 +70,7 @@ export async function mount(root, ctx) {
   const bulb = (x, y, w, s, k = 1) => { if (s) glow(x, y - w * 1.05, w * (s === 1 ? 1 : 2.5), (s === 1 ? .35 : .85) * k); pic('bulb-off', x, y, w); if (s) pic('bulb-on', x, y, w, { a: (s === 1 ? .42 : 1) * k }); };
 
   /* ── 1. 조건 맞추기(전선 잇기). 동그라미에서 동그라미로 끌면 전선 한 가닥. 부품은 끌어서 옮기고 전선은 붙어 다닌다 ── */
-  const ARM = 80, TALL = { bat: [44, 44], sw: [82, 26], bulb: [122, 26] }, SEAT = { x0: 480, x1: 1168, y0: 268, y1: 648 }; // ARM: 부품 가운데에서 동그라미까지
+  const ARM = 80, TALL = { bat: [44, 44], sw: [82, 26], bulb: [122, 26] }, SEAT = { x0: 112, x1: 1168, y0: 268, y1: 596 }; // ARM: 부품 가운데에서 동그라미까지
   const ring = t => { const p = S.c.owner[t], q = S.at[p], e = t - S.c.P[p].a; return [q[0] + (e ? ARM : -ARM), q[1]]; }, dirOf = t => t - S.c.P[S.c.owner[t]].a ? 1 : -1;
   const clash = (i, x, y) => { const [u, d] = TALL[S.c.P[i].t]; return S.at.some((q, j) => { if (j === i) return false; const [U, D] = TALL[S.c.P[j].t]; return Math.abs(q[0] - x) < 2 * ARM + 24 && y - u < q[1] + D && y + d > q[1] - U; }) || x > 1040 && y > 610; };
   const named = (t, k) => { const n = level[t]; return swap && n > 1 ? n - k : k + 1; }; // 학번에 따라 번호가 거꾸로 붙는다
@@ -81,24 +81,20 @@ export async function mount(root, ctx) {
   const curve = (p, dp, q, dq) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]), c = clamp(d * .42, 26, 150), out = []; for (let i = 0; i <= 24; i++) { const t = i / 24, u = 1 - t, a = u * u * u, b = 3 * u * u * t, e = 3 * u * t * t, f = t * t * t; out.push([a * p[0] + b * (p[0] + dp * c) + e * (q[0] + dq * c) + f * q[0], a * p[1] + b * (p[1] + 14) + e * (q[1] + 14) + f * q[1]]); } return out; };
   const cable = ([a, b]) => curve(ring(a), dirOf(a), ring(b), dirOf(b)), far = (pts, x, y) => Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y)));
   function link(a, b) { if (a === b) return; if (S.w.some(w => w.includes(a) && w.includes(b))) return say('이미 이어져 있어요'); S.hist.push(snap()); S.w.push(a < b ? [a, b] : [b, a]); stale(); touched = true; tone(620, 0, .1, 'triangle', .16); keepWire(); }
-  const rowAt = (x, y) => { const [x0, y0, w, h] = PANEL(); return x > x0 && x < x0 + w && y > y0 + 40 && y < y0 + 40 + h * level.cond.length ? (y - y0 - 40) / h | 0 : -1; };
   const condAct = {
-    down(x, y) { const r = rowAt(x, y); if (r >= 0) { if (S.seen) { S.live = { k: r, t: 0, run: S.seen[r] }; tone(480, 0, .08); } else say('이은 다음 확인을 누르면 이 조건들을 차례로 해 봐요'); return; } S.live = null;
+    down(x, y) { S.live = null;
       const t = nearRing(x, y); if (t >= 0) { if (S.tap >= 0 && S.tap !== t) { const a = S.tap; S.tap = -1; link(a, t); return; } S.pen = { a: t, x, y, sx: x, sy: y, far: false }; return; } S.tap = -1;
       const i = S.at.findIndex((q, j) => { const [u, d] = TALL[S.c.P[j].t]; return Math.abs(x - q[0]) < 72 && y > q[1] - u && y < q[1] + d; }); if (i >= 0) { S.drag = { i, from: [...S.at[i]], ox: S.at[i][0] - x, oy: S.at[i][1] - y, sx: x, sy: y, moved: false, before: snap() }; return; }
       let best = -1, m = 24; S.w.forEach((a, k) => { const d = far(cable(a), x, y); if (d < m) { m = d; best = k; } }); if (best >= 0) { S.hist.push(snap()); S.w.splice(best, 1); stale(); tone(240, 0, .12, 'triangle', .14); keepWire(); } },
     move(x, y) { const p = S.pen, d = S.drag; if (p) { p.x = x; p.y = y; if (Math.hypot(x - p.sx, y - p.sy) > 22) p.far = true; } if (d) { if (Math.hypot(x - d.sx, y - d.sy) > 10) d.moved = true; if (d.moved) { S.at[d.i] = [clamp(x + d.ox, SEAT.x0, SEAT.x1), clamp(y + d.oy, S.c.P[d.i].t === 'bulb' ? SEAT.y0 : 230, SEAT.y1)]; d.bad = clash(d.i, ...S.at[d.i]); } } },
     up(x, y) { const p = S.pen, d = S.drag; S.pen = S.drag = null; if (p) { const t = nearRing(x, y, 54); if (!p.far) { S.tap = S.tap === p.a ? -1 : p.a; if (S.tap >= 0) tone(520, 0, .07); } else if (t >= 0 && t !== p.a) link(p.a, t); else if (t < 0) say('다른 동그라미까지 끌어 주세요'); } if (d?.moved) { if (d.bad) { S.at[d.i] = d.from; return say('다른 부품과 겹쳐서 놓을 수 없어요'); } S.hist.push(d.before); touched = true; tone(330, 0, .1, 'triangle', .14); keepWire(); } },
   };
-  const PANEL = () => { const n = level.cond.length; const small = vh < 500, more = small ? clamp(DX / K - 14, 0, 190) : 0; return [22 - more, 142, 372 + more, Math.min(small ? 76 : 56, 520 / n)]; }; // 글만 적는다(그림은 더 헷갈린다: 2027-01-01 선생님). 휴대전화는 옆 빈 곳까지 넓혀 크게
+  // 조건: 맨 아래 가운데(단추 사이)에 번호와 글씨만 적는다. 부품을 가리지 않는다(2027-01-01 선생님)
+  function drawList() { const k = level.kind === 'cond'; if (conds.hidden === k) conds.hidden = !k; if (!k) return; const key = level.id; if (conds.dataset.id !== key) { conds.dataset.id = key; conds.replaceChildren(el('b', '', '조건'), el('div', '', ...level.cond.map((q, i) => { const b = el('button', '', el('em', '', String(i + 1)), el('span', '', spell(q.say)), el('i')); b.onclick = () => { if (phase !== 'play' || tale) return; if (S.seen) { S.live = { k: i, t: 0, run: S.seen[i] }; tone(480, 0, .08); } else say('이은 다음 확인을 누르면 이 조건들을 차례로 해 봐요'); }; return b; }))); fit(); }
+    const now = state(); [...conds.lastChild.children].forEach((b, i) => { const res = S.seen?.[i] ?? (S.show && (i < S.show.k || i === S.show.k && S.show.t > 1) ? S.show.runs[i] : null), c = (res ? res.ok ? 'ok' : 'no' : '') + (now?.k === i ? ' on' : ''); if (b.className !== c) { b.className = c; b.lastChild.textContent = res ? res.ok ? '○' : '×' : ''; } }); conds.classList.toggle('show', demo?.show === 'rule'); }
   const state = () => S.live ? { k: S.live.k, run: S.live.run, t: S.live.t } : S.show ? { k: S.show.k, run: S.show.runs[S.show.k], t: S.show.t } : null; // 지금 보여 주는 조건
   function drawCond() {
     const now = state(), c = now && level.cond[now.k], lit = now && now.t > .55 ? now.run : null, glowK = lit ? ease((now.t - .55) / .35) : 0; g.lineCap = g.lineJoin = 'round';
-    // 조건판
-    const side = flip, [pa, py0, pw, ph] = PANEL(), px0 = side > 0 ? pa : 1280 - pa - pw; flip = 1; // 조건판 속은 뒤집지 않는다
-    const n = level.cond.length; rect(px0, py0, pw, 46 + ph * n, 20, '#fffffff0', demo?.show === 'rule' ? '#ffb02e' : null, 7); word('조건', px0 + pw / 2, py0 + 25, 24, '#b8472a', 700); g.font = "400 100px 'Gowun Dodum', system-ui, sans-serif"; const fit = Math.min(ph * .5, (pw - 78) / Math.max(...level.cond.map(q => g.measureText(spell(q.say)).width)) * 100);
-    level.cond.forEach((q, i) => { const y = py0 + 40 + ph * i, on = now?.k === i, res = S.seen?.[i] ?? (S.show && (i < S.show.k || i === S.show.k && S.show.t > 1) ? S.show.runs[i] : null); rect(px0 + 8, y + 3, pw - 16, ph - 8, 14, res ? res.ok ? '#e0f5e6' : '#ffe1d9' : on ? '#fff1cc' : '#f1f4f9', on ? '#f5a92e' : null, 4); const Y = y + ph / 2 - 1; g.font = `400 ${fit}px 'Gowun Dodum', system-ui, sans-serif`; word(spell(q.say), px0 + 24 + g.measureText(spell(q.say)).width / 2, Y + 1, fit, '#1d3350');
-      if (res) { const X0 = px0 + pw - 31; disc(X0, Y, 17, res.ok ? '#35ad63' : '#e2452f'); word(res.ok ? '○' : '×', X0, Y + 1, 25, '#fff', 700); } }); flip = side;
     // 힌트 3: 맞는 선 몇 가닥을 흐리게
     if (seen > 2 && !demo) for (const a of level.sol.slice(0, level.show)) if (!S.w.some(w => w[0] === a[0] && w[1] === a[1])) line(cable(a), '#ffe9a870', 13);
     S.at.forEach((q, i) => line([[q[0] - ARM, q[1]], [q[0] + ARM, q[1]]], INK, 12));
@@ -213,7 +209,7 @@ export async function mount(root, ctx) {
   }
   function sync() { // 단추와 글은 바뀔 때만 고친다
     const k = level.kind, t = tale || map || end ? '' : note && T - noteT < noteL || phase === 'show' ? note : todo(); if (tip.textContent !== t) tip.textContent = t; tip.hidden = !t; bar.draw(level, leftNow()); const r = demo?.go || readyGo(), down = phase === 'show'; if (go.hidden !== !r) go.hidden = !r; const src = img[down ? 'sw-on' : 'sw-off'].src; if (goPic.src !== src) goPic.src = src; go.classList.toggle('down', down);
-    const call = k === 'cond' ? '조건대로 되는지 해 봐요' : k === 'night' ? '누르면 걷기 시작해요' : '이 그림이에요'; if (goTip.textContent !== call) goTip.textContent = call; go.classList.toggle('word', k === 'cond'); box.classList.toggle('cond', k === 'cond'); undo.hidden = k !== 'cond'; redo.hidden = k !== 'cond' && k !== 'herd'; const w = '처음부터'; if (redo.textContent !== w) redo.textContent = w; undo.disabled = phase !== 'play' || !S.hist?.length; redo.disabled = phase !== 'play' || (k === 'cond' ? !S.w.length && !S.tries : k === 'herd' ? !S.h.n : true);
+    const call = k === 'cond' ? '조건대로 되는지 해 봐요' : k === 'night' ? '누르면 걷기 시작해요' : '이 그림이에요'; if (goTip.textContent !== call) goTip.textContent = call; drawList(); go.classList.toggle('word', k === 'cond'); box.classList.toggle('cond', k === 'cond'); undo.hidden = k !== 'cond'; redo.hidden = k !== 'cond' && k !== 'herd'; const w = '처음부터'; if (redo.textContent !== w) redo.textContent = w; undo.disabled = phase !== 'play' || !S.hist?.length; redo.disabled = phase !== 'play' || (k === 'cond' ? !S.w.length && !S.tries : k === 'herd' ? !S.h.n : true);
   }
   // 힌트: 한 번 도전한 뒤에 열린다. 누르면 무엇을 보여 주는지와 깎일 점수가 먼저 나오고, 그것을 한 번 더 눌러야 열린다. 본 수는 기기와 서버 기록에 남아 새로고침해도 점수가 깎인다
   let seen = 0, tips = null; const closeTips = () => { tips?.remove(); tips = null; }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0), cutoff = (pt, n = seen) => pt ? Math.max(5, pt - CUT[n]) : 0;
