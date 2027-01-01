@@ -4,7 +4,7 @@ import { LEVELS } from '../games/03/levels.js';
 import { Sim, allowed, joined, result, TMD } from '../games/03/sim.js';
 const no = +process.argv[2], level = { ...LEVELS.find(l => l.no === no), ...JSON.parse(process.argv[3] || '{}') }, t0 = Date.now(), LIMIT = (+process.argv[4] || 50) * 1000;
 const [x, top] = level.rooms[0]; let z = 12345; const R = () => (z = z * 16807 % 2147483647) / 2147483647;
-const parts = [{}]; if (level.parts?.includes('pad')) parts.push({ pad: 1 }); if (level.parts?.includes('tmd')) TMD.forEach((_, i) => parts.push({ tmd: [x, top + 1, i] }));
+const parts = [{}]; if (level.parts?.includes('pad')) parts.push({ pad: 1 }); if (level.parts?.includes('tmd')) TMD.forEach((_, i) => parts.push({ tmd: [x, top, i] }));
 // 탑 하나 = 기둥 + 칸마다 대각선(4가지) + 층 사이 가로 막대(있음, 없음)
 const BUILT = level.built || [], DIAG = BUILT.length > 0; level.bars += BUILT.length; // 지어진 건물이 있으면 대각선만 더해 본다
 const shape = c => { const b = []; for (let y = 0; y < top; y++) { b.push([x, y, x, y + 1], [x + 1, y, x + 1, y + 1]); const k = Math.floor(c / 4 ** y) % 4; if (k & 1) b.push([x, y, x + 1, y + 1]); if (k & 2) b.push([x + 1, y, x, y + 1]); if (y && Math.floor(c / 4 ** top / 2 ** (y - 1)) % 2 === 0) b.push([x, y, x + 1, y]); } return DIAG ? [...BUILT, ...b.filter(e => e[0] !== e[2] && e[1] !== e[3])] : b; }, KINDS = 4 ** top * (DIAG ? 1 : 2 ** (top - 1));

@@ -19,7 +19,8 @@
 .g3 .go { position: absolute; right: 20px; bottom: max(10px, env(safe-area-inset-bottom)); width: clamp(84px, 11vw, 134px); padding: 0; background: none; transition: opacity .2s; }
 .g3 .go img { display: block; width: 100%; pointer-events: none; }
 .g3 .go:active { transform: translateY(3px); }
-.g3 .wave { position: absolute; left: 20px; bottom: max(16px, env(safe-area-inset-bottom)); width: clamp(96px, 15vw, 190px); pointer-events: none; }
+.g3 .wave { position: absolute; left: 16px; bottom: max(8px, env(safe-area-inset-bottom)); width: clamp(112px, 16vw, 200px); padding: 7px 10px 6px; border-radius: 16px; background: #3a5375d9; color: #fff; font-size: 17px; line-height: 1.1; text-align: center; }
+.g3 .wave svg { display: block; width: 100%; } .g3 .wave:active { transform: translateY(2px); } .g3.shake .wave span { visibility: hidden; }
 .g3.shake .tray, .g3.shake .go { opacity: 0; pointer-events: none; }
 .g3.shake .tray button, .g3.shake .go { pointer-events: none; }
 .g3 .why { position: absolute; top: 58px; left: 0; right: 0; text-align: center; pointer-events: none; }
@@ -32,7 +33,7 @@
   .g3 .hint span { font-size: 13px; padding: 4px 12px; } .g3 .why span { font-size: 15px; padding: 6px 16px; }
   .g3 .hint span::before { width: 6px; height: 6px; margin-right: 6px; vertical-align: 1px; }
   .g3 .tray { bottom: 4px; gap: 8px; } .g3 .tray .part { height: 44px; font-size: 18px; padding: 0 12px 0 10px; gap: 7px; } .g3 .tray .part small { font-size: 12px; }
-  .g3 .tray .tool { width: 48px; height: 48px; } .g3 .tray .tool img { width: 42px; } .g3 .go { bottom: 4px; width: 78px; } .g3 .wave { bottom: 10px; }
+  .g3 .tray .tool { width: 48px; height: 48px; } .g3 .tray .tool img { width: 42px; } .g3 .go { bottom: 4px; width: 78px; } .g3 .wave { left: 10px; bottom: 4px; padding: 4px 8px; font-size: 13px; }
 }
 .g3 .end small { font-size: 19px; color: #3a5375; }
 @media (max-height: 500px) { .g3 .end small { font-size: 15px; } .g3 .end .stars { font-size: 48px; } .g3 .end h2 { font-size: 26px; } .g3 .end .btns { margin-top: 4px; } }

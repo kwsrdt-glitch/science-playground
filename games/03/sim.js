@@ -2,14 +2,14 @@
 // 마디는 점, 막대는 늘어나는 힘(f)과 양 끝이 꺾이지 않으려는 힘(휨)을 함께 받는다.
 // 어느 쪽이든 한계를 넘으면 끝이 꺾이거나(관절처럼 헐거워짐) 막대가 부러진다.
 export const DT = 1 / 960, SUB = 16, C = 1.5, G = 10;
-const BAR = { k: 60000, c: 30, m: .35, kr: 420, mb: 38, cap: 230 }, DAMP = { k: 80, c: 70, m: .5, kr: 0, mb: 1e9, cap: 140 };
-export const TMD = [2.1, 1.75, 1.45, 1.2, 1, .8, .65]; // 추의 줄 길이(짧은 것부터)마다 1초에 흔들리는 횟수
-const REST = 1.4, GAP = 1.6, HOLD = 1.2; // 무게 싣기, 본진과 여진 사이, 끝나고 지켜보는 시간
+const BAR = { k: 300000, c: 60, m: .35, kr: 1500, mb: 60, cap: 600 }, DAMP = { k: 80, c: 70, m: .5, kr: 0, mb: 1e9, cap: 140 };
+export const TMD = [1.6, 1.3, 1.05, .87, .72, .6, .5]; // 추의 줄 길이(짧은 것부터)마다 1초에 흔들리는 횟수
+const REST = 1.1, GAP = 1, HOLD = .8; // 무게 싣기, 본진과 여진 사이, 끝나고 지켜보는 시간
 const B0 = a => a.length > 1 && a.every(r => Math.abs(Math.sin(r - a[0])) < .01);
 export const key = (x, y) => x + ',' + y;
 
 export class Sim {
-  // design: { bars: [[x1, y1, x2, y2, 'damp'?]], pad: 고무 받침, tmd: [x, y, 줄 길이 번호] }
+  // design: { bars: [[x1, y1, x2, y2, 'damp'?]], pad: 고무 받침, tmd: [x, y, 줄 길이 번호] 점 (x, y)와 (x + 1, y) 사이 가로 막대의 한가운데에 단다 }
   constructor(level, design, opt = {}) {
     Object.assign(this, { level, t: 0, N: [], B: [], id: {}, broke: 0, ev: [], scare: 0, fell: 0, first: null, peakScare: 0, quiet: !!opt.quiet });
     const nd = (x, y) => this.id[key(x, y)] ??= this.N.push({ x: x * C, y: y * C, gx: x, gy: y, vx: 0, vy: 0, m: .15, fix: y === 0, th: 0 }) - 1;
@@ -17,10 +17,10 @@ export class Sim {
       const o = { a, b, L, type, room, p, r: Math.atan2(B.y - A.y, B.x - A.x), ang: 0, ha: 0, hb: 0, now: 0, peak: 0, dead: 0, f: 0, l: L, ux: 1, uy: 0, w: 0 }; this.B.push(o); return o; };
     this.bars = design.bars.map(b => add(nd(b[0], b[1]), nd(b[2], b[3]), b[4] || 'bar'));
     this.rooms = level.rooms.map(([x, y, w = 3]) => { const c = [nd(x, y), nd(x + 1, y), nd(x + 1, y + 1), nd(x, y + 1)], first = [0, 1, 2, 3].map(i => add(c[i], c[(i + 1) % 4], 'bar', 1))[0]; add(c[0], c[2], 'bar', 1); add(c[1], c[3], 'bar', 1); c.forEach(i => this.N[i].m += w / 4); return { c, first, y0: (y + .5) * C, v: 0, a: 0, jolt: 0 }; });
-    if (design.tmd) { const n = this.id[key(design.tmd[0], design.tmd[1])]; if (n != null) this.T = { n, x: this.N[n].x, v: 0, m: level.tm || 1.5, f: TMD[design.tmd[2]] }; }
+    if (design.tmd) { const [x, y] = design.tmd, a = this.id[key(x, y)], b = this.id[key(x + 1, y)]; if (a != null && b != null) this.T = { a, b, x: (x + .5) * C, v: 0, m: level.tm || 1.5, f: TMD[design.tmd[2]] }; }
     if (design.pad) this.S = { x: 0, v: 0, W: this.N.reduce((s, n) => s + n.m, 0) + 3 };
     // 이음매: 곧게 이은 막대뿐이고 옆에서 잡아 주는 막대가 없는 마디는 쉽게 꺾인다(가로 막대 없이 기둥만 길게 세우는 지름길 막기)
-    this.N.forEach((n, i) => { const a = B0(this.B.filter(b => b.p === BAR && (b.a === i || b.b === i)).map(b => b.r)); n.soft = !n.fix && a ? .12 : 1; });
+    this.N.forEach((n, i) => { const a = B0(this.B.filter(b => b.p === BAR && (b.a === i || b.b === i)).map(b => b.r)); n.soft = !n.fix && a ? .04 : 1; });
     const [q, q2] = level.q; this.at = [REST, REST + q.T + GAP]; this.end = [REST + q.T + HOLD, this.at[1] + q2.T + HOLD]; this.stars = 0;
   }
   // 땅의 자리. 처음과 끝은 서서히. 큰 흔들림(A, f)에 잔떨림(B, g)을 섞을 수 있다
@@ -37,10 +37,10 @@ export class Sim {
     for (const n of N) n.th = n.fix ? 0 : n.c ? n.s / n.c : 0;
     for (const b of B) { if (b.dead) continue; const p = b.p, P = N[b.a], Q = N[b.b]; let now = 0;
       if (p.kr) { const kr = p.kr * (b.room ? 4 : 1); let m = 0;
-        for (const [h, n] of [['ha', P], ['hb', Q]]) if (!b[h]) { const x = kr * n.soft * (b.ang - n.th) + .6 * b.w; m += x; if (!b.room) { const s = Math.abs(x) / p.mb; if (s > now) now = s; if (s > weak && t > .3 && !this.quiet) { b[h] = 1; this.snap(b); this.ev.push(['crack', this.bars.indexOf(b)]); } } }
+        for (const [h, n] of [['ha', P], ['hb', Q]]) if (!b[h]) { const x = kr * n.soft * (b.ang - n.th) + .6 * b.w; m += x; if (!b.room) { const s = Math.abs(x) / p.mb / n.soft; if (s > now) now = s; if (s > weak && t > .3 && !this.quiet) { b[h] = 1; this.snap(b); this.ev.push(['crack', this.bars.indexOf(b)]); } } }
         const F = m / b.l; P.fx -= F * b.uy; P.fy += F * b.ux; Q.fx += F * b.uy; Q.fy -= F * b.ux; }
       if (!b.room) { const s = Math.abs(b.f) / (b.f < 0 ? p.cap / Math.max(1, b.L / 1.5) : p.cap); if (s > now) now = s; if (s > weak && t > .3 && !this.quiet) { b.dead = 1; this.snap(b); this.ev.push(['break', this.bars.indexOf(b)]); } b.now += (now - b.now) * .02; if (now > b.peak) b.peak = now; } }
-    if (this.T) { const T = this.T, n = N[T.n], k = T.m * (2 * Math.PI * T.f) ** 2, c = .3 * Math.sqrt(k * T.m), f = k * (n.x - T.x) + c * (n.vx - T.v); T.v += f / T.m * DT; T.x += T.v * DT; n.fx -= f; n.fy -= T.m * G * load; }
+    if (this.T) { const T = this.T, n = N[T.a], o = N[T.b], k = T.m * (2 * Math.PI * T.f) ** 2, c = .3 * Math.sqrt(k * T.m), f = k * ((n.x + o.x) / 2 - T.x) + c * ((n.vx + o.vx) / 2 - T.v); T.v += f / T.m * DT; T.x += T.v * DT; for (const e of [n, o]) { e.fx -= f / 2; e.fy -= T.m * G * load / 2; } }
     if (this.S) { const S = this.S; let f = 0, m = 3; for (const n of N) if (n.fix) { f += n.fx; m += n.m; } const k = S.W * (2 * Math.PI * .35) ** 2, c = .4 * Math.sqrt(k * S.W), e = g1 - S.x, o = Math.abs(e) - .3; if (o > 0) f += Math.sign(e) * o * k * 40; f += k * e + c * (gv - S.v); S.v += f / m * DT; S.x += S.v * DT; }
     for (const n of N) { if (n.fix) { n.x = n.gx * C + (this.S ? this.S.x : g2); n.vx = this.S ? this.S.v : gv; n.vy = 0; continue; }
       n.vx = (n.vx + n.fx / n.m * DT) * .9995; n.vy = (n.vy + n.fy / n.m * DT) * .9995; n.x += n.vx * DT; n.y += n.vy * DT; if (n.y < 0) { n.y = 0; n.vy *= -.15; n.vx *= .97; } }
@@ -66,6 +66,8 @@ export function joined(level, bars) {
   const seen = new Set(level.feet.map(x => key(x, 0))), q = [...seen]; while (q.length) for (const k of adj[q.pop()] || []) if (!seen.has(k)) { seen.add(k); q.push(k); }
   return { ok: level.rooms.every(r => seen.has(key(r[0], r[1])) && held(r)), loose: bars.flatMap((b, i) => seen.has(key(b[0], b[1])) || seen.has(key(b[2], b[3])) ? [] : [i]) };
 }
+// 추를 달 수 있는 곳: 방 바닥과, 줄을 늘어뜨릴 높이가 있는 가로 막대
+export const hooks = (level, bars) => [...level.rooms.map(r => [r[0], r[1]]), ...bars.filter(b => b[4] !== 'damp' && b[1] === b[3] && b[1] > 1).map(b => [Math.min(b[0], b[2]), b[1]])];
 // 놓을 수 있는 막대인지: 이웃한 점끼리, 땅은 돌 받침에만, 방 안쪽은 지나지 못함
 export function allowed(level, x, y, X, Y) {
   if (Math.max(Math.abs(X - x), Math.abs(Y - y)) !== 1) return false; if (!y && !Y) return false;

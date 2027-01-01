@@ -1,5 +1,5 @@
 import { LEVELS, mirror } from './levels.js';
-import { Sim, DT, C, TMD, key, joined, allowed, result } from './sim.js';
+import { Sim, DT, SUB, C, TMD, key, joined, allowed, hooks, result } from './sim.js';
 import { helpCard } from '../../shared/help.js';
 import { scenes } from './help.js';
 
@@ -34,7 +34,7 @@ export async function mount(root, ctx) {
   speaker.onclick = () => { sound = !sound; ctx.store.set('sound', sound); icon(); tone(660); }; icon();
 
   const hud = el('div', 'got'); for (let i = 0; i < 3; i++) { const x = el('i'); x.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg>`; hud.append(x); }
-  const tip = el('span'), hint = el('div', 'hint', tip), whyText = el('span'), why = el('div', 'why', whyText), wave = el('div', 'wave');
+  const tip = el('span'), hint = el('div', 'hint', tip), whyText = el('span'), why = el('div', 'why', whyText), wave = el('button', 'wave'); wave.setAttribute('aria-label', '탑을 밀어 보기');
   const help = scenes(img), ask = el('button', 'ico q', '?'); ask.setAttribute('aria-label', '설명 다시 보기'); ask.hidden = true;
   const closeHelp = () => { card?.remove(); card = null; };
   const showHelp = () => { closeHelp(); card = helpCard(box, { ...help[level.no](), onClose: never => { if (never) ctx.store.set('help-' + level.id, 'off'); card = null; } }); };
@@ -48,10 +48,10 @@ export async function mount(root, ctx) {
   let tool = 'bar';
   const pick = t => { tool = t; for (const k of ['bar', 'tmd', 'erase']) tools[k].classList.toggle('on', k === t); };
   tools.bar.onclick = () => pick('bar'); tools.erase.onclick = () => pick(tool === 'erase' ? 'bar' : 'erase');
-  tools.tmd.onclick = () => { pick('tmd'); say(design.tmd ? '추를 위아래로 끌어 줄 길이를 바꾸세요' : '추를 달 마디를 누르세요'); };
+  tools.tmd.onclick = () => { pick('tmd'); say(design.tmd ? '추를 위아래로 끌어 줄 길이를 바꾸세요' : '추를 달 가로 막대나 방 바닥을 누르세요'); };
   tools.pad.onclick = () => { edit(() => { design.pad = design.pad ? 0 : 1; }); tone(design.pad ? 220 : 160, 0, .15, 'sine', .25); };
   tools.undo.onclick = () => { if (!past.length) return; design = past.pop(); changed(); tone(300, 0, .08); };
-  go.onclick = () => begin();
+  go.onclick = () => begin(); wave.onclick = () => shove();
   box.append(cv, el('div', 'top', back, speaker, ask), hud, hint, why, wave, tray, go); root.append(box);
 
   // 저사양 태블릿을 위해 픽셀 수는 1.5배까지만
@@ -61,7 +61,7 @@ export async function mount(root, ctx) {
     const rows = Math.max(...level.rooms.map(r => r[1] + 1)) + .2; S = Math.min((Y0 - Math.max(56, vh * .15)) / rows, vh * .19, vw / (level.w + 1)); X0 = vw / 2 - level.w / 2 * S; };
   addEventListener('resize', fit);
 
-  let design, past, phase, sim, acc = 0, last = 0, clock = 0, jig = 0, jigDir = 1, press = null, probe = null, weak = -1, bits, puffs, slow, stop = 0, leaves = 0, told, saved, before = null;
+  let design, past, phase, sim, acc = 0, last = 0, clock = 0, jig = 0, jigDir = 1, press = null, probe = null, weak = -1, bits, puffs, slow, stop = 0, leaves = 0, told, saved, before = null, push = null;
   const say = t => { tip.textContent = t; hint.hidden = !t; };
   const fixed = () => level.built?.length || 0, used = () => design.bars.length - fixed(), blank = () => ({ bars: copy(level.built || []), pad: 0, tmd: null });
 
@@ -74,8 +74,9 @@ export async function mount(root, ctx) {
   function build() { phase = 'build'; sim = null; bits = []; puffs = []; slow = 1; stop = 0; press = null; roar(false); box.classList.remove('shake'); changed(true); }
   const edit = f => { past.push(copy(design)); if (past.length > 200) past.shift(); f(); changed(); };
   function changed(keep) { // 탑이 바뀔 때마다 가만히 세워 두고 무게를 얼마나 받는지 재어 색으로 보여 준다
+    if (push) { push = null; drawWave(); }
     if (!keep) { if (weak >= 0) say(''); weak = -1; why.hidden = true; ctx.store.set('tower-' + level.id, design); }
-    const j = joined(level, design.bars); if (design.tmd && !spots().has(key(design.tmd[0], design.tmd[1]))) design.tmd = null;
+    const j = joined(level, design.bars); if (design.tmd && !hooks(level, design.bars).some(h => h[0] === design.tmd[0] && h[1] === design.tmd[1])) design.tmd = null;
     probe = { ok: j.ok, loose: new Set(j.loose), heat: [] }; if (j.ok && !design.bars.some((_, i) => probe.loose.has(i))) { const s = new Sim(level, design, { quiet: true }); while (s.t < 1.5) s.step(); probe.heat = s.bars.map(b => b.now); probe.sim = s; probe.bad = s.fell || Math.max(...probe.heat) > .92; }
     const n = level.bars - used(); left.textContent = n; save.textContent = `${level.save}개 남기면 ★`; save.classList.toggle('ok', n >= level.save); tools.pad.classList.toggle('on', !!design.pad); tools.undo.style.opacity = past.length ? 1 : .45; go.style.opacity = j.ok ? '' : .55;
   }
@@ -83,7 +84,7 @@ export async function mount(root, ctx) {
 
   // 짓기: 점에서 점으로 끈다. 손을 떼지 않고 여러 점을 지나가면 막대가 이어진다
   const P = (x, y) => [X0 + x * S, Y0 - y * S];
-  const dotAt = (px, py, r, top = 0) => { let b = null, m = r * S; for (let x = 0; x <= level.w; x++) for (let y = 0; y <= level.h + top; y++) { if (!y && !level.feet.includes(x)) continue; const [a, c] = P(x, y), d = Math.hypot(a - px, c - py); if (d < m) { m = d; b = [x, y]; } } return b; };
+  const dotAt = (px, py, r) => { let b = null, m = r * S; for (let x = 0; x <= level.w; x++) for (let y = 0; y <= level.h; y++) { if (!y && !level.feet.includes(x)) continue; const [a, c] = P(x, y), d = Math.hypot(a - px, c - py); if (d < m) { m = d; b = [x, y]; } } return b; };
   const barAt = (px, py) => { let b = -1, m = Math.max(16, S * .16); design.bars.forEach((e, i) => { if (i < fixed()) return; const [x, y] = P(e[0], e[1]), [X, Y] = P(e[2], e[3]), l = (X - x) ** 2 + (Y - y) ** 2, t = clamp(((px - x) * (X - x) + (py - y) * (Y - y)) / l, 0, 1), d = Math.hypot(x + (X - x) * t - px, y + (Y - y) * t - py); if (d < m) { m = d; b = i; } }); return b; };
   const wipe = (x, y) => { const i = barAt(x, y); if (i >= 0) { edit(() => design.bars.splice(i, 1)); tone(240, 0, .1, 'triangle', .15, 140); nudge(.5); } };
   const nudge = v => { jig = Math.min(1.4, jig + v); jigDir = -jigDir; };
@@ -96,9 +97,9 @@ export async function mount(root, ctx) {
   const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   cv.onpointerdown = e => { if (map || end || card) return; e.preventDefault(); if (phase === 'crash') { if (stop > .7) retry(); return; } if (phase !== 'build' || press) return;
     const [x, y] = at(e); try { cv.setPointerCapture(e.pointerId); } catch {} press = { id: e.pointerId, x, y, from: null };
-    if (design.tmd) { const [a, b] = P(design.tmd[0], design.tmd[1]); if (Math.hypot(a - x, b + rope(design.tmd[2]) * S - y) < Math.max(26, S * .3) && tool !== 'erase') { press.ball = true; past.push(copy(design)); return; } }
+    if (design.tmd) { const [a, b] = P(design.tmd[0] + .5, design.tmd[1]); if (Math.hypot(a - x, b + rope(design.tmd[2]) * S - y) < Math.max(26, S * .3) && tool !== 'erase') { press.ball = true; past.push(copy(design)); return; } }
     if (tool === 'erase') return wipe(x, y);
-    if (tool === 'tmd') { const d = dotAt(x, y, .5, 1); if (d && spots().has(d.join())) { edit(() => { design.tmd = [...d, design.tmd ? design.tmd[2] : 6]; }); nudge(.6); tone(520, 0, .1); say('추를 위아래로 끌어 줄 길이를 바꾸세요'); } else if (d) say('막대나 방이 있는 마디에만 달 수 있어요'); return; }
+    if (tool === 'tmd') { const d = hooks(level, design.bars).map(h => { const [a, b] = P(h[0] + .5, h[1]); return [Math.hypot(a - x, b - y), h]; }).filter(h => h[0] < S * .6).sort((a, b) => a[0] - b[0])[0]?.[1]; if (d) { edit(() => { design.tmd = [...d, design.tmd ? design.tmd[2] : 0]; }); nudge(.6); tone(520, 0, .1); say('추를 위아래로 끌어 줄 길이를 바꾸세요'); } else say('2층보다 높은 가로 막대나 방 바닥에 달 수 있어요'); return; }
     press.from = dotAt(x, y, .5); };
   cv.onpointermove = e => { if (!press || press.id !== e.pointerId) return; const [x, y] = at(e);
     if (press.ball) { const i = clamp(Math.round(((y - P(0, design.tmd[1])[1]) / S - .45) / .25), 0, TMD.length - 1); if (i !== design.tmd[2]) { design.tmd[2] = i; press.moved = true; tone(700 - i * 60, 0, .05); } return; }
@@ -106,11 +107,19 @@ export async function mount(root, ctx) {
   const lift = e => { if (!press || e.pointerId !== press.id) return; if (press.ball) { if (!press.moved) past.pop(); changed(); } press = null; };
   cv.onpointerup = cv.onpointercancel = cv.onlostpointercapture = lift; cv.oncontextmenu = e => e.preventDefault();
 
+  // 밀어 보기: 지은 탑을 살짝 밀어 흔들리는 물결을 지진 물결 위에 겹쳐 보여 준다. 버틸지는 알려 주지 않는다
+  function shove() {
+    if (map || end || card || phase !== 'build' || press) return; if (!probe.ok) { say('땅에서 방의 양쪽 아래까지 막대로 이어 주세요'); return; }
+    const s = new Sim(level, design, { quiet: true }), r = level.rooms[0], top = s.id[key(r[0], r[1])]; while (s.t < 1.5) s.step(); const rest = s.N.map(n => n.x), hang = s.T?.x; for (const n of s.N) if (!n.fix) n.vx += .03 * n.gy;
+    const f = []; let m = 1e-6; for (let i = 0; i <= 180; i++) { f.push({ n: s.N.map((n, j) => (n.x - rest[j]) / C), T: s.T ? (s.T.x - hang) / C : 0 }); m = Math.max(m, Math.abs(f[i].n[top])); for (let k = 0; k < SUB; k++) s.step(); }
+    push = { f, k: .2 / m, id: s.id, t: 0, top }; drawWave(); say(design.tmd ? '물결이 빨리 잦아들수록 덜 흔들려요' : '물결이 지진과 비슷할수록 크게 흔들려요'); tone(140, 0, .2, 'sine', .25, 80);
+  }
+
   // 지진
   function begin() {
     if (map || end || card || phase !== 'build' || press) return;
     if (!probe.ok) { say('땅에서 방의 양쪽 아래까지 막대로 이어 주세요'); tone(150, 0, .15, 'square', .06); return; }
-    phase = 'quake'; weak = -1; why.hidden = true; say(''); sim = new Sim(level, design); acc = 0; told = 0; saved = false; slow = 1; stop = 0; jig = 0; bits = []; puffs = []; box.classList.add('shake'); tone(90, 0, .4, 'sine', .3, 50);
+    push = null; drawWave(); phase = 'quake'; weak = -1; why.hidden = true; say(''); sim = new Sim(level, design); acc = 0; told = 0; saved = false; slow = 1; stop = 0; jig = 0; bits = []; puffs = []; box.classList.add('shake'); tone(90, 0, .4, 'sine', .3, 50);
   }
   function retry() { if (phase !== 'crash') return; build(); const t = weak >= 0 ? '금이 간 막대가 가장 먼저 부러졌어요' : ''; if (t) say(t); }
   const spark = (n, x, y, w, life, o = {}) => puffs.push({ n, x, y, w, life, max: life, vx: 0, vy: 0, a: 0, va: 0, ...o });
@@ -160,8 +169,10 @@ export async function mount(root, ctx) {
     end = el('div', 'end', stars, el('h2', '', n === 3 ? '완벽해요!' : '몬스터를 지켰어요!'), el('p', '', `${POINTS[n]}점`), ...(miss ? [el('small', '', miss)] : []), el('div', 'btns', out, again, ...(ahead ? [ahead] : []))); box.append(end);
   }
 
-  // 왼쪽 아래: 이번 지진의 흔들림 모양. 촘촘하면 빠르고, 높으면 세다
-  function drawWave() { const q = level.q[0]; let d = ''; for (let i = 0; i <= 150; i++) { const t = i / 150 * 3, y = (q.A * Math.sin(6.2832 * q.f * t) + (q.B || 0) * 3 * Math.sin(6.2832 * (q.g || 0) * t)) * 170; d += `${i ? 'L' : 'M'}${(3 + i * 1.23).toFixed(1)} ${clamp(22 - y, 3, 41).toFixed(1)}`; } wave.innerHTML = `<svg viewBox="0 0 190 44" aria-label="지진의 흔들림"><path d="${d}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/></svg>`; }
+  // 왼쪽 아래: 이번 지진의 흔들림 모양(흰색). 촘촘하면 빠르고, 높으면 세다. 밀어 보면 탑의 흔들림(주황)이 겹친다
+  function drawWave() { const q = level.q[0], v = t => q.A * Math.sin(6.2832 * q.f * t) + (q.B || 0) * 2 * Math.sin(6.2832 * (q.g || 0) * t), k = Math.min(110, 18 / (q.A + 2 * (q.B || 0)));
+    const line = (f, c, w) => { let d = ''; for (let i = 0; i <= 150; i++) d += `${i ? 'L' : 'M'}${(3 + i * 1.23).toFixed(1)} ${(22 - f(i / 50)).toFixed(1)}`; return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`; };
+    wave.innerHTML = `<svg viewBox="0 0 190 44" aria-hidden="true">${line(t => v(t) * k, '#fff', 4)}${push ? line(t => push.f[Math.round(t * 60)].n[push.top] * push.k * 85, '#ffb52e', 4) : ''}</svg><span>밀어 보기</span>`; }
 
   function stamp(n, x, y, w, a = 0, alpha = 1) { const i = img[n], h = w * i.height / i.width; g.save(); g.globalAlpha *= alpha; g.translate(x, y); g.rotate(a); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); }
   // 막대: 양 끝은 그대로 두고 가운데만 늘인다. 힘을 많이 받으면 붉어진다
@@ -174,8 +185,8 @@ export async function mount(root, ctx) {
     const jy = q && sim.shaking >= 0 && !(sim.fell && phase === 'crash' && stop > 1) ? Math.sin(T * 61) * Math.min(3, Math.abs(m) * .12 + .6) : 0;
     g.drawImage(img['sky' + level.z], (vw - sky.w) / 2 + clamp(m, -(sky.w - vw) / 2, (sky.w - vw) / 2), vh - sky.h + jy, sky.w, sky.h + 4);
     // 마디의 자리: 지진 중에는 계산 그대로, 짓는 중에는 제자리에서 조금 휘청
-    const soft = 1 / (1 + slant(design) * .8), jx = Math.sin(now / 1000 * 11) * jig * soft * .05 * jigDir + (probe.ok ? Math.sin(T * 1.7) * .006 * soft : 0), ps = phase === 'build' && probe.ok && probe.sim;
-    const pos = (x, y) => { const s = q ? sim : ps, i = s ? s.id[key(x, y)] : null, n = i != null && s.N[i]; if (q && n) return [X0 + n.x / C * S, Y0 - n.y / C * S + jy]; const d = n ? [clamp(n.x / C - x, -.25, .25), clamp(n.y / C - y, -.25, .25)] : [0, 0]; return [X0 + (x + d[0] + jx * y) * S, Y0 - (y + d[1]) * S]; };
+    const soft = 1 / (1 + slant(design) * .8), jx = Math.sin(now / 1000 * 11) * jig * soft * .05 * jigDir + (probe.ok ? Math.sin(T * 1.7) * .006 * soft : 0), ps = phase === 'build' && probe.ok && probe.sim, sh = push && push.f[Math.min(180, Math.round(push.t * 60))];
+    const pos = (x, y) => { const s = q ? sim : ps, i = s ? s.id[key(x, y)] : null, n = i != null && s.N[i]; if (q && n) return [X0 + n.x / C * S, Y0 - n.y / C * S + jy]; const d = n ? [clamp(n.x / C - x, -.25, .25), clamp(n.y / C - y, -.25, .25)] : [0, 0]; if (sh && push.id[key(x, y)] != null) d[0] += sh.n[push.id[key(x, y)]] * push.k; return [X0 + (x + d[0] + jx * y) * S, Y0 - (y + d[1]) * S]; };
     // 놓을 수 있는 점
     if (phase === 'build' && used() < level.bars) { g.fillStyle = '#3a5375'; for (let x = 0; x <= level.w; x++) for (let y = 1; y <= level.h; y++) { const on = press?.from && Math.max(Math.abs(x - press.from[0]), Math.abs(y - press.from[1])) === 1 && allowed(level, ...press.from, x, y); g.globalAlpha = on ? .75 : .28; g.beginPath(); g.arc(...P(x, y), on ? 7 : 5, 0, 7); g.fill(); } g.globalAlpha = 1; }
     const lift = design.pad ? S * .17 : 0;
@@ -188,7 +199,7 @@ export async function mount(root, ctx) {
       g.save(); g.globalAlpha = !q && !probe.ok ? .85 : 1; g.translate(cx, cy); g.rotate(turn); g.drawImage(img.room, -S * .56, -S * .56, S * 1.12, S * 1.12); g.drawImage(im, -fw / 2 + (jolt ? Math.sin(T * 40) * S * .012 : 0), S * .47 - fh - hop, fw, fh);
       if (level.lim && q && sim.scare > .02 && !(sim.fell && !sim.faint)) { const r = S * .8; g.fillStyle = '#ffffffc8'; g.beginPath(); g.roundRect(-r / 2, -S * .78, r, S * .13, S * .07); g.fill(); g.fillStyle = sim.scare > .6 ? '#e2452f' : '#f5a92e'; g.beginPath(); g.roundRect(-r / 2 + 2, -S * .78 + 2, Math.max(S * .09, (r - 4) * sim.scare), S * .13 - 4, S * .06); g.fill(); } g.restore(); }
     const seen = new Set([...spots(), ...level.feet.map(x => key(x, 0))]); for (const k of seen) { const [x, y] = k.split(',').map(Number); stamp('joint', ...pos(x, y), S * .21); }
-    if (design.tmd) { const [x, y, i] = design.tmd, a = pos(x, y), len = rope(i) * S, off = q && sim.T ? clamp((sim.T.x - sim.N[sim.T.n].x) / C * S * 1.5, -len * .8, len * .8) : Math.sin(T * 2 * Math.PI * TMD[i]) * len * .22, h = Math.sqrt(len * len - off * off), bx = a[0] + off, by = a[1] + h, w = S * .36;
+    if (design.tmd) { const [x, y, i] = design.tmd, e0 = pos(x, y), e1 = pos(x + 1, y), a = [(e0[0] + e1[0]) / 2, (e0[1] + e1[1]) / 2], len = rope(i) * S, off = sh ? clamp((sh.T - (sh.n[push.id[key(x, y)]] + sh.n[push.id[key(x + 1, y)]]) / 2) * push.k * S, -len * .8, len * .8) : q && sim.T ? clamp((sim.T.x - (sim.N[sim.T.a].x + sim.N[sim.T.b].x) / 2) / C * S * 1.5, -len * .8, len * .8) : Math.sin(T * 2 * Math.PI * TMD[i]) * len * .22, h = Math.sqrt(len * len - off * off), bx = a[0] + off, by = a[1] + h, w = S * .36;
       g.strokeStyle = '#4a3b35'; g.lineWidth = Math.max(2.5, S * .035); g.beginPath(); g.moveTo(...a); g.lineTo(bx, by - w * .45); g.stroke(); stamp('joint', ...a, S * .21); stamp('ball', bx, by, w, -Math.asin(off / len) * .7);
       if (phase === 'build' && (tool === 'tmd' || press?.ball)) { g.strokeStyle = '#f5a92e'; g.lineWidth = 4; g.beginPath(); g.arc(bx, by, w * .78, 0, 7); g.stroke(); } }
     for (const b of bits) { const [x, y] = [X0 + b.x * S, Y0 - b.y * S]; g.save(); g.translate(x, y); g.rotate(b.a); const im = img.bar2, w = S * .5, t = S * .165; g.drawImage(im, b.s < 0 ? 0 : im.width / 2, 0, im.width / 2, im.height, -w / 2, -t / 2, w, t); g.restore(); }
@@ -198,7 +209,7 @@ export async function mount(root, ctx) {
 
   function frame(t) {
     if (dead) return; raf = requestAnimationFrame(frame); const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t; if (map) return; jig *= Math.exp(-dt * 3.2);
-    if (phase === 'build' && !end && !card) clock += dt;
+    if (phase === 'build' && !end && !card) clock += dt; if (push && (push.t += dt) > 3.2) push.t = 3; 
     if (phase !== 'build' && !end) { if (phase === 'quake') clock += dt; slow = Math.min(1, slow + dt * 1.1); if (sim.fell || sim.done) stop += dt;
       if (stop < 3) { for (acc += dt * slow; acc >= DT; acc -= DT) sim.step(); events(); }
       for (const b of bits) { b.vy -= 9 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.va * dt; if (b.y < .06) { b.y = .06; b.vy *= -.25; b.vx *= .6; b.va *= .4; } }
