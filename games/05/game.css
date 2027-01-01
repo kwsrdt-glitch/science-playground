@@ -32,13 +32,16 @@
 .g5 .end { background: #f3f9fdde; text-align: center; } .g5 .end small { font-size: 20px; color: #3a5375; font-weight: 500; } .g5 .end .tipoff { background: #fff4dc; border-radius: 14px; padding: 8px 18px; color: #1d3350; }
 .g5 .end .left { margin: 6px 0; } .g5 .end .left i { height: 22px; width: calc(var(--w, 10px) * 1.5); } .g5 .end .left u { top: 25px; width: 26px; height: 26px; margin-left: -13px; } .g5 .end .left > em { font-size: 20px; line-height: 22px; } .g5 .end .left > div { padding-bottom: 30px; }
 .g5 .map .cards { flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: minmax(104px, 30vh); } .g5 .map .cards em { font-style: normal; font-size: clamp(16px, 1.7vw, 24px); color: #3a5375; white-space: nowrap; } .g5 .map .cards .next em { color: #fff; }
-/* 조건: 되돌리기·처음부터 단추와 확인 단추 사이 */
-.g5 .conds { position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; font-size: 18px; }
-.g5 .conds .sheet { flex: none; display: flex; align-items: center; gap: .7em; padding: .35em .6em .35em .9em; border-radius: 16px; background: #ffffffec; } .g5 .conds b { color: #b8472a; font-weight: 700; white-space: nowrap; }
-.g5 .conds .sheet > div { display: grid; grid-template-columns: repeat(var(--n, 2), auto); gap: .1em .3em; }
-.g5 .conds button { pointer-events: auto; display: flex; align-items: center; gap: .4em; height: auto; min-height: 0; padding: .25em .35em; border-radius: .6em; background: none; color: #1d3350; font-size: 1em; line-height: 1.2; white-space: nowrap; border: 0; box-shadow: none; }
-.g5 .conds em, .g5 .conds i { flex: none; box-sizing: border-box; width: 1.6em; height: 1.6em; font: 700 .78em/1.6em system-ui, sans-serif; border-radius: 50%; color: #fff; text-align: center; } .g5 .conds em { background: #3a5375; } .g5 .conds i { visibility: hidden; margin-left: auto; }
-.g5 .conds .ok { background: #d9f5e1; } .g5 .conds .no { background: #ffdcd2; } .g5 .conds .ok i { visibility: visible; background: #2f9e58; } .g5 .conds .no i { visibility: visible; background: #e2452f; } .g5 .conds .on, .g5 .conds.show .sheet { outline: 3px solid #f5a92e; }
+/* 조건 칸: 맨 아래 한 줄 전체. 왼쪽에 되돌리기·처음부터, 가운데 조건, 오른쪽에 확인 */
+.g5 .conds { position: absolute; left: 0; right: 0; bottom: 0; min-height: 100px; box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom); display: flex; align-items: center; justify-content: center; background: #f7fafc; pointer-events: none; font-size: 22px; }
+.g5 .conds .sheet { flex: none; display: flex; align-items: center; gap: .7em; padding: .3em .4em; border-radius: 16px; } .g5 .conds b { color: #b8472a; font-weight: 700; white-space: nowrap; }
+.g5 .conds .sheet > div { display: grid; grid-template-columns: repeat(var(--n, 1), auto); gap: .08em .4em; }
+.g5 .conds button { pointer-events: auto; display: flex; align-items: center; gap: .45em; height: auto; min-height: 0; padding: .2em .35em; border-radius: .5em; background: none; color: #1d3350; font-size: 1em; line-height: 1.25; white-space: nowrap; border: 0; box-shadow: none; }
+.g5 .conds em, .g5 .conds i { flex: none; box-sizing: border-box; width: 1.6em; height: 1.6em; font: 700 .74em/1.6em system-ui, sans-serif; border-radius: 50%; color: #fff; text-align: center; } .g5 .conds em { background: #3a5375; } .g5 .conds i { visibility: hidden; margin-left: auto; }
+.g5 .conds .ok { background: #d9f5e1; } .g5 .conds .no { background: #ffdcd2; } .g5 .conds .ok i { visibility: visible; background: #2f9e58; } .g5 .conds .no i { visibility: visible; background: #e2452f; } .g5 .conds .on { outline: 3px solid #f5a92e; } .g5 .conds.show .sheet { background: #fff1cc; }
+.g5.cond .call { display: none; } .g5.cond .tray { flex-direction: column; gap: 6px; bottom: 8px; } .g5.cond .tray button { height: 39px; padding: 0 14px; font-size: 17px; border-radius: 13px; background: #e3eaf0; justify-content: center; } .g5.cond .tray svg { width: 20px; height: 20px; } .g5.cond .go { bottom: 20px; } .g5.cond .go.word strong { font-size: 25px; padding: 14px 40px; }
+/* 글씨 크기: 위 안내와 아래 조건이 비슷하게 */
+@media (min-height: 501px) { .g5 .story { width: min(700px, 92vw); padding: 8px 16px 11px; grid-template-columns: 84px 1fr 100px; } .g5 .story p { font-size: 23px; } .g5 .story small { font-size: 18px; margin-top: 1px; } .g5 .story button { font-size: 18px; padding: 10px 0; } .g5 .story .jump { font-size: 15px; } }
 /* 힌트: 3차시와 같은 자리, 같은 크기 */
 .g5 .top .lamp { position: absolute; top: 8px; right: 174px; color: #b87400; } .g5.telling .top .lamp { visibility: hidden; }
 @media (min-height: 501px) { .g5 .hint > div { max-width: calc(100vw - 480px); } }
@@ -46,7 +49,7 @@
 .g5 .tips b { display: block; font-size: 19px; } .g5 .tips span { display: block; font-size: 16px; } .g5 .tips small { font-size: 15px; color: #9a6200; }
 @media (max-height: 500px) {
   .g5 .tips { top: 56px; right: 122px; min-width: 120px; padding: 6px 14px; } .g5 .tips b { font-size: 16px; } .g5 .tips span, .g5 .tips small { font-size: 13px; }
-  .g5 .conds { bottom: 4px; } .g5 .conds .sheet { padding: 2px 4px 2px 7px; gap: 4px; border-radius: 10px; } .g5 .conds button { padding: 2px 3px; }
+  .g5 .conds { min-height: 58px; } .g5 .conds .sheet { padding: 0 2px; gap: 5px; } .g5 .conds button { padding: 1px 3px; } .g5.cond .go { bottom: 10px; } .g5.cond .go.word strong { font-size: 18px; padding: 9px 20px; }
   .g5.cond .tray { gap: 3px; bottom: 4px; } .g5.cond .tray button { height: 25px; padding: 0 5px; font-size: 11px; border-radius: 9px; } .g5.cond .tray svg { width: 13px; height: 13px; } .g5 .map .cards { grid-auto-rows: 118px; gap: 6px; }
   .g5 .back span { display: none; } .g5 .go.word strong { font-size: 18px; padding: 9px 24px; border-radius: 14px; } .g5 .left.only i { width: 15px; height: 13px; } .g5 .left.only u { top: 0; width: 13px; height: 13px; margin-left: -6px; } .g5 .left.only > em { line-height: 14px; }
   .g5 .hint { top: 6px; padding: 0 222px 0 122px; } .g5 .hint > div { padding: 4px 8px; max-width: 100%; box-sizing: border-box; border-radius: 14px; } .g5 .hint span.tip { font-size: 12px; } .g5 .left { gap: 4px !important; }
