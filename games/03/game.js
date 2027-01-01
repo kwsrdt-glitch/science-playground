@@ -77,8 +77,8 @@ export async function mount(root, ctx) {
     if (tips) return closeTips(); if (phase !== 'build' || demo) return; if (!(ctx.data.stages[level.id]?.c > 0)) return say('먼저 한 번 출발해 보세요. 그다음에 힌트가 열려요');
     if (seen) hintSay(); else { why.hidden = true; say('힌트를 보면 점수만 깎이고 별은 그대로예요'); } const n = seen + 1; if (n > 3) return;
     // 실수로 누르는 것 막기: 전구를 누르고 단추를 한 번 더 눌러야 열린다. 뜨자마자 누른 것은 무시하고, 안 누르면 저절로 닫힌다
-    const born = performance.now(), kind = ['생각할 점', '눈여겨볼 자리', ['cut', 'swap'].includes(level.mode) ? '답에 가까운 자리' : '본보기 모양'][n - 1]; const card = tips = el('button', 'tips', el('b', '', `힌트 ${n} 보기`), el('span', '', kind), el('small', '', `${CUT[n] - CUT[seen]}점 깎여요`)); setTimeout(() => { if (tips === card) closeTips(); }, 8000);
-    tips.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); hintSay(); }; box.append(tips);
+    const born = performance.now(), kind = ['생각할 점', '눈여겨볼 자리', ['cut', 'swap'].includes(level.mode) ? '답에 가까운 자리' : '본보기 모양'][n - 1]; const card = tips = el('div', 'tips', el('b', '', `힌트 ${n}: ${kind}`), el('button', '', `눌러서 보기 (-${CUT[n] - CUT[seen]}점)`)); setTimeout(() => { if (tips === card) closeTips(); }, 8000);
+    card.lastChild.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); hintSay(); }; box.append(tips);
   }
   bulb.onclick = () => { if (map || end || card || phase !== 'build') return; showTips(); };
   go.onclick = () => begin();

@@ -227,7 +227,7 @@ export async function mount(root, ctx) {
   let seen = 0, tips = null; const closeTips = () => { tips?.remove(); tips = null; }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0), cutoff = (pt, n = seen) => pt ? Math.max(5, pt - CUT[n]) : 0;
   const hintSay = () => say(spell(level.hints[seen - 1]), 6);
   lamp.onclick = () => { if (tips) return closeTips(); if (phase !== 'play' || end || card || tale) return; if (!(info(level).c > 0)) return say('먼저 한 번 도전해 보세요. 그다음에 힌트가 열려요'); if (seen) hintSay(); else say('힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
-    const born = performance.now(), my = tips = el('button', 'tips', el('b', '', `힌트 ${n} 보기`), el('span', '', ['생각할 점', '눈여겨볼 곳', level.third][n - 1]), el('small', '', `${CUT[n] - CUT[seen]}점 깎여요`)); setTimeout(() => { if (tips === my) closeTips(); }, 8000); my.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); hintSay(); }; box.append(my); };
+    const born = performance.now(), my = tips = el('div', 'tips', el('b', '', `힌트 ${n}: ${['생각할 점', '눈여겨볼 곳', level.third][n - 1]}`), el('button', '', `눌러서 보기 (-${CUT[n] - CUT[seen]}점)`)); setTimeout(() => { if (tips === my) closeTips(); }, 8000); my.lastChild.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); hintSay(); }; box.append(my); };
   const cost = (pt, c) => pt ? Math.max(pt / 2, pt - 2 * c) : 0; // 다시 도전할 때마다 2점씩, 절반까지만
   const WIRE = 2, over = () => Math.max(0, S.w.length - level.max); // 전선 수는 막지 않는다. 꼭 필요한 것보다 더 쓴 가닥마다 2점씩 깎인다(2027-01-01 선생님 결정). 별은 그대로
   function record(r, st, sh) {

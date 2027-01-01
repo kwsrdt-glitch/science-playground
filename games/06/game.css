@@ -27,9 +27,9 @@
 /* 힌트: 3차시, 5차시와 같은 자리, 같은 크기 */
 .g6 .top .lamp { position: absolute; top: 8px; right: 174px; color: #b87400; } .g6.telling .top .lamp { visibility: hidden; }
 .g6 .tips { position: absolute; z-index: 3; top: 66px; right: 40px; min-width: 150px; padding: 9px 18px; border-radius: 16px; background: #fff; color: #1d3350; text-align: center; box-shadow: 0 3px 12px #1d2d4040; }
-.g6 .tips b { display: block; font-size: 19px; } .g6 .tips span { display: block; font-size: 16px; } .g6 .tips small { font-size: 15px; color: #9a6200; }
+.g6 .tips b { display: block; font-size: 18px; } .g6 .tips button { margin-top: 8px; padding: 10px 20px; border: 0; border-radius: 14px; background: #b8472a; color: #fff; font: 700 18px 'Gowun Dodum', system-ui, sans-serif; cursor: pointer; }
 @media (max-height: 500px) {
-  .g6 .tips { top: 56px; right: 122px; min-width: 120px; padding: 6px 14px; } .g6 .tips b { font-size: 16px; } .g6 .tips span, .g6 .tips small { font-size: 13px; }
+  .g6 .tips { top: 56px; right: 122px; min-width: 120px; padding: 6px 14px; } .g6 .tips b { font-size: 14px; } .g6 .tips button { margin-top: 5px; padding: 8px 14px; font-size: 14px; }
   .g6 .hint { top: 5px; padding: 0 226px 0 122px; } .g6 .hint > div { max-width: 100%; padding: 3px 10px; border-radius: 14px; } .g6 .hint .tip { font-size: 13px; line-height: 1.25; } .g6 .goal { height: 20px; margin-top: 1px; gap: 3px; } .g6 .goal img { height: 20px; } .g6 .goal i { width: 15px; height: 15px; } .g6 .goal u { height: 14px; margin: 0 5px; }
   .g6 .tools { left: 8px; bottom: 6px; flex-direction: column; gap: 4px; } .g6 .tools button { width: 92px; height: 28px; padding: 0; font-size: 13px; border-radius: 12px; gap: 3px; } .g6 .tools svg { width: 14px; height: 14px; }
   .g6 .go { right: 12px; bottom: 10px; font-size: 18px; padding: 10px 24px; border-radius: 18px; }
