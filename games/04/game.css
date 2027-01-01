@@ -55,3 +55,4 @@
   .g4 .more { font-size: 14px; padding: 0 10px; gap: 3px; } .g4 .more svg { width: 22px; height: 22px; } .g4 .more svg:first-of-type { width: 34px; height: 34px; padding: 4px; } .g4 .more img { height: 26px; }
   .g4 .go { width: 76px; bottom: 4px; } .g4 .end small { font-size: 15px; } .g4 .end .stars { font-size: 48px; } .g4 .end h2 { font-size: 26px; } .g4 .end .btns { margin-top: 4px; }
 }
+body:has(.g4 .help) #fs { display: none; } /* 좁은 화면에서 전체화면 단추가 목표를 가리지 않게 */
