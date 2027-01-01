@@ -14,9 +14,8 @@ button,select,input{font:inherit;color:inherit}button{border:1px solid #c6d0da;b
 button.go{border:0;background:var(--blue);color:#fff;font-weight:700;box-shadow:0 4px 0 #1f4d7d;margin-bottom:4px;padding:10px 20px}button.del{color:#b8472a;border-color:#e8c3b8}
 select{padding:8px;border-radius:10px;border:1px solid #c6d0da;background:#fff}
 .card{background:#fff;border:1px solid #dde5ec;border-radius:16px;box-shadow:0 2px 10px #1d2d4012}
-.top{display:grid;grid-template-columns:1.7fr 1fr 1fr;gap:14px}.now{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#e6f0fa;padding:18px 22px}.now h2{margin:0;font-size:21px}.now p{margin:2px 0 0;color:var(--blue);font-weight:700}
+.top{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .stat{padding:14px 20px}.stat small{color:var(--mute);font-weight:700}.stat div{font-size:30px;font-weight:800}.stat i{font-style:normal;font-size:15px;color:var(--mute)}
-@media(max-width:760px){.top{grid-template-columns:1fr}}
 .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 10px}.bar h2{margin:0 auto 0 0;font-size:18px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{padding:10px 14px;text-align:left;border-bottom:1px solid #eef2f5;white-space:nowrap;font-variant-numeric:tabular-nums}th{font-size:13px;color:var(--mute)}
 input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
@@ -37,7 +36,7 @@ button.sw{position:relative;flex:none;width:70px;height:32px;padding:0;border:0;
 <header><h1>과학 놀이터 관리자</h1><nav id="nav"><button data-t="class" class="on">수업</button><button data-t="open">차시 열기</button><button data-t="users">학생</button><button data-t="rec">생활기록부</button></nav><span id="msg" role="status">불러오는 중…</span></header>
 <main>
 <section id="t-class">
-  <div class="top"><div class="card now" id="now"></div><div class="card stat"><small>들어온 학생</small><div id="s-in">-</div></div><div class="card stat"><small>평균 통과 단계</small><div id="s-avg">-</div></div></div>
+  <div class="top"><div class="card stat"><small>들어온 학생</small><div id="s-in">-</div></div><div class="card stat"><small>평균 통과 단계</small><div id="s-avg">-</div></div></div>
   <div class="bar"><h2>학생 현황</h2><select id="pick" aria-label="차시"></select><button id="xls">엑셀 내려받기</button></div>
   <div class="card scroll"><table><thead><tr><th>학번</th><th>이름</th><th>상태</th><th>통과 단계</th><th>별</th><th>점수</th><th>도전</th><th>관리</th></tr></thead><tbody id="list"></tbody></table></div>
 </section>
@@ -86,9 +85,7 @@ const prog=(id,g)=>S.progress.find(p=>p.id===id&&p.game===g);
 const passed=p=>Object.keys(p&&p.stages||{}).filter(k=>k[0]==='m'&&p.stages[k].ok).length;
 const stat=(id,v,unit)=>$(id).replaceChildren(v+' ',el('i',unit));
 function drawClass(){
-  const g=+$('pick').value,u=S.open[g],info=el('div');
-  info.append(el('h2',g+'차시 '+GAMES[g-1]),el('p',u?'열림':'닫힘'));
-  $('now').replaceChildren(info,sw(!!u,g+'차시 열기',()=>act('open',{game:g,on:!u})));
+  const g=+$('pick').value;
   let came=0,sum=0,n=0;
   $('list').replaceChildren(...S.students.map(s=>{
     const p=prog(s.id,g),al=s.allow[g]>Date.now(),live=p&&Date.now()-p.at<300000,here=live||Date.now()-(s.came[g]||0)<3*3600e3;
