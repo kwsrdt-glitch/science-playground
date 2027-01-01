@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>감염병 막기 시험판</title>
+<meta name="claude:search" content="감염병 막기 게임 시험판. 몬스터 마을에서 병이 번질 길목에 백신을 놓고, 광장에 금을 긋고, 교실 자리를 바꾸고, 간호사를 걷게 해 병을 막는 퍼즐 게임이다. 18단계 가운데 네 단계를 해 볼 수 있다.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#b9d69a;color-scheme:light}#turn{display:none}@media(orientation:portrait){#turn{display:grid;place-items:center;position:fixed;inset:0;z-index:9;background:#b9d69a;color:#fff;font:700 24px system-ui}}.g1 .map header button{display:none}.g1 .map header b{margin-left:12px}#fs{position:fixed;top:8px;right:70px;z-index:5;width:44px;height:44px;padding:11px;border:0;border-radius:50%;background:#ffffffc8;color:#3a5375}#fs svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}body:has(.map) #fs{top:21px;right:26px}body:has(.map) .g1 .map header{padding-right:80px}#no{position:fixed;top:60px;right:18px;z-index:9;background:#1d3350;color:#fff;border-radius:14px;padding:8px 14px;font:15px system-ui}#no[hidden]{display:none}</style>
+</head>
+<body>
+<main id="game"></main>
+<button id="fs" type="button" aria-label="전체화면"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M4 15v5h5M20 15v5h-5"/></svg></button>
+<div id="no" hidden>여기서는 전체화면을 켤 수 없어요</div>
+<div id="turn">태블릿을 가로로</div>
+<script type="module">
+// 학생 앱과 따로 도는 시험판. 기록은 이 기기에만 남는다
+import { mount } from './games/04/game.js';
+document.getElementById('fs').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); try { await screen.orientation.lock('landscape'); } catch {} } } catch { const n = document.getElementById('no'); n.hidden = false; setTimeout(() => { n.hidden = true; }, 2500); } };
+const mem = {}, get = (k, d) => { try { const v = localStorage.getItem('epi-' + k); return v === null ? d : JSON.parse(v); } catch { return mem[k] ?? d; } };
+const set = (k, v) => { mem[k] = v; try { localStorage.setItem('epi-' + k, JSON.stringify(v)); } catch {} };
+const data = get('data', { stages: {} });
+window.play = await mount(document.getElementById('game'), { teacher: true, data, store: { get, set }, exit() {}, test: window.TEST,
+  record(e) { const g = data.stages[e.s] ||= { b: 0, sc: 0, c: 0, f: 0, ok: 0 }; g.c++; if (e.r === 'fail') g.f++; if (e.r === 'win') g.ok = 1; g.b = Math.max(g.b, e.st); g.sc = Math.max(g.sc, e.sc); (window.LOG ||= []).push(e); set('data', data); } });
+</script>
+</body>
+</html>

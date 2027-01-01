@@ -1,0 +1,17 @@
+// 감염병 막기 설명 창의 장면. 새로운 것이 처음 나오는 단계에서만 뜬다
+const here = n => new URL(`img/${n}.webp`, import.meta.url).href;
+export function scenes(img) {
+  const on = (n, x, y, w) => { const h = w * img[n].height / img[n].width; return `<image href="${here(n)}" x="${x - w / 2}" y="${y - h}" width="${w}" height="${h}"/>`; };
+  const road = (...p) => { const d = p.map(([a, b]) => `M${a}L${b}`).join(''); return `<path d="${d}" stroke="#b99a66" stroke-width="26" stroke-linecap="round"/><path d="${d}" stroke="#e6cb98" stroke-width="20" stroke-linecap="round"/>`; };
+  const home = (n, x, y, w = 62) => on('yard', x, y + 16, 92) + on(n, x, y, w), bubble = (x, y, r = 46) => `<circle cx="${x}" cy="${y - 34}" r="${r}" fill="#5dbdf240" stroke="#48aee8" stroke-width="3"/>`;
+  const S = (title, bg, a, b) => ({ title, panels: [a, b].map(([mark, svg, cap]) => ({ mark, sky: here('bg-' + bg), svg, cap })) });
+  const A = [70, 220], B = [200, 220], C = [350, 120], D = [360, 220], E = [350, 325], town = road([A, B], [B, C], [B, D], [B, E]);
+  const fence = (x, a, b) => { let o = ''; for (let y = a; y < b; y += 15) o += `<svg x="${x - 12}" y="${y - 46}" width="24" height="50" viewBox="26 6 24 106" preserveAspectRatio="none"><image href="${here('fence-h')}" width="186" height="119"/></svg>`; return o; };
+  const desk = (n, c, r) => on(n, 92 + c * 122, 178 + r * 118, 104), back = (x, y, x2, y2) => `<path d="M${x} ${y}Q${(x + x2) / 2} ${Math.min(y, y2) - 50} ${x2} ${y2}" fill="none" stroke="#e8890c" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 13"/>`;
+  return {
+    1: () => S('길목 하나를 막으면 뒤가 모두 안전해요', 'meadow', ['o', town + home('sneeze', ...A) + on('germ', 138, 190, 40) + home('laugh', ...C, 54) + home('laugh', ...D, 54) + home('laugh', ...E, 54) + home('vax', ...B, 72) + bubble(...B), '여러 갈래로 나뉘기 전에 막으세요'], ['x', town + home('sneeze', ...A) + home('sick', ...B) + home('vax', ...C, 62) + bubble(...C, 42) + home('sneeze', ...D, 54) + home('sneeze', ...E, 54), '갈라진 뒤에는 다 막을 수 없어요']),
+    4: () => S('손가락으로 그은 자리에 울타리가 생겨요', 'plaza', ['o', on('sneeze', 74, 170, 62) + on('sick', 92, 300, 66) + fence(168, 70, 345) + on('laugh', 250, 160, 58) + on('idle', 356, 190, 58) + on('laugh', 290, 310, 58), '아픈 몬스터만 한쪽에 모였을 때 그으세요'], ['x', on('sneeze', 74, 170, 62) + on('scared', 100, 310, 56) + fence(214, 70, 345) + on('sneeze', 300, 180, 62) + on('scared', 370, 250, 56) + on('scared', 280, 330, 56), '양쪽에 아픈 몬스터가 있으면 소용없어요']),
+    9: () => S('병은 바로 옆, 앞, 뒤 자리로 옮아요', 'class', ['o', desk('student-sick', 0, 0) + desk('desk', 1, 0) + desk('student-laugh', 2, 0) + desk('desk', 0, 1) + desk('student-laugh', 1, 1) + desk('student-laugh', 2, 1), '빈자리로 둘러싸면 번지지 않아요'], ['x', desk('student-sick', 0, 0) + desk('student-scared', 1, 0) + desk('student-scared', 2, 0) + desk('desk', 0, 1) + desk('student-scared', 1, 1) + desk('desk', 2, 1) + on('germ', 158, 122, 38), '한 줄로 이어지면 끝까지 번져요']),
+    17: () => S('간호사가 지나간 집은 백신을 맞아요', 'meadow', ['o', road([[70, 250], [210, 250]], [[210, 250], [350, 250]], [[210, 250], [210, 120]]) + home('sneeze', 210, 120) + home('vax', 70, 250, 72) + bubble(70, 250) + home('idle', 350, 250) + home('vax', 210, 250, 64) + bubble(210, 250) + on('nurse', 244, 262, 66), '한 번에 길 하나씩, 병보다 앞서 걸으세요'], ['x', road([[70, 250], [210, 250]], [[210, 250], [350, 250]], [[210, 250], [210, 120]]) + home('sneeze', 210, 120) + home('sick', 210, 250) + home('scared', 350, 250) + home('vax', 70, 250, 72) + bubble(70, 250) + on('nurse', 106, 262, 66), '아픈 집이 길을 막으면 지나갈 수 없어요']),
+  };
+}

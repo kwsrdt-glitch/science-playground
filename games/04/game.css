@@ -1,0 +1,41 @@
+/* 단계 고르기·끝 화면·위 단추는 1차시(games/01/game.css)와 같은 모양을 그대로 쓴다 */
+.g4 { background: #d9ebbf; }
+.g4 canvas { left: 0; top: 0; transform: none; width: 100%; height: 100%; }
+.g4 .top .q { position: absolute; top: 8px; right: 122px; font: 700 24px/1 system-ui; color: #3a5375; padding: 0; }
+.g4 .hint { position: absolute; top: 60px; left: 0; right: 0; text-align: center; pointer-events: none; }
+.g4 .hint span { display: inline-block; background: #ffffffe0; border-radius: 22px; padding: 7px 20px; font-size: 18px; }
+.g4 .hint span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f5a92e; margin-right: 9px; vertical-align: 2px; }
+.g4 .tray { position: absolute; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 12px; pointer-events: none; transition: opacity .2s; }
+.g4 .tray > * { background: #ffffffe8; height: 58px; border-radius: 20px; }
+.g4 .tray button { pointer-events: auto; }
+.g4 .tray button:disabled { opacity: .45; cursor: default; }
+.g4 .stock { display: flex; align-items: center; gap: 8px; padding: 0 18px 0 12px; font-size: 24px; }
+.g4 .tray .stock { background: linear-gradient(90deg, #ffffffe8 calc(100% - var(--w, 0%)), #b9c4ce calc(100% - var(--w, 0%))); overflow: hidden; } /* 다음 울타리가 준비될 때까지 회색이 줄어든다 */
+.g4 .stock img { height: 46px; pointer-events: none; }
+.g4 .stock.fence img { height: 34px; }
+.g4 .goal { display: flex; align-items: center; gap: 10px; padding: 0 18px; font-size: 18px; white-space: nowrap; }
+.g4 .goal b { font-weight: 400; font-size: 24px; color: #1d3350; }
+.g4 .goal b.low { color: #d2402c; }
+.g4 .goal i { width: 1px; height: 26px; background: #c9d3dc; }
+.g4 .tray .undo { width: 58px; padding: 15px; border-radius: 50%; }
+.g4 .tray .undo svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.g4 .tray .redo { padding: 0 18px; font-size: 17px; }
+.g4 .clock { width: 190px; padding: 0 16px; display: flex; align-items: center; }
+.g4 .clock i { display: block; flex: 1; height: 12px; border-radius: 6px; background: #d5dde4; overflow: hidden; }
+.g4 .clock u { display: block; height: 100%; background: #38a169; }
+.g4 .go { position: absolute; right: 20px; bottom: max(10px, env(safe-area-inset-bottom)); width: clamp(84px, 11vw, 134px); padding: 0; background: none; }
+.g4 .go img { display: block; width: 100%; pointer-events: none; }
+.g4 .go:active { transform: translateY(3px); }
+.g4 .go[hidden], .g4 .tray > [hidden], .g4 .hint[hidden] { display: none; }
+.g4.busy .tray button { opacity: .45; pointer-events: none; }
+.g4 .end small { font-size: 19px; color: #3a5375; }
+.g4 .end { background: #f3f9fdd8; }
+.g4 .map .cards { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(104px, 1fr)); }
+.g4 .map .cards em { font-style: normal; font-size: clamp(13px, 1.15vw, 18px); color: #3a5375; white-space: nowrap; }
+.g4 .map .cards .next em { color: #fff; } .g4 .map .cards .lock em { opacity: .6; }
+@media (max-height: 500px) {
+  .g4 .hint { top: 52px; } .g4 .hint span { font-size: 13px; padding: 4px 12px; }
+  .g4 .tray { gap: 7px; bottom: 4px; } .g4 .tray > * { height: 42px; border-radius: 14px; } .g4 .tray .undo { width: 42px; padding: 10px; }
+  .g4 .stock { font-size: 18px; padding: 0 12px 0 8px; } .g4 .stock img { height: 32px; } .g4 .stock.fence img { height: 24px; } .g4 .goal { font-size: 14px; padding: 0 12px; gap: 7px; } .g4 .goal b { font-size: 18px; } .g4 .tray .redo { font-size: 14px; padding: 0 12px; } .g4 .clock { width: 120px; }
+  .g4 .go { width: 76px; bottom: 4px; } .g4 .end small { font-size: 15px; } .g4 .end .stars { font-size: 48px; } .g4 .end h2 { font-size: 26px; } .g4 .end .btns { margin-top: 4px; }
+}
