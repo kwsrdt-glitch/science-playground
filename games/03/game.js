@@ -2,16 +2,19 @@ import { LEVELS } from './levels.js';
 import { Sim, DT, MAT, MIN, key, len, spent, refuse, linked, stars as score, used, ready, thrift } from './sim.js';
 import { helpCard } from '../../shared/help.js';
 import { scenes } from './help.js';
+import { HINTS, CUT } from './hints.js';
 
 const here = p => new URL(p, import.meta.url).href;
 const NAMES = ['bar', 'bar2', 'steel', 'rope', 'rope2', 'deck', 'joint', 'stone', 'soil', 'rock', 'wave', 'splash', 'bus', 'truck', 'cargo', 'tank', 'sit', 'worry', 'scared', 'cheer', 'sad', 'fat', 'walk', 'bike', 'engine', 'wagon', 'sail', 'jump', 'crate', 'weight', 'ball', 'snow', 'room', 'sleep', 'dizzy', 'move', 'erase', 'sky0', 'sky1', 'sky2', 'sky3'];
 const POINTS = [0, 16, 26, 40], LINE = [.14, .15, .14, .14], KIND = { road: 'deck', wood: 'bar', steel: 'steel', rope: 'rope', ball: 'weight' }, TITLE = { road: '길', wood: '나무', steel: '쇠', rope: '줄', ball: '쇠공' }, THICK = { wood: .17, steel: .19, rope: .11, road: .2 };
 const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z';
-const NO = { short: '너무 짧아요', land: '땅속에는 놓을 수 없어요', clear: '배가 지나갈 자리예요', high: '더 높이는 놓을 수 없어요', twin: '이미 막대가 있는 자리예요', money: '돈이 모자라요. 지우개로 덜어 내세요' };
+const NO = { short: '너무 짧아요', land: '땅속에는 놓을 수 없어요', clear: '배가 지나갈 자리예요', high: '더 높이는 놓을 수 없어요', twin: '이미 막대가 있는 자리예요', money: '예산이 모자라요. 지우개로 덜어 내세요' };
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const pic = (n, w) => { const i = el('img'); i.src = here(`img/${n}.webp`); i.alt = ''; i.draggable = false; if (w) i.style.width = w + 'px'; return i; };
 const css = (path, k) => new Promise(ok => { if (document.querySelector(`link[data-${k}]`)) return ok(); const l = el('link'); l.rel = 'stylesheet'; l.href = here(path); l.dataset[k] = 1; l.onload = l.onerror = ok; document.head.append(l); });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), copy = d => JSON.parse(JSON.stringify(d)), r2 = v => Math.round(v * 100) / 100;
+// 돈 1은 1만 원으로 보여 준다
+const won = v => { const c = Math.max(0, Math.round(v * 10)), m = Math.floor(c / 10), k = c % 10; return (m || !k ? m + '만' : '') + (k ? (m ? ' ' : '') + k + '천' : '') + ' 원'; };
 const MODE = { add: '고치기', cut: '빼기', move: '옮기기', swap: '바꾸기' };
 const count = (d, m) => d.filter(b => b[4] === m).length, slant = d => d.filter(b => { const a = Math.abs(Math.atan2(b[3] - b[1], b[2] - b[0])) % (Math.PI / 2); return b[4] !== 'rope' && b[4] !== 'ball' && a > .15 && a < Math.PI / 2 - .15; }).length;
 
@@ -39,17 +42,31 @@ export async function mount(root, ctx) {
   ask.onclick = () => { if (map || end || phase !== 'build') return; showHelp(); };
 
   // 아래: 남은 돈, 재료(한 칸 값), 이음매 옮기기, 지우개, 되돌리기
-  const left = el('b'), save = el('small'), coins = el('div', 'coins', pic('coin', 30), left, save), num = {}, tools = {};
-  for (const m of ['road', 'wood', 'steel', 'rope', 'ball']) { num[m] = el('small'); tools[m] = el('button', 'part', pic(KIND[m], m === 'ball' ? 20 : 54), num[m]); tools[m].onclick = () => pick(m); }
-  Object.assign(tools, { move: el('button', 'tool', pic('move')), erase: el('button', 'tool', pic('erase')), undo: el('button', 'tool', pic('undo')) });
-  for (const [k, n] of Object.entries({ ...TITLE, move: '이음매 옮기기', erase: '지우개', undo: '되돌리기' })) tools[k].setAttribute('aria-label', n);
+  const left = el('b'), name = el('span'), rest = el('i', 'rest'), use = el('i', 'use'), goal = el('i', 'goal'), coins = el('div', 'purse', el('div', '', name, left), el('div', 'bar', el('i', 'track', rest, use), goal)), num = {}, tools = {};
+  for (const m of ['road', 'wood', 'steel', 'rope', 'ball']) { num[m] = el('small'); tools[m] = el('button', 'part', pic(KIND[m], m === 'ball' ? 20 : 54), num[m]); tools[m].onclick = () => { pick(m); if (phase === 'build' && MAT[m].cost && !level.mode) say(`${TITLE[m]} 막대는 1칸에 ${won(MAT[m].cost)}이에요. 길수록 비싸요`.replace('줄 막대는', '줄은')); }; }
+  Object.assign(tools, { move: el('button', 'tool', pic('move')), erase: el('button', 'tool', pic('erase')), undo: el('button', 'tool', pic('undo')), clear: el('button', 'clear', el('span', '', '전체'), el('span', '', '지우기')) });
+  for (const [k, n] of Object.entries({ ...TITLE, move: '이음매 옮기기', erase: '지우개', undo: '되돌리기', clear: '전체 지우기' })) tools[k].setAttribute('aria-label', n);
   const tray = el('div', 'tray', coins, ...Object.values(tools)), go = el('button', 'go', pic('go')); go.setAttribute('aria-label', '출발');
   let tool = 'wood';
-  const pick = t => { tool = t; for (const k in tools) if (k !== 'undo') tools[k].classList.toggle('on', k === t); };
+  const pick = t => { tool = t; for (const k in tools) if (k !== 'undo' && k !== 'clear') tools[k].classList.toggle('on', k === t); };
   tools.move.onclick = () => { pick(tool === 'move' && level.mode !== 'move' ? level.mats[0] : 'move'); if (tool === 'move') say('이음매를 끌어 옮기세요'); }; tools.erase.onclick = () => { pick(tool === 'erase' && level.mode !== 'cut' ? level.mats[0] : 'erase'); if (tool === 'erase') say('지울 막대를 누르세요'); };
   tools.undo.onclick = () => { if (!past.length || phase !== 'build') return; bars = past.pop(); changed(); tone(300, 0, .08); };
+  tools.clear.onclick = () => { if (phase !== 'build' || press) return; const s = level.start || []; if (String(bars) === String(s)) return; edit(() => { bars = copy(s); }); pick(HOME()); say(s.length ? '처음 모양으로 돌아왔어요. 되돌리기를 누르면 되살아나요' : '모두 지웠어요. 되돌리기를 누르면 되살아나요'); tone(200, 0, .2, 'triangle', .2, 110); };
+  const HOME = () => ({ cut: 'erase', move: 'move', swap: 'swap' }[level.mode] || (level.own ? 'road' : level.mats[0]));
+  // 힌트: 한 번 출발해 본 뒤에 열린다. 본 힌트는 단계 기록에 남아 새로고침해도 점수가 깎인다
+  const bulb = el('button', 'ico lamp'); bulb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M9 17.5c0-2.2-3-3.6-3-7.5a6 6 0 0 1 12 0c0 3.9-3 5.3-3 7.5"/></svg>'; bulb.setAttribute('aria-label', '힌트 보기');
+  let seen = 0, tips = null; const cutoff = (pt, n = seen) => pt ? Math.max(5, pt - CUT[n]) : 0;
+  const closeTips = () => { tips?.remove(); tips = null; };
+  function showTips() {
+    closeTips(); const H = HINTS[level.no], n = seen + 1, more = n <= 3, tried = (ctx.data.stages[level.id]?.c || 0) > 0;
+    const dot = [1, 2, 3].map(i => el('i', i <= seen ? 'on' : '', String(i))), body = el('p', '', !tried ? '먼저 한 번 출발해 보세요. 그다음에 힌트가 열려요' : seen ? seen === 1 ? H.say : seen === 2 ? '노란 동그라미 자리에 이음매를 만들어 보세요' : '흐린 선을 따라 지어 보세요. 별 3개는 더 고민해야 해요' : '힌트를 보면 점수가 깎여요. 별은 그대로예요');
+    const no = el('button', '', '닫기'), yes = el('button', 'main', `힌트 ${n} 보기`), price = el('small', '', more ? `힌트 ${n}: ${['생각할 점', '막대가 필요한 자리', '본보기 다리'][n - 1]} · 별 3개일 때 ${cutoff(40)}점 → ${cutoff(40, n)}점` : '힌트를 모두 봤어요');
+    no.onclick = closeTips; yes.onclick = () => { seen = n; ctx.store.set('hint-' + level.id, seen); if (seen === 1) showTips(); else { closeTips(); say(seen === 2 ? '노란 동그라미 자리에 이음매를 만들어 보세요' : '흐린 선을 따라 지어 보세요'); } };
+    tips = el('div', 'tips', el('div', 'tips-card', el('div', 'steps', ...dot), body, ...(tried ? [price] : []), el('div', 'btns', no, ...(tried && more ? [yes] : [])))); tips.onclick = e => { if (e.target === tips) closeTips(); }; box.append(tips);
+  }
+  bulb.onclick = () => { if (map || end || card || phase !== 'build') return; showTips(); };
   go.onclick = () => begin();
-  box.append(cv, el('div', 'top', back, speaker, ask), hud, hint, why, tray, go); root.append(box);
+  box.append(cv, el('div', 'top', back, speaker, ask, bulb), hud, hint, why, tray, go); root.append(box);
 
   // 저사양 태블릿을 위해 픽셀 수는 1.5배까지만
   let ratio = 1, vw = 1, vh = 1, S = 100, X0 = 0, Y0 = 0, scene = null;
@@ -82,17 +99,22 @@ export async function mount(root, ctx) {
   function enter(l = level) { // 지은 다리는 기기에 남아 있어 새로고침해도 이어서 고친다
     level = l; map?.remove(); map = null; end?.remove(); end = null; bars = ctx.store.get('bridge-' + l.id, null); if (!fine(l, bars)) bars = copy(l.start || []);
     past = []; weak = null; before = ctx.store.get('fail-' + l.id, null); back.textContent = `${l.no}단계 ${l.n}`; for (const m in KIND) tools[m].style.display = l.mats.includes(m) && !['cut', 'move', 'swap'].includes(l.mode) ? '' : 'none'; tools.move.style.display = l.mode === 'cut' || l.mode === 'swap' ? 'none' : ''; tools.erase.style.display = l.mode === 'move' || l.mode === 'swap' ? 'none' : '';
-    ask.hidden = !help[l.no]; pick({ cut: 'erase', move: 'move', swap: 'swap' }[l.mode] || (l.own ? 'road' : l.mats[0])); fit(); build(); say(l.tip); why.hidden = true; if (help[l.no] && ctx.store.get('help-' + l.id, 0) !== 'off') showHelp();
+    seen = ctx.store.get('hint-' + l.id, 0); closeTips(); bulb.hidden = !HINTS[l.no]; ask.hidden = !help[l.no]; pick(HOME()); tools.clear.replaceChildren(...(l.start ? ['처음', '모양'] : ['전체', '지우기']).map(t => el('span', '', t))); fit(); build(); say(l.tip); why.hidden = true; if (help[l.no] && ctx.store.get('help-' + l.id, 0) !== 'off') showHelp();
   }
   function build() { phase = 'build'; sim = null; bits = []; puffs = []; slow = 1; stop = 0; press = null; box.classList.remove('shake'); changed(true); }
+  // 예산 막대: 남은 만큼 차 있고, 별 자리 아래로 내려가면 별이 꺼진다. 끄는 동안에는 쓸 만큼이 깜빡인다
+  function gauge(cost = 0) {
+    const md = level.mode, u = used(level, bars); let v, all, mark, text, ok; name.textContent = md === 'cut' ? '뺀 막대' : md === 'add' || md === 'swap' ? '남은 막대' : '예산';
+    if (md === 'cut') { v = u; all = level.best; mark = all; text = `${u} / ${level.cut}개`; ok = u >= level.best; } else if (md === 'add' || md === 'swap') { all = level.max?.wood || level.swap; v = all - u; mark = all - level.best; text = `${v}개`; ok = u <= level.best; } else { all = level.money; v = all - spent(bars); mark = level.save; text = won(v - cost); ok = v - cost >= mark - 1e-6; }
+    const pc = x => clamp(x / all, 0, 1) * 100 + '%'; left.textContent = text; rest.style.width = pc(v - cost); use.style.left = pc(v - cost); use.style.width = pc(cost); goal.style.left = pc(mark); goal.textContent = '★'; goal.classList.toggle('lit', ok); coins.classList.toggle('low', !md && v < MIN);
+  }
   const edit = f => { past.push(copy(bars)); if (past.length > 200) past.shift(); f(); changed(); };
   function changed(keep) { // 바뀔 때마다 가만히 세워 두고 제 무게를 버티는지 재어, 처지는 모습을 그대로 보여 준다
     if (!keep) { if (weak) say(''); weak = null; why.hidden = true; ctx.store.set('bridge-' + level.id, bars); }
     const on = linked(level, bars), m = new Map(); for (const a of level.anchors) m.set(key(...a), { x: a[0], y: a[1], land: 1 }); for (const a of level.goal || []) if (!m.has(key(...a))) m.set(key(...a), { x: a[0], y: a[1], goal: 1 }); for (const b of [...level.base, ...bars]) for (const i of [0, 2]) { const k = key(b[i], b[i + 1]); if (!m.has(k)) m.set(k, { x: b[i], y: b[i + 1], own: !level.base.includes(b) }); } dots = [...m.values()];
     probe = { loose: bars.map(b => !on(b)), heat: [], ok: false }; const s = new Sim(level, bars, { quiet: true }); while (s.t < 1.4 && s.sag < .3) s.step(); probe.ok = s.sag < .2; if (probe.ok) { probe.sim = s; probe.heat = s.bars.map(b => b.now); }
-    const n = level.money - spent(bars), u = used(level, bars), md = level.mode; coins.firstChild.style.display = md && md !== 'move' ? 'none' : ''; left.textContent = md === 'cut' ? `${u} / ${level.cut}` : md === 'swap' ? `${u} / ${level.swap}` : md === 'add' ? `${level.max.wood - u}` : Math.floor(n + .001);
-    save.textContent = md === 'cut' ? `${level.best}개 빼면 ★` : md === 'swap' || md === 'add' ? `${level.best}개만 쓰면 ★` : `${level.save} 남기면 ★`; save.classList.toggle('ok', !!thrift(level, bars)); tools.undo.style.opacity = past.length ? 1 : .45; go.style.opacity = ready(level, bars) ? '' : .45;
-    for (const k of level.mats) { const mx = level.max?.[k]; num[k].textContent = mx ? `${mx - count(bars, k)}개` : MAT[k].cost ? `1칸 ${MAT[k].cost}` : '공짜'; }
+    gauge(); tools.undo.style.opacity = past.length ? 1 : .45; tools.clear.style.opacity = String(bars) === String(level.start || []) ? .6 : 1; go.style.opacity = ready(level, bars) ? '' : .45;
+    for (const k of level.mats) { const mx = level.max?.[k]; num[k].textContent = mx ? `${mx - count(bars, k)}개` : MAT[k].cost ? won(MAT[k].cost) : '공짜'; }
   }
 
   // 짓기: 이음매에서 원하는 곳으로 끌어 놓는다. 가까운 이음매에는 저절로 붙고, 막대 중간에 닿으면 거기에 이음매가 생긴다
@@ -119,7 +141,7 @@ export async function mount(root, ctx) {
     press.from = near(a, b, grab() * 1.25); if (!press.from) { const h = midway(a, b, grab()); if (h) press.from = { x: h.x, y: h.y, cut: h }; else say('동그란 이음매에서 끌어 주세요'); } };
   cv.onpointermove = e => { if (!press || press.id !== e.pointerId) return; const [x, y] = at(e);
     if (tool === 'erase' && level.mode !== 'cut') { const n = Math.ceil(Math.hypot(x - press.px, y - press.py) / 10) || 1; for (let i = 1; i <= n; i++) wipe(...world(press.px + (x - press.px) * i / n, press.py + (y - press.py) * i / n)); }
-    press.px = x; press.py = y; if (press.node) shift(); };
+    press.px = x; press.py = y; if (press.node) shift(); else if (press.from && MAT[tool]?.cost && Math.hypot(x - press.sx, y - press.sy) > 8) { const t = aim(); gauge(len(t.b) * MAT[tool].cost); } };
   function shift() { // 이음매 옮기기: 붙은 막대가 모두 놓을 수 있는 자리일 때만 따라온다
     const d = press.node, [a, b] = world(press.px, press.py - (press.touch ? Math.min(40, Math.hypot(press.px - press.sx, press.py - press.sy) * .4) : 0)), x = Math.round(a * 20) / 20, y = Math.round(b * 20) / 20; if (x === d.x && y === d.y || dots.some(e => e !== d && Math.hypot(e.x - x, e.y - y) < .2)) return;
     const k = key(d.x, d.y), next = bars.map(e => { const c = [...e]; for (const i of [0, 2]) if (key(c[i], c[i + 1]) === k) { c[i] = x; c[i + 1] = y; } return c; }), mine = (e, i) => e.some((v, j) => v !== bars[i][j]);
@@ -127,7 +149,7 @@ export async function mount(root, ctx) {
   const lift = e => { if (!press || e.pointerId !== press.id) return; const p = press;
     if (p.node) { press = null; if (!p.moved) past.pop(); changed(); return; }
     if (p.from && MAT[tool]?.max && Math.hypot(p.px - p.sx, p.py - p.sy) > 14 && e.type === 'pointerup') { const t = aim(); press = null; if (t.bad) { say(t.bad === 'count' ? `${level.max[tool]}개까지만 놓을 수 있어요` : NO[t.bad] || ''); tone(150, 0, .12, 'square', .06); } else { edit(() => { bars = [...t.base, t.b]; }); jig = 1; tone(330 + t.b[3] * 60, 0, .09, 'triangle', .2); say(''); } }
-    press = null; };
+    press = null; gauge(); };
   cv.onpointerup = cv.onpointercancel = cv.onlostpointercapture = lift; cv.oncontextmenu = e => e.preventDefault();
 
   // 출발
@@ -162,7 +184,7 @@ export async function mount(root, ctx) {
     return f.bend ? '부딪친 막대가 부러졌어요. 줄로 먼저 막아 보세요' : f.type === 'road' ? '길이 먼저 부러졌어요. 막대를 더해 힘을 나누세요' : f.type === 'rope' ? '줄이 먼저 끊어졌어요. 줄을 더 세우거나 밑에서 받쳐 주세요' : f.push ? f.L > 1.3 ? '긴 막대가 눌려 꺾였어요. 더 짧게 나누어 보세요' : '막대가 눌려 꺾였어요. 옆에 세모를 더해 힘을 나누세요' : '막대가 당겨져 끊어졌어요. 구조를 더 두껍게 지어 보세요'; };
   function verdict() { const r = score(level, bars, sim); weak = sim.first?.at || null; record(r); if (sim.pass) return; phase = 'crash'; whyText.textContent = because(); why.hidden = false; say(''); }
   // 생활기록부 자료는 실제로 한 일만: 성공한 다리에 쓴 방법과, 실패한 다리에서 바꾼 것
-  const about = d => `나무 ${count(d, 'wood')}개, 쇠 ${count(d, 'steel')}개, 줄 ${count(d, 'rope')}개(비스듬한 막대 ${slant(d)}개), 쓴 돈 ${Math.ceil(spent(d) - .001)}`;
+  const about = d => `나무 ${count(d, 'wood')}개, 쇠 ${count(d, 'steel')}개, 줄 ${count(d, 'rope')}개(비스듬한 막대 ${slant(d)}개), 쓴 예산 ${won(Math.ceil(spent(d) - .001))}${seen ? `, 힌트 ${seen}개 봄` : ''}`;
   const way = d => [level.mode === 'cut' && `필요 없는 부재 ${used(level, d)}개를 골라 덜어냄`, level.mode === 'swap' && `힘을 가장 많이 받는 부재 ${used(level, d)}개를 찾아 쇠로 바꿈`, level.mode === 'add' && `빠진 자리에 부재 ${d.length}개를 더해 고침`, level.mode === 'move' && '부재 수는 그대로 두고 이음매 자리만 옮겨 모양을 바꿈', level.way, count(d, 'ball') && `쇠공 ${count(d, 'ball')}개를 매달아 무게중심을 맞춤`, level.ship && !level.own && '아래를 비우고 길 위쪽에 구조를 세움', slant(d) && !level.mode && !level.bin && `비스듬한 부재 ${slant(d)}개로 힘을 나눔`, count(d, 'rope') && `줄 ${count(d, 'rope')}개의 당기는 힘으로 지탱함`, count(d, 'steel') && level.mode !== 'swap' && `단단한 쇠 부재 ${count(d, 'steel')}개를 섞어 씀`].filter(Boolean).join(', ');
   function change(d, b) { if (!b) return ''; const c = [], n = (k, x, y) => x !== y && c.push(`${k}를 ${x}개에서 ${y}개로 ${y > x ? '늘림' : '줄임'}`); n('비스듬한 부재', slant(b), slant(d)); n('당기는 줄의 수', count(b, 'rope'), count(d, 'rope')); n('쇠 부재', count(b, 'steel'), count(d, 'steel')); const m = a => Math.max(0, ...a.filter(e => e[4] !== 'rope').map(len)); if (m(b) - m(d) > .25) c.push('긴 부재를 짧게 나눔'); if (!c.length && JSON.stringify(b) !== JSON.stringify(d)) c.push('부재의 자리와 모양을 바꿈'); return c.join(', '); }
   function record(r) {
@@ -171,14 +193,14 @@ export async function mount(root, ctx) {
     // 서버는 마지막에 받은 정리 글만 남기므로, 해 본 단계를 모두 다시 보낸다
     const line = (l, c, ok) => [l.no + '단계', ok ? '해결' : '미해결', c + '번', l.problem, l.force, ok ? did[l.id]?.t || '' : '', '', '', ok ? did[l.id]?.c || '' : '', ''].join(' | ');
     const facts = ALL.filter(l => l === level || ctx.data.stages[l.id]?.c).map(l => { const x = ctx.data.stages[l.id]; return l === level ? line(l, n, won || x?.ok) : line(l, x.c, x.ok); });
-    ctx.record({ s: level.id, r: won ? 'win' : 'fail', st, sc: POINTS[st], d: Math.round(clock), l: leaves, sh: about(bars) + (won ? sim.calm ? level.reverse ? ', 도둑 트럭을 가운데에서 빠뜨림' : ', 더 무거운 손님까지 버팀' : level.reverse ? ', 도둑 트럭을 빠뜨림' : ', 더 무거운 손님에 무너짐' : ', 무너짐') }, {}, facts); leaves = 0; clock = 0;
+    ctx.record({ s: level.id, r: won ? 'win' : 'fail', st, sc: cutoff(POINTS[st]), d: Math.round(clock), l: leaves, sh: about(bars) + (won ? sim.calm ? level.reverse ? ', 도둑 트럭을 가운데에서 빠뜨림' : ', 더 무거운 손님까지 버팀' : level.reverse ? ', 도둑 트럭을 빠뜨림' : ', 더 무거운 손님에 무너짐' : ', 무너짐') }, {}, facts); leaves = 0; clock = 0;
   }
 
   // 내가 지은 다리를 단계 칸에 작게 남긴다
   const INK = { road: '#59606c', wood: '#c9803f', steel: '#5d7fa3', rope: '#d9a640' };
   const mini = (l, d) => { const a = [...l.base, ...d].filter(b => b[4] !== 'ball'), xs = a.flatMap(b => [b[0], b[2]]), ys = a.flatMap(b => [b[1], b[3]]), x = Math.min(...xs), y = Math.max(...ys), w = Math.max(...xs) - x || 1, h = y - Math.min(...ys) || 1; return `<svg viewBox="${-.2} ${-.2} ${w + .4} ${h + .4}" aria-hidden="true">${a.map(b => `<path d="M${flip > 0 ? b[0] - x : w - b[0] + x} ${y - b[1]}L${flip > 0 ? b[2] - x : w - b[2] + x} ${y - b[3]}" stroke="${INK[b[4]]}" stroke-width="${b[4] === 'rope' ? .1 : .2}" stroke-linecap="round"/>`).join('')}</svg>`; };
   function openMap() {
-    closeHelp(); ask.hidden = true; press = null; if (phase !== 'build') build(); map?.remove(); end?.remove(); end = null;
+    closeHelp(); closeTips(); ask.hidden = bulb.hidden = true; press = null; if (phase !== 'build') build(); map?.remove(); end?.remove(); end = null;
     const info = l => ctx.data.stages[l?.id] || { b: 0, sc: 0, c: 0 }, all = Array.from({ length: 25 }, (_, i) => ALL.find(l => l.no === i + 1));
     const next = ALL.find(l => !info(l).ok), sum = ALL.reduce((a, l) => a + info(l).b, 0), total = ALL.reduce((a, l) => a + info(l).sc, 0), out = el('button', '', '← 나가기'); out.onclick = () => ctx.exit();
     const cards = all.map((l, i) => { const k = ALL.indexOf(l), lock = !l || (!ctx.teacher && k > 0 && !info(ALL[k - 1]).ok), x = info(l), c = el('button', `k${i / 5 | 0} ${lock ? 'lock' : l === next ? 'next' : ''}`, el('b', '', String(i + 1)));
@@ -190,10 +212,11 @@ export async function mount(root, ctx) {
     const r = score(level, bars, sim), n = r[0] + r[1] + r[2], row = el('div', 'stars'); for (let i = 0; i < n; i++) row.append(el('i', '', '★')); row.append('★'.repeat(3 - n));
     const next = ALL[ALL.indexOf(level) + 1], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', '더 고치기'), ahead = next && el('button', 'main', '다음');
     out.onclick = () => openMap(); again.onclick = () => { end.remove(); end = null; const w = weak; build(); weak = r[2] ? -1 : w; say(r[2] ? '' : weak ? '동그라미 친 막대가 가장 먼저 부러졌어요' : '무거운 손님까지 버티게 고쳐 보세요'); }; if (ahead) ahead.onclick = () => enter(next);
-    const miss = [!r[1] && (level.mode === 'cut' ? `막대를 ${level.best}개 빼면 별 하나 더` : level.best ? `막대 ${level.best}개로 해내면 별 하나 더` : `돈을 ${level.save} 남기면 별 하나 더`), !r[2] && (level.reverse ? '트럭을 한가운데에서 빠뜨리면 별 하나 더' : '더 센 손님까지 버티면 별 하나 더')].filter(Boolean).join(' · ');
-    end = el('div', 'end', row, el('h2', '', level.reverse ? n === 3 ? '완벽한 함정이에요!' : '도둑을 잡았어요!' : Math.max(0, ...sim.bars.map(b => b.peak)) > .93 ? '아슬아슬했어요!' : n === 3 ? '완벽해요!' : '버텼어요!'), el('p', '', `${POINTS[n]}점`), ...(miss ? [el('small', '', miss)] : []), el('div', 'btns', out, again, ...(ahead ? [ahead] : []))); box.append(end);
+    const miss = [!r[1] && (level.mode === 'cut' ? `막대를 ${level.best}개 빼면 별 하나 더` : level.best ? `막대 ${level.best}개로 해내면 별 하나 더` : `예산을 ${won(level.save)} 남기면 별 하나 더`), !r[2] && (level.reverse ? '트럭을 한가운데에서 빠뜨리면 별 하나 더' : '더 센 손님까지 버티면 별 하나 더')].filter(Boolean).join(' · ');
+    end = el('div', 'end', row, el('h2', '', level.reverse ? n === 3 ? '완벽한 함정이에요!' : '도둑을 잡았어요!' : Math.max(0, ...sim.bars.map(b => b.peak)) > .93 ? '아슬아슬했어요!' : n === 3 ? '완벽해요!' : '버텼어요!'), el('p', '', `${cutoff(POINTS[n])}점${seen ? ` (힌트 ${seen}개 -${POINTS[n] - cutoff(POINTS[n])}점)` : ''}`), ...(miss ? [el('small', '', miss)] : []), el('div', 'btns', out, again, ...(ahead ? [ahead] : []))); box.append(end);
   }
 
+  function tag(t, x, y, bad) { g.save(); g.font = `700 ${Math.max(14, S * .2)}px 'Gowun Dodum', system-ui`; const w = g.measureText(t).width + 22; y = Math.max(20, y); x = clamp(x, w / 2 + 4, vw - w / 2 - 4); g.fillStyle = bad ? '#e2452f' : '#1d3350'; g.beginPath(); g.roundRect(x - w / 2, y - 15, w, 30, 15); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y + 1); g.restore(); }
   function stamp(n, x, y, w, a = 0, alpha = 1, dir = 1) { const i = img[n], h = w * i.height / i.width; g.save(); g.globalAlpha *= alpha; g.translate(x, y); g.rotate(a); if (dir < 0) g.scale(-1, 1); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); }
   // 막대: 양 끝은 그대로 두고 가운데만 늘인다(줄은 무늬를 되풀이). 힘을 많이 받으면 붉어진다
   const ART = { wood: ['bar', 20], steel: ['steel', 30], road: ['deck', 12], rope: ['rope', 50] }, hot = new Map();
@@ -230,7 +253,11 @@ export async function mount(root, ctx) {
     for (const d of dots) { const p = pos(d.x, d.y); stamp('joint', ...p, S * .2); if (!q && d.goal && (level.hang || level.ride)) { const k = S * .24 + Math.sin(T * 4) * 2; ring(...p, k, '#e2452f', 3); } if (!q && tool === 'ball' && !d.land) ring(...p, S * .15, '#4f8fd0'); if (!q && d.land && !level.mode) ring(...p, S * .15 + (bars.length || press ? 0 : Math.sin(T * 4) * 2.5), '#f5a92e'); if (!q && tool === 'move' && d.own && !d.land) ring(...p, S * .15, '#4f8fd0'); }
     for (const b of bars) if (b[4] === 'ball') { const p = pos(b[0], b[1]), w = S * .42, h = w * img.weight.height / img.weight.width; stamp('weight', p[0], p[1] + h / 2 - S * .04, w); }
     // 끄는 중인 막대
-    if (press?.from && MAT[tool]?.max) { const f = P(press.from.x, press.from.y), d = Math.hypot(press.px - press.sx, press.py - press.sy); ring(...f, S * .2, '#f5a92e', 4); if (d > 8) { const t = aim(), e = P(t.b[2], t.b[3]); g.globalAlpha = .28; g.setLineDash([5, 9]); ring(...f, Math.min(MAT[tool].max, (level.money - spent(bars)) / (MAT[tool].cost || 1e-9)) * S, '#3a5375', 2.5); g.setLineDash([]); g.globalAlpha = 1; beam(tool, f, e, 0, .8, t.bad); stamp('joint', ...e, S * .2); ring(...e, S * .17, t.bad ? '#e2452f' : near(t.b[2], t.b[3], .01) ? '#38a169' : '#f5a92e', 4); } }
+    if (press?.from && MAT[tool]?.max) { const f = P(press.from.x, press.from.y), d = Math.hypot(press.px - press.sx, press.py - press.sy); ring(...f, S * .2, '#f5a92e', 4); if (d > 8) { const t = aim(), e = P(t.b[2], t.b[3]); g.globalAlpha = .28; g.setLineDash([5, 9]); ring(...f, Math.min(MAT[tool].max, (level.money - spent(bars)) / (MAT[tool].cost || 1e-9)) * S, '#3a5375', 2.5); g.setLineDash([]); g.globalAlpha = 1; beam(tool, f, e, 0, .8, t.bad); stamp('joint', ...e, S * .2); ring(...e, S * .17, t.bad ? '#e2452f' : near(t.b[2], t.b[3], .01) ? '#38a169' : '#f5a92e', 4);
+      if (MAT[tool].cost && !['add', 'cut', 'swap'].includes(level.mode)) { const c = len(t.b) * MAT[tool].cost, out = t.bad === 'money' || level.money - spent(bars) - c < .06; tag(out && t.bad === 'money' ? '예산이 모자라요' : won(c), e[0], e[1] - S * .2 - 22, out); } } }
+    // 힌트: 2는 이음매 자리, 3은 본보기의 흐린 선
+    if (!q && seen > 1) { const H = HINTS[level.no].bars; if (seen > 2) { g.save(); g.globalAlpha = .55; g.strokeStyle = '#fff'; g.lineWidth = S * .17; g.lineCap = 'round'; for (const b of H) { g.beginPath(); g.moveTo(...P(b[0], b[1])); g.lineTo(...P(b[2], b[3])); g.stroke(); } g.globalAlpha = .9; g.strokeStyle = '#3a5375'; g.lineWidth = 2; g.setLineDash([7, 7]); for (const b of H) { g.beginPath(); g.moveTo(...P(b[0], b[1])); g.lineTo(...P(b[2], b[3])); g.stroke(); } g.restore(); }
+      for (const k of new Set(H.flatMap(b => [key(b[0], b[1]), key(b[2], b[3])]))) { const [x, y] = k.split(',').map(Number); if (dots.some(d => Math.hypot(d.x - x, d.y - y) < .12)) continue; g.globalAlpha = .55 + Math.sin(T * 4) * .25; g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(...P(x, y), S * .15, 0, 7); g.fill(); g.globalAlpha = 1; ring(...P(x, y), S * .17, '#e09200', 3); } }
     // 손님들
     if (level.goal) { const first = level.loads[0], u = q ? clamp(sim.lt / (first.ramp || 1), 0, 1) : 0, on = q && (sim.k > 0 || first.ball || u > .25), full = q ? sim.k > 0 ? clamp(sim.k > 1 ? 1 : sim.lt / 1.5, 0, 1) : 0 : 0, hover = on ? 0 : (q ? 1 - u * 4 : 1) * (S * .35 + Math.sin(T * 2) * 3);
       for (const [n, ia, ib, wide] of level.sit || []) { const A = pos(...level.goal[ia]), B = pos(...level.goal[ib]), L = flip > 0 ? [A, B] : [B, A], im = n === 'house' ? img.room : img[n], snow = n === 'snow', w = S * wide * (snow ? 1 : 1 + full * .12), h = w * im.height / im.width * (snow ? .42 + (q ? Math.min(1, sim.k ? .55 + full * .45 : u * .55) : .05) * .4 : 1); g.save(); g.translate((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 - (snow || n === 'house' ? 0 : hover)); g.rotate(Math.atan2(L[1][1] - L[0][1], L[1][0] - L[0][0])); g.globalAlpha = q || snow || n === 'house' ? 1 : .8; g.drawImage(im, -w / 2, -h - S * .05, w, h); if (n === 'house') stamp(q && sim.fail ? 'dizzy' : q && sim.pass ? 'cheer' : q ? 'worry' : 'sit', 0, -h * .46, w * .62, 0, 1, flip); g.restore(); }

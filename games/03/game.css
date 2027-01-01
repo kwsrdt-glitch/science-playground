@@ -6,7 +6,7 @@
 .g3 .hint[hidden] { display: none; }
 .g3 .hint span { display: inline-block; background: #ffffffd0; border-radius: 22px; padding: 7px 20px; font-size: 18px; box-shadow: none; }
 .g3 .hint span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f5a92e; margin-right: 9px; vertical-align: 2px; }
-.g3 .tray { position: absolute; left: 0; right: 0; bottom: max(6px, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 12px; pointer-events: none; transition: opacity .2s; }
+.g3 .tray { position: absolute; left: 0; right: clamp(90px, 13vw, 160px); bottom: max(6px, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 12px; pointer-events: none; transition: opacity .2s; }
 .g3 .tray button { pointer-events: auto; background: none; padding: 0; min-width: 48px; min-height: 48px; display: flex; align-items: center; justify-content: center; }
 .g3 .tray img { display: block; pointer-events: none; -webkit-user-drag: none; }
 .g3 .tray .part { background: #ffffffb8; border-radius: 30px; height: 50px; padding: 0 18px 0 14px; gap: 10px; font-size: 24px; }
@@ -46,3 +46,22 @@
 .g3 .map .cards .next em { color: #fff; } .g3 .map .cards .lock em { opacity: .6; }
 .g3 .map .mine { position: absolute; top: 2px; right: 3px; width: 38%; height: 38%; opacity: .9; pointer-events: none; } .g3 .map .mine svg { width: 100%; height: 100%; padding: 2px; box-sizing: border-box; }
 .g3 .map .cards .lock { gap: 3px; }
+
+/* 예산 막대 */
+.g3 .purse { width: 190px; height: 54px; box-sizing: border-box; padding: 6px 16px 8px; border-radius: 18px; background: #ffffffe0; }
+.g3 .purse > div:first-child { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; color: #5b6b80; line-height: 1.2; } .g3 .purse b { font-size: 18px; color: #1d3350; white-space: nowrap; }
+.g3 .purse .bar { position: relative; height: 12px; margin-top: 6px; } .g3 .purse .track { position: absolute; inset: 0; border-radius: 6px; background: #d5dde4; overflow: hidden; }
+.g3 .purse .rest, .g3 .purse .use { position: absolute; top: 0; bottom: 0; left: 0; background: #38a169; } .g3 .purse .use { background: #f5a92e; animation: g3use .5s infinite alternate; } @keyframes g3use { to { opacity: .35; } } .g3 .purse.low .rest { background: #e2452f; }
+.g3 .purse .goal { position: absolute; top: 50%; transform: translate(-50%, -54%); font: 700 22px/1 system-ui; color: #a9b4be; -webkit-text-stroke: 3px #fff; paint-order: stroke fill; } .g3 .purse .goal.lit { color: #f2a51e; }
+.g3 .tray .clear { flex-direction: column; height: 54px; padding: 0 12px; border-radius: 18px; background: #ffffffe0; font-size: 14px; line-height: 1.25; color: #3a5375; white-space: nowrap; }
+.g3 .tray .part small { font-size: 15px; color: #1d3350; }
+.g3 .top .lamp { position: absolute; top: 8px; right: 174px; color: #b87400; } .g3 .top .lamp[hidden] { display: none; }
+.g3 .tips { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; background: #1d2d4066; }
+.g3 .tips-card { background: #fff; border-radius: 26px; padding: 20px 34px; text-align: center; max-width: 88vw; box-sizing: border-box; color: #1d3350; } .g3 .tips .steps { display: flex; justify-content: center; gap: 10px; } .g3 .tips .steps i { width: 30px; height: 30px; border-radius: 50%; background: #e6ebf0; color: #7a8794; font: 700 16px/30px system-ui; } .g3 .tips .steps i.on { background: #ffd34d; color: #6b4700; }
+.g3 .tips p { font-size: 24px; margin: 14px 0 8px; word-break: keep-all; } .g3 .tips small { font-size: 16px; color: #9a6200; } .g3 .tips .btns { display: flex; justify-content: center; gap: 12px; margin-top: 16px; } .g3 .tips .btns button { min-height: 46px; padding: 8px 24px; border-radius: 12px; background: #eef2f5; font-size: 18px; } .g3 .tips .btns .main { background: #b8472a; color: #fff; }
+@media (max-height: 500px) {
+  .g3 .tray { gap: 6px; } .g3 .purse { width: 138px; height: 46px; padding: 5px 11px; border-radius: 15px; } .g3 .purse b { font-size: 15px; } .g3 .purse > div:first-child { font-size: 12px; } .g3 .purse .bar { height: 10px; margin-top: 4px; } .g3 .purse .goal { font-size: 18px; }
+  .g3 .tray .clear { height: 46px; font-size: 12px; padding: 0 9px; border-radius: 15px; } .g3 .tray .part small { font-size: 12.5px; }
+  .g3 .tips-card { padding: 12px 24px; border-radius: 20px; } .g3 .tips p { font-size: 18px; margin: 8px 0 4px; } .g3 .tips small { font-size: 13px; } .g3 .tips .btns { margin-top: 8px; } .g3 .tips .btns button { min-height: 38px; padding: 4px 18px; font-size: 15px; } .g3 .tips .steps i { width: 24px; height: 24px; font-size: 13px; line-height: 24px; }
+}
+@media (max-width: 760px) { .g3 .tray { justify-content: flex-start; padding-left: 8px; gap: 4px; } .g3 .tray .part { padding: 3px 7px; } .g3 .tray .part img { width: 36px !important; } .g3 .purse { width: 124px; } .g3 .tray .tool { width: 42px; min-width: 42px; } .g3 .tray .tool img { width: 38px; } }
