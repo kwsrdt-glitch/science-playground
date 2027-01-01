@@ -29,7 +29,10 @@
 .g5 .end { background: #f3f9fdde; text-align: center; } .g5 .end small { font-size: 20px; color: #3a5375; font-weight: 500; } .g5 .end .tipoff { background: #fff4dc; border-radius: 14px; padding: 8px 18px; color: #1d3350; }
 .g5 .end .left { margin: 6px 0; } .g5 .end .left i { height: 22px; width: calc(var(--w, 10px) * 1.5); } .g5 .end .left u { top: 25px; width: 26px; height: 26px; margin-left: -13px; } .g5 .end .left > em { font-size: 20px; line-height: 22px; } .g5 .end .left > div { padding-bottom: 30px; }
 .g5 .map .cards { flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(170px, 34vh); } .g5 .map .cards em { font-style: normal; font-size: clamp(16px, 1.7vw, 24px); color: #3a5375; white-space: nowrap; } .g5 .map .cards .next em { color: #fff; }
+.g5 .tray .lamp { color: #a86a00; } .g5 .tips { position: absolute; z-index: 3; left: 18px; bottom: 84px; min-width: 150px; padding: 9px 18px; border-radius: 16px; background: #fff; color: #1d3350; text-align: center; box-shadow: 0 3px 12px #1d2d4040; }
+.g5 .tips b { display: block; font-size: 19px; } .g5 .tips span { display: block; font-size: 16px; } .g5 .tips small { font-size: 15px; color: #9a6200; }
 @media (max-height: 500px) {
+  .g5 .tips { left: 84px; bottom: 8px; min-width: 120px; padding: 6px 14px; } .g5 .tips b { font-size: 16px; } .g5 .tips span, .g5 .tips small { font-size: 13px; }
   .g5 .back span { display: none; }
   .g5 .hint { top: 6px; padding: 0 150px 0 92px; } .g5 .hint > div { padding: 4px 12px; border-radius: 14px; } .g5 .hint span.tip { font-size: 13px; }
   .g5 .left { gap: 6px; } .g5 .left > em { font-size: 11px; line-height: 10px; } .g5 .left > div { padding-bottom: 13px; gap: 1px; } .g5 .left i { height: 9px; width: calc(var(--w, 10px) * .6); border-radius: 2px; } .g5 .left i b { border-radius: 2px; } .g5 .left u { top: 10px; width: 12px; height: 12px; margin-left: -6px; }

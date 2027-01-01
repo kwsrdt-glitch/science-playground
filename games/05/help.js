@@ -5,7 +5,7 @@ const glow = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffe27a" o
 const room = (x, y, w, h, lit) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${lit ? '#ffe7a6' : '#3b3768'}" stroke="#2c2350" stroke-width="6"/>`;
 const ball = (x, y, s, r = 26) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${['#8d93ad', '#f7c34a', '#fff0a0'][s]}" stroke="#2c2350" stroke-width="5"/>`;
 export const help = (img, sky) => ({
-  'c-both': { title: '길이 전지로 돌아와야 불이 켜져요', panels: [
+  'c-both': { title: '길이 전지로 돌아와야 불이 켜져요. 전구는 끌어서 옮길 수 있어요', panels: [
     { mark: 'o', sky: sky.village, svg: glow(214, 110, 95) + wire('M150 300H80V190H150M278 300H348V190H278', 1) + u(img, 'bulb-on', 214, 205, 92) + u(img, 'battery', 214, 335, 124), cap: '나가는 길과 돌아오는 길이 모두 있어요' },
     { mark: 'x', sky: sky.village, svg: wire('M150 300H80V190H150') + u(img, 'bulb-off', 214, 205, 92) + u(img, 'battery', 214, 335, 124), cap: '돌아오는 길이 없어 켜지지 않아요' }] },
   'c-night': { title: '걸어갈 방만 켜 두세요', panels: [

@@ -5,7 +5,8 @@ export const STORY = {
     { show: 'dark', text: '밤이 되자 두 집이 캄캄해졌어요', small: '전지 하나로 두 집에 불을 켜 주세요' },
     { show: 'loop', text: '길이 전지로 <b>돌아와야</b> 불이 켜져요', small: '전지에서 나가 전구를 지나 다시 전지로 돌아와요' },
     { show: 'draw', text: '점을 따라 손가락으로 그으면 전선이 놓여요', small: '놓은 전선을 톡 누르면 지워져요' },
-    { show: 'goal', text: '두 집을 <b>모두 밝게</b> 켜면 성공이에요', small: '전선을 많이 남길수록 별이 많아요' },
+    { show: 'move', text: '전구는 <b>끌어서 옮길</b> 수 있어요', small: '어디에 놓을지 먼저 생각해 보세요' },
+    { show: 'goal', text: '전구 두 개를 <b>모두 밝게</b> 켜면 성공이에요', small: '전선을 많이 남길수록 별이 많아요' },
   ],
   'c-night': [
     { show: 'stop', text: '몬스터가 잠자리까지 걸어가요', small: '다음 방이 어두우면 무서워서 멈춰요' },

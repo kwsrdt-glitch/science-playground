@@ -4,6 +4,9 @@ export const shine = x => { x = Math.abs(x); return x < .08 ? 0 : x < .85 ? 1 : 
 
 /* 1. 전선 긋기. 점판의 점 번호 = 줄 * W + 칸. 전선은 이웃한 두 점 사이 한 칸씩이고, 같은 점에 닿으면 이어진다 */
 export const edge = (a, b) => a < b ? a + '-' + b : b + '-' + a;
+// 전구는 끌어서 옮길 수 있다. 자리 [칸, 줄]은 왼쪽 끝이고 오른쪽 끝은 두 칸 옆. 전구와 몬스터가 서 있는 가운데 점 두 개로는 전선이 못 지나간다
+export const boardOf = (l, at = l.at) => ({ ...l, bulbs: at.map(([c, r]) => ({ ends: [[c, r], [c + 2, r]] })), block: [[5, 6], ...at.flatMap(([c, r]) => [[c + 1, r], [c + 1, r - 1]])] });
+export const fits = (l, at, i, [c, r]) => c >= 0 && c <= l.W - 3 && r >= 1 && r <= l.H - 2 && at.every(([C, R], j) => j === i || Math.abs(C - c) > 2 || Math.abs(R - r) > 1);
 export const blocked = l => new Set(l.block.map(([x, y]) => y * l.W + x));
 export const node = (l, [x, y]) => y * l.W + x;
 export function power(l, wires) { // → { lit: 전구마다 밝기, flow: 전선마다 흐름, hot: 합선 }
