@@ -1,12 +1,13 @@
 // 회로 연결 점검: 모든 단계가 풀리는지, 별 3개가 되는지, 마구 눌러서 풀릴 확률이 낮은지. node tools/check-circuit.mjs (몇 초)
-import { LEVELS, LATER } from '../games/05/levels.js';
+import { LEVELS } from '../games/05/levels.js';
 import * as G from '../games/05/rules.js';
+const only = process.argv[2]?.split(',').map(Number); // 단계 번호를 주면 그 단계만
 let seed = 7, bad = 0; const R = () => (seed = seed * 1664525 + 1013904223 >>> 0) / 2 ** 32, ri = n => R() * n | 0, pc = x => (x * 100).toFixed(2) + '%', shuf = a => { for (let i = a.length - 1; i; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const must = (ok, t) => { console.log(ok ? '  통과' : '  틀림', t); if (!ok) bad++; };
 const run = { // 놀이마다 점검
   cond(l) { // 단자를 묶는 모든 방법을 해 본다. 묶음 하나는 전선 (단자 수 - 1)가닥
     const c = G.circuit(l), all = w => l.cond.every(q => G.test(c, l, w, q).ok); must(all(l.sol) && l.sol.length <= l.max, `본보기 답 ${l.sol.length}가닥이 맞음 (꼭 필요한 전선 ${l.max}가닥)`); const net = Array(c.n).fill(0); let good = 0, tot = 0, least = 99;
-    const go = (i, k) => { if (i === c.n) { const used = c.n - k; if (used > l.max) return; tot++; const first = [], w = []; net.forEach((m, v) => { if (first[m] == null) first[m] = v; else w.push([first[m], v]); }); if (all(w)) { good++; least = Math.min(least, used); } return; } for (let m = 0; m <= k; m++) { net[i] = m; if (i === 1 && m === 0) continue; go(i + 1, Math.max(k, m + 1)); } }; go(0, 0);
+    const go = (i, k) => { if (i - k > l.max) return; if (i === c.n) { const used = c.n - k; if (used > l.max) return; tot++; const first = [], w = []; net.forEach((m, v) => { if (first[m] == null) first[m] = v; else w.push([first[m], v]); }); if (all(w)) { good++; least = Math.min(least, used); } return; } for (let m = 0; m <= k; m++) { net[i] = m; if (i === 1 && m === 0) continue; go(i + 1, Math.max(k, m + 1)); } }; go(0, 0);
     must(least === l.max, `가장 적은 가닥 ${least}`); must(good / tot < .15, `마구 이어서 맞을 확률 ${pc(good / tot)}`); must(l.cond.some(q => q.want.every(v => !v)) || l.cond.length > 1, '조건 ' + l.cond.length + '개');
   },
   night(l) {
@@ -23,5 +24,5 @@ const run = { // 놀이마다 점검
     let c = 0; for (let i = 0; i < 20000; i++) { let f = 0, w = 0; while (f < l.goal && w < l.chances) ri(l.sets[Math.min(f, 1)][0].pics.length) ? w++ : f++; c += f === l.goal; } must(c < 4000, `찍어서 성공 ${pc(c / 20000)}`);
   },
 };
-for (const l of [...LEVELS, ...LATER]) { console.log(`${l.no}단계 ${l.id}`); run[l.kind](l); }
+for (const l of LEVELS.filter(l => !only || only.includes(l.no))) { console.log(`${l.no}단계 ${l.id}`); run[l.kind](l); }
 console.log(bad ? `문제 ${bad}개` : '모두 통과'); process.exit(bad ? 1 : 0);

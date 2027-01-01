@@ -31,9 +31,9 @@
 .g5 .help .help-card .again { grid-column: 1; justify-self: start; background: none; color: #4a5f78; font-size: 16px; padding: 8px 4px; text-decoration: underline; }
 .g5 .end { background: #f3f9fdde; text-align: center; } .g5 .end small { font-size: 20px; color: #3a5375; font-weight: 500; } .g5 .end .tipoff { background: #fff4dc; border-radius: 14px; padding: 8px 18px; color: #1d3350; }
 .g5 .end .left { margin: 6px 0; } .g5 .end .left i { height: 22px; width: calc(var(--w, 10px) * 1.5); } .g5 .end .left u { top: 25px; width: 26px; height: 26px; margin-left: -13px; } .g5 .end .left > em { font-size: 20px; line-height: 22px; } .g5 .end .left > div { padding-bottom: 30px; }
-.g5 .map .cards { flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: minmax(104px, 30vh); } .g5 .map .cards em { font-style: normal; font-size: clamp(16px, 1.7vw, 24px); color: #3a5375; white-space: nowrap; } .g5 .map .cards .next em { color: #fff; }
+.g5 .map .cards { flex: none; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: max(118px, calc((100vh - 120px) / 4)); } .g5 .map .cards em { font-style: normal; font-size: clamp(13px, 1.45vw, 21px); color: #3a5375; white-space: nowrap; } .g5 .map .cards .next em { color: #fff; }
 /* 조건 카드: 밤 풍경 위에 뜨는 카드 하나. 조건마다 한 칸이고 '언제'는 작게, '어떻게 되나'는 크게 */
-.g5 .conds { position: absolute; left: 0; right: 0; bottom: 0; height: calc(6.1em + env(safe-area-inset-bottom)); box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom); display: flex; align-items: center; justify-content: center; pointer-events: none; font-size: 22px; }
+.g5 .conds { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom); display: flex; align-items: center; justify-content: center; pointer-events: none; font-size: 22px; }
 .g5 .conds .sheet { flex: none; display: flex; align-items: stretch; border-radius: .9em; background: #fffffff5; box-shadow: 0 .25em 1em #14123a66; transition: box-shadow .2s; }
 .g5 .conds b { display: flex; align-items: center; padding: 0 .9em; border-radius: .9em 0 0 .9em; background: #ffd166; color: #4a3200; font-size: .9em; font-weight: 700; white-space: nowrap; }
 .g5 .conds .sheet > div { display: grid; grid-template-columns: repeat(var(--n, 3), auto); padding: .3em; gap: .2em; }
@@ -45,7 +45,7 @@
 .g5 .conds .ok { background: #dff6e6; } .g5 .conds .no { background: #ffe0d8; } .g5 .conds .on { box-shadow: inset 0 0 0 3px #f5a92e; } .g5 .conds.show .sheet { box-shadow: 0 0 0 4px #ffd166, 0 0 1.6em #ffd16699; }
 .g5.cond .call { display: none; } .g5.cond .tray { flex-direction: column; gap: 8px; bottom: 20px; } .g5.cond .tray button { height: 42px; padding: 0 16px; font-size: 17px; border-radius: 21px; justify-content: center; } .g5.cond .tray svg { width: 20px; height: 20px; } .g5.cond .go { bottom: 33px; } .g5.cond .go.word strong { font-size: 25px; padding: 16px 38px; border-radius: 33px; }
 /* 글씨 크기: 위 안내와 아래 조건이 비슷하게 */
-@media (min-height: 501px) { .g5 .story { width: min(640px, 92vw); padding: 8px 16px 11px; grid-template-columns: 84px 1fr 100px; } .g5 .story p { font-size: 23px; } .g5 .story small { font-size: 18px; margin-top: 1px; } .g5 .story button { font-size: 18px; padding: 10px 0; } .g5 .story .jump { font-size: 15px; } }
+@media (min-height: 501px) { .g5 .story { width: min(690px, 92vw); padding: 8px 16px 11px; grid-template-columns: 84px 1fr 100px; } .g5 .story p { font-size: 23px; } .g5 .story small { font-size: 18px; margin-top: 1px; } .g5 .story button { font-size: 18px; padding: 10px 0; } .g5 .story .jump { font-size: 15px; } }
 /* 힌트: 3차시와 같은 자리, 같은 크기 */
 .g5 .top .lamp { position: absolute; top: 8px; right: 174px; color: #b87400; } .g5.telling .top .lamp { visibility: hidden; }
 @media (min-height: 501px) { .g5 .hint > div { max-width: calc(100vw - 480px); } }
@@ -53,8 +53,8 @@
 .g5 .tips b { display: block; font-size: 19px; } .g5 .tips span { display: block; font-size: 16px; } .g5 .tips small { font-size: 15px; color: #9a6200; }
 @media (max-height: 500px) {
   .g5 .tips { top: 56px; right: 122px; min-width: 120px; padding: 6px 14px; } .g5 .tips b { font-size: 16px; } .g5 .tips span, .g5 .tips small { font-size: 13px; }
-  .g5 .conds { height: 4.3em; } .g5 .conds button { padding: .2em .5em .25em .35em; gap: .35em; } .g5 .conds b { padding: 0 .5em; } .g5.cond .go { bottom: 11px; right: 8px; } .g5.cond .go.word strong { font-size: 16px; padding: 10px 17px; }
-  .g5.cond .tray { gap: 3px; bottom: 4px; } .g5.cond .tray button { height: 25px; padding: 0 5px; font-size: 11px; border-radius: 9px; } .g5.cond .tray svg { width: 13px; height: 13px; } .g5 .map .cards { grid-auto-rows: 118px; gap: 6px; }
+  .g5 .conds button { padding: .2em .5em .25em .35em; gap: .35em; } .g5 .conds b { padding: 0 .5em; } .g5.cond .go { bottom: 11px; right: 8px; } .g5.cond .go.word strong { font-size: 16px; padding: 10px 17px; }
+  .g5.cond .tray { gap: 3px; bottom: 4px; } .g5.cond .tray button { height: 25px; padding: 0 5px; font-size: 11px; border-radius: 9px; } .g5.cond .tray svg { width: 13px; height: 13px; } .g5 .map .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 118px; gap: 6px; }
   .g5 .back span { display: none; } .g5 .go.word strong { font-size: 18px; padding: 9px 24px; border-radius: 14px; } .g5 .left.only i { width: 15px; height: 13px; } .g5 .left.only u { top: 0; width: 13px; height: 13px; margin-left: -6px; } .g5 .left.only > em { line-height: 14px; }
   .g5 .hint { top: 6px; padding: 0 222px 0 122px; } .g5 .hint > div { padding: 4px 8px; max-width: 100%; box-sizing: border-box; border-radius: 14px; } .g5 .hint span.tip { font-size: 12px; } .g5 .left { gap: 4px !important; }
   .g5 .left { gap: 6px; } .g5 .left > em { font-size: 11px; line-height: 10px; } .g5 .left > div { padding-bottom: 13px; gap: 1px; } .g5 .left i { height: 9px; width: calc(var(--w, 10px) * .5); border-radius: 2px; } .g5 .left i b { border-radius: 2px; } .g5 .left u { top: 10px; width: 12px; height: 12px; margin-left: -6px; }

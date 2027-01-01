@@ -2,12 +2,12 @@
 // 밝기: 0 꺼짐, 1 어두움, 2 밝음, 3 터짐. 전구 하나를 전지 하나에 이은 밝기가 2
 export const shine = x => { x = Math.abs(x); return x < .08 ? 0 : x < .85 ? 1 : x < 1.5 ? 2 : 3; };
 
-/* 1. 조건 맞추기. 단자(동그라미) 번호는 전지 -, +, 스위치마다 둘, 전구마다 둘 차례. 전선은 단자 두 개를 잇는 한 가닥 [가, 나]
+/* 1. 조건 맞추기. 단자(동그라미) 번호는 전지 -, +, 스위치마다 둘, 갈림 스위치마다 셋(a 가운데, b 위, c 아래), 전구마다 둘 차례. 전선은 단자 두 개를 잇는 한 가닥 [가, 나]
    조건 { say: 화면 글, on: [누른 스위치], out: [빠진 전구], want: [전구마다 0꺼짐 1어두움 2밝음] } */
-export function circuit(l) { const P = [], owner = []; let n = 0; const put = t => { owner.push(P.length, P.length); P.push({ t, a: n, b: n + 1 }); n += 2; }; put('bat'); for (let i = 0; i < l.sw; i++) put('sw'); for (let i = 0; i < l.bulb; i++) put('bulb'); return { P, owner, n }; }
+export function circuit(l) { const P = [], owner = []; let n = 0; const put = t => { owner.push(P.length, P.length); P.push({ t, a: n, b: n + 1 }); n += 2; }; put('bat'); for (let i = 0; i < l.sw; i++) put('sw'); for (let i = 0; i < (l.two || 0); i++) { owner.push(P.length); put('two'); P.at(-1).c = n++; } for (let i = 0; i < l.bulb; i++) put('bulb'); return { P, owner, n }; }
 export function test(c, l, wires, q) { // → { lit, flow, hot, ok, bad: 조건과 다른 첫 전구 }
   const N = c.n, G = Array.from({ length: N }, () => new Float64Array(N + 1)), rs = .03, big = 2000; for (let i = 0; i < N; i++) G[i][i] = 1e-7; const add = (a, b, g) => { G[a][a] += g; G[b][b] += g; G[a][b] -= g; G[b][a] -= g; };
-  for (const [a, b] of wires) add(a, b, big); let s = 0, k = 0; const B = []; for (const p of c.P) { if (p.t === 'bat') { add(p.a, p.b, 1 / rs); G[p.b][N] += 1 / rs; G[p.a][N] -= 1 / rs; } else if (p.t === 'sw') { if (q.on.includes(s++)) add(p.a, p.b, big); } else { const off = q.out?.includes(k++); B.push([p, off]); if (!off) add(p.a, p.b, 1); } }
+  for (const [a, b] of wires) add(a, b, big); let s = 0, k = 0; const B = []; for (const p of c.P) { if (p.t === 'bat') { add(p.a, p.b, 1 / rs); G[p.b][N] += 1 / rs; G[p.a][N] -= 1 / rs; } else if (p.t === 'sw') { if (q.on.includes(s++)) add(p.a, p.b, big); } else if (p.t === 'two') add(p.a, q.on.includes(s++) ? p.c : p.b, big); else { const off = q.out?.includes(k++); B.push([p, off]); if (!off) add(p.a, p.b, 1); } }
   for (let m = 0; m < N; m++) { let p = m; for (let r = m + 1; r < N; r++) if (Math.abs(G[r][m]) > Math.abs(G[p][m])) p = r; if (p !== m) [G[m], G[p]] = [G[p], G[m]]; for (let r = m + 1; r < N; r++) { const f = G[r][m] / G[m][m]; if (f) for (let j = m; j <= N; j++) G[r][j] -= f * G[m][j]; } }
   const V = new Float64Array(N); for (let r = N - 1; r >= 0; r--) { let t = G[r][N]; for (let j = r + 1; j < N; j++) t -= G[r][j] * V[j]; V[r] = t / G[r][r]; }
   const lit = B.map(([p, off]) => off ? 0 : shine(V[p.a] - V[p.b])), hot = (1 - (V[1] - V[0])) / rs > 8, bad = lit.findIndex((v, i) => v !== q.want[i]); return { lit, flow: wires.map(([a, b]) => (V[a] - V[b]) * big), hot, bad, ok: !hot && bad < 0 };

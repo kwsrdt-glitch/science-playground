@@ -1,4 +1,4 @@
-import { LEVELS, LATER, TITLES as NAMED, CUT } from './levels.js';
+import { LEVELS, TITLES, CUT } from './levels.js';
 import * as G from './rules.js';
 import { STORY } from './story.js';
 import { help } from './help.js';
@@ -16,10 +16,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => 1 - (1 - cla
 export async function mount(root, ctx) {
   await css('../01/game.css', 'g1'); await css('game.css', 'g5');
   const img = {}; await Promise.all(NAMES.map(n => new Promise(ok => { const i = img[n] = new Image(); i.onload = i.onerror = ok; i.src = here(`img/${n}.webp`); })));
-  const RAW = ctx.test === 'all' ? [...LEVELS, ...LATER.map((l, i) => ({ ...l, no: 7 + i }))] : LEVELS, digit = +String(ctx.seed || '').slice(-1) || 0, side = !ctx.teacher && digit % 2 ? -1 : 1, swap = !ctx.teacher && (digit >> 1) % 2 === 1; let flip = side; // 학번 홀짝으로 좌우가 뒤집혀 보인다(계산은 같음)
-  // 번호가 거꾸로 붙는 학생도 조건은 1번부터 차례로 읽게 줄을 바꾼다
-  const ALL = RAW.map(l => { if (!swap || l.kind !== 'cond' || l.sw < 2) return l; const one = l.cond.filter(q => q.on.length === 1).reverse(); return { ...l, cond: l.cond.map(q => q.on.length === 1 ? one.shift() : q) }; });
-  const TITLES = [...NAMED, '심술쟁이 몰기', '상자 속 비밀'];
+  const digit = +String(ctx.seed || '').slice(-1) || 0, side = !ctx.teacher && digit % 2 ? -1 : 1, swap = !ctx.teacher && (digit >> 1) % 2 === 1; let flip = side; // 학번 홀짝으로 좌우가 뒤집혀 보인다(계산은 같음)
+  // 번호가 거꾸로 붙는 학생도 조건은 작은 번호부터 차례로 읽게, 같은 꼴의 조건끼리 줄을 바꾼다
+  const ALL = LEVELS.map(l => { if (!swap || l.kind !== 'cond') return l; const sig = q => q.on.length + '-' + (q.out?.length || 0), first = q => q.out ? -q.out[0] : -q.on[0] || 0, pool = {}; for (const q of l.cond) (pool[sig(q)] ??= []).push(q); for (const k in pool) pool[k].sort((a, b) => first(a) - first(b)); return { ...l, cond: l.cond.map(q => pool[sig(q)].shift()) }; });
   const info = l => ctx.data.stages[l?.id] || { b: 0, sc: 0, c: 0 };
   let level = ALL[0], map = null, end = null, card = null, tale = null, dead = false, raf, last = 0, T = 0, clock = 0, leaves = 0, got = 0;
   /* phase: play(생각하고 두는 중) run(밤길을 걷는 중) show(결과를 보여 주는 중) intro(시작 장면) */
@@ -70,11 +69,12 @@ export async function mount(root, ctx) {
   const bulb = (x, y, w, s, k = 1) => { if (s) glow(x, y - w * 1.05, w * (s === 1 ? 1 : 2.5), (s === 1 ? .35 : .85) * k); pic('bulb-off', x, y, w); if (s) pic('bulb-on', x, y, w, { a: (s === 1 ? .42 : 1) * k }); };
 
   /* ── 1. 조건 맞추기(전선 잇기). 동그라미에서 동그라미로 끌면 전선 한 가닥. 부품은 끌어서 옮기고 전선은 붙어 다닌다 ── */
-  const ARM = 80, TALL = { bat: [44, 44], sw: [82, 26], bulb: [122, 26] }, SEAT = { x0: 112, x1: 1168, y0: 268, y1: 596 }; // ARM: 부품 가운데에서 동그라미까지
-  const ring = t => { const p = S.c.owner[t], q = S.at[p], e = t - S.c.P[p].a; return [q[0] + (e ? ARM : -ARM), q[1]]; }, dirOf = t => t - S.c.P[S.c.owner[t]].a ? 1 : -1;
+  const ARM = 80, FORK = 32, TALL = { bat: [44, 44], sw: [82, 26], two: [66, 50], bulb: [122, 26] }, SEAT = { x0: 112, x1: 1168, y0: 268, y1: 596 }; // ARM: 부품 가운데에서 동그라미까지
+  const ring = t => { const p = S.c.owner[t], q = S.at[p], e = t - S.c.P[p].a; return [q[0] + (e ? ARM : -ARM), q[1] + (S.c.P[p].t === 'two' && e ? e === 1 ? -FORK : FORK : 0)]; }, dirOf = t => t - S.c.P[S.c.owner[t]].a ? 1 : -1;
   const clash = (i, x, y) => { const [u, d] = TALL[S.c.P[i].t]; return S.at.some((q, j) => { if (j === i) return false; const [U, D] = TALL[S.c.P[j].t]; return Math.abs(q[0] - x) < 2 * ARM + 24 && y - u < q[1] + D && y + d > q[1] - U; }) || x > 1040 && y > 610; };
-  const named = (t, k) => { const n = level[t]; return swap && n > 1 ? n - k : k + 1; }; // 학번에 따라 번호가 거꾸로 붙는다
-  const spell = s => s.replace(/S(\d)/g, (_, k) => '스위치 ' + named('sw', k - 1)).replace(/B(\d)/g, (_, k) => '전구 ' + named('bulb', k - 1));
+  const named = (t, k, l = level) => { const n = t === 'sw' ? l.sw + (l.two || 0) : l[t]; return swap && n > 1 ? n - k : k + 1; }; // 학번에 따라 번호가 거꾸로 붙는다
+  const jos = s => s.replace(/(\d)(을|를|은|는|이|가|과|와)(?= )/g, (_, d, j) => { const k = '을은이과'.includes(j) ? '을은이과'.indexOf(j) : '를는가와'.indexOf(j); return d + ('1368'.includes(d) ? '을은이과' : '를는가와')[k]; }); // 숫자 뒤 조사 맞추기
+  const spell = (s, l = level) => l.kind !== 'cond' ? s : jos(s.replace(/([SB])(\d)(?:\+[SB](\d))?/g, (_, t, a, b) => (t === 'S' ? '스위치 ' : '전구 ') + [a, b].filter(Boolean).map(k => named(t === 'S' ? 'sw' : 'bulb', k - 1, l)).sort().join(', ')));
   const snap = () => ({ w: S.w.map(a => [...a]), at: S.at.map(q => [...q]) }), restore = s => { S.w = s.w.map(a => [...a]); S.at = s.at.map(q => [...q]); stale(); }, stale = () => { S.seen = null; S.why = ''; S.live = null; };
   const keepWire = () => phase !== 'intro' && ctx.store.set('run-' + level.id, snap());
   const wired = t => S.w.some(a => a.includes(t)), nearRing = (x, y, r = 40) => { let b = -1, m = r; for (let t = 0; t < S.c.n; t++) { const [a, c] = ring(t), d = Math.hypot(a - x, c - y); if (d < m) { m = d; b = t; } } return b; };
@@ -93,27 +93,34 @@ export async function mount(root, ctx) {
   function fitList() { // 조건 카드는 화면 한가운데에 두고, 양옆 단추 사이에 들어가는 가장 큰 글씨를 고른다. 게임 그림은 카드 위쪽에만 그린다
     if (level.kind !== 'cond' || !conds.dataset.id) return; const small = vh < 500, edge = small ? 84 : Math.max(tray.offsetLeft + tray.offsetWidth, 168) + 14, sheet = conds.firstChild, N = level.cond.length, max = small ? 14 : Math.round(clamp(vh * .033, 20, 30));
     all: for (let f = max; f >= 10; f--) for (const n of f > max * .7 ? [N] : [N, Math.ceil(N / 2)]) { conds.style.fontSize = f + 'px'; conds.style.setProperty('--n', n); if (sheet.offsetWidth <= vw - edge * 2) break all; }
+    conds.style.height = sheet.offsetHeight + (small ? 8 : Math.max(28, 116 - sheet.offsetHeight)) + 'px';
   }
-  const part = q => { const s = spell(q.say), m = s.match(/^(.*?(?:면|도)) (.*)$/); return m ? [m[1], m[2]] : ['', s]; }; // '언제'와 '어떻게 되나'를 두 줄로 나눈다
+  const part = q => { const s = spell(q.say), m = s.match(/^(처음에는|.*?면|.*?도) (.*)$/); return m ? [m[1], m[2]] : ['', s]; }; // '언제'와 '어떻게 되나'를 두 줄로 나눈다
   function drawList() { const k = level.kind === 'cond'; if (conds.hidden === k) conds.hidden = !k; if (!k) return; const key = level.id; if (conds.dataset.id !== key) { conds.dataset.id = key; box.classList.add('cond'); undo.hidden = redo.hidden = false; conds.replaceChildren(el('div', 'sheet', el('b', '', '조건'), el('div', '', ...level.cond.map((q, i) => { const b = el('button', '', el('em', '', String(i + 1)), el('span', '', el('small', '', part(q)[0]), el('strong', '', part(q)[1])), el('i')); b.onclick = () => { if (phase !== 'play' || tale) return; if (S.seen) { S.live = { k: i, t: 0, run: S.seen[i] }; tone(480, 0, .08); } else say('이은 다음 확인을 누르면 이 조건들을 차례로 해 봐요'); }; return b; })))); fit(); document.fonts?.ready.then(() => dead || fit()); }
     const now = state(); [...conds.firstChild.lastChild.children].forEach((b, i) => { const res = S.seen?.[i] ?? (S.show && (i < S.show.k || i === S.show.k && S.show.t > 1) ? S.show.runs[i] : null), c = (res ? res.ok ? 'ok' : 'no' : '') + (now?.k === i ? ' on' : ''); if (b.className !== c) { b.className = c; b.lastChild.textContent = res ? res.ok ? '○' : '×' : ''; } }); conds.classList.toggle('show', demo?.show === 'rule'); }
   const state = () => S.live ? { k: S.live.k, run: S.live.run, t: S.live.t } : S.show ? { k: S.show.k, run: S.show.runs[S.show.k], t: S.show.t } : null; // 지금 보여 주는 조건
   function drawCond() {
-    const now = state(), c = now && level.cond[now.k], lit = now && now.t > .55 ? now.run : null, glowK = lit ? ease((now.t - .55) / .35) : 0; g.lineCap = g.lineJoin = 'round';
+    const now = state(), c = demo?.show === 'fork' ? { on: S.forkOn ? [0] : [] } : now && level.cond[now.k], lit = now && now.t > .55 ? now.run : null, glowK = lit ? ease((now.t - .55) / .35) : 0; g.lineCap = g.lineJoin = 'round';
     // 힌트 3: 맞는 선 몇 가닥을 흐리게
     if (seen > 2 && !demo) for (const a of level.sol.slice(0, level.show)) if (!S.w.some(w => w[0] === a[0] && w[1] === a[1])) line(cable(a), '#ffe9a870', 13);
-    S.at.forEach((q, i) => line([[q[0] - ARM, q[1]], [q[0] + ARM, q[1]]], INK, 12));
+    const robbed = i => c?.out && i === S.c.P.length - level.bulb + c.out[0]; // 도둑이 전구를 들고 가면 그 자리의 길이 끊긴다
+    S.at.forEach((q, i) => { const [x, y] = q; if (S.c.P[i].t === 'two') { line([[x - ARM, y], [x - 30, y]], INK, 12); for (const d of [-FORK, FORK]) line([[x + 30, y + d], [x + ARM, y + d]], INK, 12); } else if (robbed(i) && now.t > .3) { line([[x - ARM, y], [x - 46, y]], INK, 12); line([[x + 46, y], [x + ARM, y]], INK, 12); } else line([[x - ARM, y], [x + ARM, y]], INK, 12); });
     S.w.forEach((a, i) => { const pts = cable(a), f = lit && !lit.hot ? lit.flow[i] : 0, hot = lit?.hot; line(pts, INK, 14); line(pts, Math.abs(f) > .02 ? '#ffcf4d' : hot ? '#ff5a36' : '#e2664a', 8); if (Math.abs(f) > .02) for (let j = 0; j < 3; j++) { const u = (T * .6 + j / 3) % 1, m = (f > 0 ? u : 1 - u) * 24, k = Math.min(23, m | 0), p = pts[k], q = pts[k + 1]; disc(mix(p[0], q[0], m - k), mix(p[1], q[1], m - k), 4, '#fffdf0'); } });
     let b = 0, s = 0; S.c.P.forEach((p, i) => { const [x, y] = S.at[i], held = S.drag?.i === i && S.drag.moved; if (held) rect(x - 92, y - TALL[p.t][0], 184, TALL[p.t][0] + TALL[p.t][1], 16, S.drag.bad ? '#ff6b4a44' : '#ffcf4d33', S.drag.bad ? '#ff8f6b' : '#ffcf4d', 4);
       if (p.t === 'bat') pic('battery', x, y + 40, 142, { mirror: flip < 0 }); else if (p.t === 'sw') { const k = s++, on = c?.on.includes(k); pic(on ? 'sw-on' : 'sw-off', x, y + 20, 104); word(String(named('sw', k)), x, y - 2, 30, '#1d3350', 700); if (on) glow(x, y - 45, 60, .5); }
-      else { const k = b++, v = lit && !lit.hot ? lit.lit[k] : 0; if (v) glow(x, y - 40, v === 1 ? 100 : 230, (v === 1 ? .15 : .4) * glowK); house(x, y, v, glowK, k, lit?.hot); disc(x - 32, y + 2, 14, '#fff', INK, 3); word(String(named('bulb', k)), x - 32, y + 3, 21, '#1d3350', 700); if (lit && !lit.ok && lit.bad === k && now.t > 1) disc(x, y - 46, 92 + Math.sin(T * 6) * 4, null, '#ff8f6b', 6); } });
+      else if (p.t === 'two') { const k = s++; fork(x, y, c?.on.includes(k), named('sw', k)); }
+      else { const k = b++; if (robbed(i)) { thief(x, y, now.t, k); return; } const v = lit && !lit.hot ? lit.lit[k] : 0; if (v) glow(x, y - 40, v === 1 ? 100 : 230, (v === 1 ? .15 : .4) * glowK); house(x, y, v, glowK, k, lit?.hot); disc(x - 32, y + 2, 14, '#fff', INK, 3); word(String(named('bulb', k)), x - 32, y + 3, 21, '#1d3350', 700); if (lit && !lit.ok && lit.bad === k && now.t > 1) disc(x, y - 46, 92 + Math.sin(T * 6) * 4, null, '#ff8f6b', 6); } });
     if (lit?.hot) { const [x, y] = S.at[0]; for (let i = 0; i < 7; i++) { const a = T * 9 + i, r = 50 + 40 * ((T * 3 + i * .37) % 1); disc(x + Math.cos(a * 1.7) * r * 1.5, y + Math.sin(a * 2.3) * r, 6, '#ffe27a', '#e2664a', 2); } }
     for (let t = 0; t < S.c.n; t++) { const [x, y] = ring(t), need = phase === 'play' && !S.seen && !wired(t); disc(x, y, 15, '#fff', INK, 5); if (S.tap === t || S.pen?.a === t) disc(x, y, 26, null, '#ffcf4d', 6); else if (need) disc(x, y, 23 + Math.sin(T * 5) * 2, null, '#ffb02e', 4); }
     if (S.pen && (S.pen.far || demo)) { const p = S.pen, t = nearRing(p.x, p.y, 54), to = t >= 0 && t !== p.a ? ring(t) : [p.x, p.y], pts = curve(ring(p.a), dirOf(p.a), to, t >= 0 && t !== p.a ? dirOf(t) : 0); line(pts, INK, 14); line(pts, '#ff9a6e', 8); if (t >= 0 && t !== p.a) disc(...to, 28, null, '#ffcf4d', 6); }
   }
+  function fork(x, y, on, n) { // 갈림 스위치. 손잡이가 안 누르면 위, 누르면 아래를 가리킨다
+    S.lean ??= {}; const k = S.lean[n] = (S.lean[n] ?? 0) + ((on ? 1 : 0) - (S.lean[n] ?? 0)) * .25, yy = mix(-FORK, FORK, k); rect(x - 50, y - 56, 100, 112, 16, '#aeb6c6', INK, 5); rect(x - 46, y - 52, 92, 98, 13, '#e4e8f0'); for (const d of [-FORK, FORK]) disc(x + 28, y + d, 9, (d > 0) === on ? '#ffcf4d' : '#8f98ad', INK, 3); line([[x - 26, y], [x + 28, y + yy]], INK, 18); line([[x - 26, y], [x + 28, y + yy]], '#e2453c', 10); disc(x - 26, y, 11, '#e2453c', INK, 4); disc(x - 28, y + 32, 15, '#fff', INK, 3); word(String(n), x - 28, y + 33, 22, '#1d3350', 700); }
+  function thief(x, y, t, k) { // 심술쟁이가 전구를 들고 달아난다
+    const u = ease((t - .25) / .8), dx = (x > 640 ? 1 : -1) * 130 * u, hop = Math.abs(Math.sin(t * 9)) * 12 * (u < 1 ? 1 : .2), a = 1 - .25 * u; if (u > 0) { g.save(); g.setLineDash([9, 8]); disc(x, y - 30, 38, null, '#cfd3ea', 4); g.restore(); } pic('scared', x + 40, y - 3, 56, { a: 1 - u }); pic('imp', x + dx - 6, y + 6 - hop, 78, { a }); pic('bulb-off', x + dx - 6 - (x > 640 ? -34 : 34), y - 34 - hop, 52, { a, rot: .3 }); disc(x, y + 4, 14, '#fff', INK, 3); word(String(named('bulb', k)), x, y + 5, 21, '#1d3350', 700); }
   function house(x, y, lit, k, i, hot) { // 전구와 그 집 몬스터. (x, y)는 받침 가운데
     bulb(x - 32, y + 8, 74, lit, k); const face = lit >= 2 && k > .8 ? 'joy' : hot ? 'zapped' : lit === 1 && k > .8 ? 'idle' : 'scared', hop = face === 'joy' ? Math.abs(Math.sin(T * 7 + i)) * 10 : face === 'scared' ? Math.sin(T * 30) : 0; pic(face, x + 40 + (face === 'scared' ? hop : 0), y - 3 - (face === 'joy' ? hop : 0), face === 'joy' ? 84 : face === 'scared' ? 56 : 68); }
-  function why(q, r) { const when = q.out?.length ? `${q.out.map(k => '전구 ' + named('bulb', k)).join(', ')}을 훔쳐 가면 ` : q.on.length ? `스위치 ${q.on.map(k => named('sw', k)).sort().join(', ')}을 누르면 ` : '아무것도 안 누르면 ', b = '전구 ' + named('bulb', r.bad), w = q.want[r.bad], v = r.lit[r.bad]; if (r.hot) return when + '길이 전구를 지나지 않고 전지로 바로 돌아와요'; return when.replace(/([136])을 /, '$1을 ').replace(/([245])을 /, '$1를 ') + (!w ? `${b}${'245'.includes(b.at(-1)) ? '가' : '이'} 켜져 있어요` : !v ? `${b}${'245'.includes(b.at(-1)) ? '가' : '이'} 안 켜져요` : v < w ? `${b}${'245'.includes(b.at(-1)) ? '가' : '이'} 어두워요` : `${b}${'245'.includes(b.at(-1)) ? '가' : '이'} 너무 밝아요`); }
+  function why(q, r) { const when = q.out ? `전구 ${named('bulb', q.out[0])}을 훔쳐 가면 ` : q.on.length ? `스위치 ${q.on.map(k => named('sw', k)).sort().join(', ')}을 누르면 ` : '아무것도 안 누르면 ', w = q.want[r.bad], v = r.lit[r.bad]; return jos(when + (r.hot ? '길이 전구를 지나지 않고 전지로 바로 돌아와요' : `전구 ${named('bulb', r.bad)}이 ${!w ? '켜져 있어요' : !v ? '안 켜져요' : v < w ? '어두워요' : '너무 밝아요'}`)); }
   function condGo() { // 조건을 차례로 모두 해 보고 나서 맞고 틀림을 말한다
     const runs = level.cond.map(q => G.test(S.c, level, S.w, q)), bad = runs.findIndex(r => !r.ok); S.live = null; S.tap = -1; S.show = { k: 0, t: 0, runs, bad }; phase = 'show'; showT = 0; result = null; S.stars = bad < 0 ? Math.max(1, 3 - S.tries) : 0;
     if (bad >= 0) { S.tries++; S.why = why(level.cond[bad], runs[bad]); keepWire(); record('fail', 0, spell(level.cond[bad].say) + ' 조건이 안 됨'); } else { const left = leftNow(); verdict(S.stars, `${S.tries + 1}번째 확인에 해결, 전선 ${S.w.length}가닥`, '', level.cond.length * 1.5 + 1.5, true); result.left = left; }
@@ -218,15 +225,15 @@ export async function mount(root, ctx) {
   }
   // 힌트: 한 번 도전한 뒤에 열린다. 누르면 무엇을 보여 주는지와 깎일 점수가 먼저 나오고, 그것을 한 번 더 눌러야 열린다. 본 수는 기기와 서버 기록에 남아 새로고침해도 점수가 깎인다
   let seen = 0, tips = null; const closeTips = () => { tips?.remove(); tips = null; }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0), cutoff = (pt, n = seen) => pt ? Math.max(5, pt - CUT[n]) : 0;
-  const hintSay = () => say(level.hints[seen - 1], 6);
+  const hintSay = () => say(spell(level.hints[seen - 1]), 6);
   lamp.onclick = () => { if (tips) return closeTips(); if (phase !== 'play' || end || card || tale) return; if (!(info(level).c > 0)) return say('먼저 한 번 도전해 보세요. 그다음에 힌트가 열려요'); if (seen) hintSay(); else say('힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
     const born = performance.now(), my = tips = el('button', 'tips', el('b', '', `힌트 ${n} 보기`), el('span', '', ['생각할 점', '눈여겨볼 곳', level.third][n - 1]), el('small', '', `${CUT[n] - CUT[seen]}점 깎여요`)); setTimeout(() => { if (tips === my) closeTips(); }, 8000); my.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); hintSay(); }; box.append(my); };
   const cost = (pt, c) => pt ? Math.max(pt / 2, pt - 2 * c) : 0; // 다시 도전할 때마다 2점씩, 절반까지만
   const WIRE = 2, over = () => Math.max(0, S.w.length - level.max); // 전선 수는 막지 않는다. 꼭 필요한 것보다 더 쓴 가닥마다 2점씩 깎인다(2027-01-01 선생님 결정). 별은 그대로
   function record(r, st, sh) {
     const key = 'time-' + level.id; ctx.store.set(key, ctx.store.get(key, 0) + Math.round(clock)); if (ctx.replay) { clock = 0; return; } const n = info(level).c || 0, won = r === 'win', did = ctx.store.get('did', {}), ok = won || info(level).ok; got = level.kind === 'cond' ? cutoff(cost(POINTS[st], Math.max(0, n - S.tries))) : cutoff(cost(POINTS[st], n)); if (!st) got = 0; else if (level.kind === 'cond') got = Math.max(5, got - WIRE * over()); if (seen && sh) sh += `, 힌트 ${seen}개 봄`;
-    if (!won && r === 'fail' && sh) did[level.id] = { ...did[level.id], bad: sh }; if (won && !(did[level.id]?.st >= st)) did[level.id] = { ...did[level.id], st, t: `${level.way} (${sh})`, c: did[level.id]?.c || (n ? `${did[level.id]?.bad ? did[level.id].bad + '을 보고 ' : ''}${n}번 고쳐 봄` : '') }; ctx.store.set('did', did);
-    const row = (l, c, ok) => [l.no + '단계', ok ? '해결' : '미해결', c + '번', l.problem, l.about, ok ? did[l.id]?.t || '' : '', '', '', '', ok ? did[l.id]?.c || '' : '', ''].join(' | ');
+    if (!won && r === 'fail' && sh) did[level.id] = { ...did[level.id], bad: sh }; if (won && !(did[level.id]?.st >= st)) did[level.id] = { ...did[level.id], st, t: `${spell(level.way)} (${sh})`, c: did[level.id]?.c || (n ? `${did[level.id]?.bad ? did[level.id].bad + '을 보고 ' : ''}${n}번 고쳐 봄` : '') }; ctx.store.set('did', did);
+    const row = (l, c, ok) => [l.no + '단계', ok ? '해결' : '미해결', c + '번', spell(l.problem, l), l.about, ok ? did[l.id]?.t || '' : '', '', '', '', ok ? did[l.id]?.c || '' : '', ''].join(' | ');
     const facts = ALL.filter(l => l === level || info(l).c).map(l => l === level ? row(l, n + 1, ok) : row(l, info(l).c, info(l).ok));
     ctx.record({ s: level.id, r, st, sc: got, d: Math.round(clock), l: leaves, sh }, { h: Object.fromEntries(ALL.map(l => [l.id, hintsOf(l.id)]).filter(x => x[1])) }, facts); leaves = 0; clock = 0;
   }
@@ -253,7 +260,7 @@ export async function mount(root, ctx) {
   /* 시작 장면 */
   let held = null;
   function startTale() {
-    closeHelp(); closeTips(); held = { S, phase, clock }; box.classList.add('telling'); const scenes = STORY[level.id].map(s => s.show === 'order' ? { ...s, text: `달아날 때는 <b>위, ${flip > 0 ? '오른쪽, 아래, 왼쪽' : '왼쪽, 아래, 오른쪽'}</b> 차례로 살펴요` } : s);
+    closeHelp(); closeTips(); held = { S, phase, clock }; box.classList.add('telling'); const scenes = STORY[level.id].map(s => s.show === 'order' ? { ...s, text: `달아날 때는 <b>위, ${flip > 0 ? '오른쪽, 아래, 왼쪽' : '왼쪽, 아래, 오른쪽'}</b> 차례로 살펴요` } : { ...s, text: spell(s.text), small: s.small && spell(s.small) });
     tale = storyCard(box, { scenes, onStep(k) { const s = scenes[k]; reset(); demo = { ...s, t: 0, n: 0 }; phase = 'intro'; hand.hide(); box.classList.toggle('showgo', !!s.go); bar.b.classList.toggle('glow', s.show === 'goal'); DEMO[s.show]?.(0, 0); fit(); }, onEnd() { const h = held; stopTale(); ctx.store.set('intro-' + (level.tale || '') + level.id, 1); S = h.S; phase = h.phase; clock = h.clock; fit(); } }); fit();
   }
   function stopTale() { tale?.close(); tale = null; demo = null; held = null; hand.hide(); box.classList.remove('telling', 'showgo'); bar.b.classList.remove('glow'); }
@@ -262,6 +269,8 @@ export async function mount(root, ctx) {
   const DEMO = { // t: 장면이 시작된 뒤의 시간. 되풀이해서 보여 준다
     link(t) { const a = ring(1), b = ring(4), k = ease((t - .7) / 1.3), x = mix(a[0], b[0], k), y = mix(a[1], b[1], k); if (t < 2.3) { S.w = []; S.pen = t > .6 ? { a: 1, x, y } : null; point(x, y, t > .5); } else if (t < 3.4) { S.pen = null; S.w = [[1, 4]]; hand.hide(); } else if (t < 4.6) { const m = cable([1, 4])[12]; point(...m, t > 4.1); if (t > 4.3) S.w = []; } else demo.t = 0; }, // 스위치를 건너뛴 전선이라 답이 아니다
     move(t) { const A = level.at[1], B = [A[0] + 130, A[1] - 150], k = ease((t - .8) / 1.3), x = mix(A[0], B[0], k), y = mix(A[1], B[1], k); S.w = [[1, 4], [3, 4]]; S.at[1] = [x, y]; point(x, y - 30, t > .6 && t < 2.3); if (t > 3.6) { S.at[1] = [...A]; demo.t = 0; } },
+    fork(t) { S.w = []; S.live = { k: 0, t: 0, run: null }; S.forkOn = (t % 2.4) > 1.2; },
+    rob(t) { S.live = { k: 1, t: t % 2.6, run: null }; },
     stop(t, dt) { S.acc += dt; while (S.acc > 1 / 60) { S.acc -= 1 / 60; S.n.step(); } S.n.e = level.energy; if (t > 3.2) { reset(); phase = 'intro'; demo.t = 0; } },
     tap(t, dt) { const [x, y] = mid(1); if (hit(t, dt, 1.4) || hit(t, dt, 3.6)) { S.n.on[1] = !S.n.on[1]; tone(S.n.on[1] ? 620 : 380, 0, .1); } point(x, y - 80, t > 1.3 && t < 1.7 || t > 3.5 && t < 3.9); if (t > 5) { reset(); phase = 'intro'; demo.t = 0; } },
     doll(t, dt) { if (t === 0) { S.n.on.fill(false); S.n.on[1] = S.n.on[2] = S.n.on[3] = true; S.n.k = 1; S.n.u = .3; } S.acc += dt * 1.5; while (S.acc > 1 / 60) { S.acc -= 1 / 60; S.n.step(); } S.n.e = level.energy; if (S.n.k >= 6) { reset(); phase = 'intro'; demo.t = -dt; } },
@@ -275,7 +284,7 @@ export async function mount(root, ctx) {
   let closeHelp = () => { card?.remove(); card = null; };
   function showHelp() {
     closeHelp(); const M = marks(level), sky = { village: img['bg-village'].src, room: img['bg-room'].src }, l = level, a = el('div', 'aim'), again = el('button', 'again', '처음 장면 다시 보기'); card = helpCard(box, { ...help(img, sky)[l.id], onClose: () => { card = null; } }); card.querySelector('label').remove(); card.querySelector('button').textContent = '닫기';
-    a.innerHTML = `<p><b>목표</b>${l.aim}</p><div>${[0, 1, 2].map(i => `<span><i>${'★'.repeat(i + 1)}</i>${!i ? level.kind === 'cond' ? '세 번째부터' : '성공' : { cond: ['', '두 번째 확인에', '첫 번째 확인에'][i], night: `전지 ${M[i]}칸 남기기`, herd: `${l.limit - M[i]}번 안에`, box: i === 2 ? '한 번도 안 틀리기' : '한 번만 틀리기' }[l.kind]}</span>`).join('')}</div>`; card.firstChild.prepend(a); card.querySelector('.help-foot').prepend(again); again.onclick = e => { e.stopPropagation(); startTale(); };
+    a.innerHTML = `<p><b>목표</b>${spell(l.aim)}</p><div>${[0, 1, 2].map(i => `<span><i>${'★'.repeat(i + 1)}</i>${!i ? level.kind === 'cond' ? '세 번째부터' : '성공' : { cond: ['', '두 번째 확인에', '첫 번째 확인에'][i], night: `전지 ${M[i]}칸 남기기`, herd: `${l.limit - M[i]}번 안에`, box: i === 2 ? '한 번도 안 틀리기' : '한 번만 틀리기' }[l.kind]}</span>`).join('')}</div>`; card.firstChild.prepend(a); card.querySelector('.help-foot').prepend(again); again.onclick = e => { e.stopPropagation(); startTale(); };
   }
   ask.onclick = () => { if (!map && !end && !tale && phase === 'play') showHelp(); };
   undo.onclick = () => { if (phase !== 'play' || !S.hist.length) return; restore(S.hist.pop()); keepWire(); tone(300, 0, .1); };
