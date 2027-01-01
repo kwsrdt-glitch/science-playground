@@ -230,7 +230,7 @@ export async function mount(root, ctx) {
     // 새로고침해도 두던 것이 그대로 이어진다. 밤길은 걷던 중에 벗어났으면 한 번 도전한 것으로 센다
     const r = ctx.store.get('run-' + l.id, null);
     try { if (l.kind === 'wire' && r) { if (!r.b || !r.b.every((q, i) => G.fits(l, r.b, i, q))) throw 0; restore({ b: r.b, w: r.w.slice(0, l.wires) }); } if (l.kind === 'herd' && r) { for (const k of r) pushKeyQuiet(k); S.p = [...r]; if (S.h.r === l.cage || S.h.n >= l.limit) throw 0; } if (l.kind === 'box' && r) Object.assign(S, { found: r.found, wrong: r.wrong, log: r.log }); if (l.kind === 'night' && r) { ctx.store.set('run-' + l.id, null); record('quit', 0, '하던 중에 화면을 벗어남'); } } catch { reset(); }
-    fit(); if (!ctx.store.get('intro-' + l.id, 0)) startTale();
+    fit(); if (!ctx.store.get('intro-' + (l.tale || '') + l.id, 0)) startTale();
   }
   const pushKeyQuiet = k => { S.h = G.press(level, S.h, k); S.from = S.h.r; };
 
@@ -238,7 +238,7 @@ export async function mount(root, ctx) {
   let held = null;
   function startTale() {
     closeHelp(); closeTips(); held = { S, phase, clock }; box.classList.add('telling'); const scenes = STORY[level.id].map(s => s.show === 'order' ? { ...s, text: `달아날 때는 <b>위, ${flip > 0 ? '오른쪽, 아래, 왼쪽' : '왼쪽, 아래, 오른쪽'}</b> 차례로 살펴요` } : s);
-    tale = storyCard(box, { scenes, onStep(k) { const s = scenes[k]; reset(); demo = { ...s, t: 0, n: 0 }; phase = 'intro'; hand.hide(); box.classList.toggle('showgo', !!s.go); bar.b.classList.toggle('glow', s.show === 'goal'); DEMO[s.show]?.(0, 0); fit(); }, onEnd() { const h = held; stopTale(); ctx.store.set('intro-' + level.id, 1); S = h.S; phase = h.phase; clock = h.clock; fit(); } }); fit();
+    tale = storyCard(box, { scenes, onStep(k) { const s = scenes[k]; reset(); demo = { ...s, t: 0, n: 0 }; phase = 'intro'; hand.hide(); box.classList.toggle('showgo', !!s.go); bar.b.classList.toggle('glow', s.show === 'goal'); DEMO[s.show]?.(0, 0); fit(); }, onEnd() { const h = held; stopTale(); ctx.store.set('intro-' + (level.tale || '') + level.id, 1); S = h.S; phase = h.phase; clock = h.clock; fit(); } }); fit();
   }
   function stopTale() { tale?.close(); tale = null; demo = null; held = null; hand.hide(); box.classList.remove('telling', 'showgo'); bar.b.classList.remove('glow'); }
   const point = (x, y, down) => hand.at(...px(x, y), down), hit = (t, dt, a) => t >= a && t - dt < a;

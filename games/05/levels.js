@@ -4,7 +4,7 @@
 export const TITLES = ['둘 다 밝게', '밤길 배웅', '심술쟁이 몰기', '상자 속 비밀'];
 export const CUT = [0, 3, 8, 16];
 export const LEVELS = [
-  { no: 1, id: 'c-both', kind: 'wire', bg: 'village', W: 11, H: 7, battery: { ends: [[4, 6], [6, 6]] }, at: [[1, 3], [7, 3]], wires: 36, three: 28, two: 20, aim: '두 집을 모두 밝게 켜기', unit: '남은 전선',
+  { no: 1, id: 'c-both', tale: 2, /* 시작 장면이 바뀌면 올려서 다시 보여 준다 */ kind: 'wire', bg: 'village', W: 11, H: 7, battery: { ends: [[4, 6], [6, 6]] }, at: [[1, 3], [7, 3]], wires: 36, three: 28, two: 20, aim: '두 집을 모두 밝게 켜기', unit: '남은 전선',
     hints: ['한 전구를 거치지 않고도 다른 전구에 닿는 길이 있어야 해요', '두 전구를 위아래로 나란히 놓아 보세요', '흐린 선을 따라 이어 보세요'], third: '본보기 모양', problem: '전지 하나로 두 집의 전구를 모두 밝게 켜야 하는 상황', about: '직렬과 병렬 연결의 밝기 차이', way: '전구마다 따로 갈래를 만들어 병렬로 연결' },
   { no: 2, id: 'c-night', kind: 'night', bg: 'village', rooms: 10, path: [0, 1, 2, 3, 2, 1, 2, 3, 4, 5, 6, 7, 8, 9], pace: [1.25, 1], slow: 8, energy: 40, cells: 20, three: .4, two: .2, aim: '전지가 다 닳기 전에 몬스터를 잠자리까지 보내기', unit: '남은 전지',
     hints: ['불은 몬스터가 있는 방과 다음 방, 두 곳이면 충분해요', '방에 적힌 번호가 지나가는 순서예요', '꺼도 되는 방은 빨간 테두리로 알려 줘요'], third: '꺼도 되는 방', problem: '전지 하나로 어두운 방 열 개를 지나가게 해야 하는 상황', about: '방마다 따로 켜고 끄는 병렬 연결과 전기 아껴 쓰기', way: '지금 방과 다음 방만 켜고 지나온 방은 끔' },
