@@ -62,8 +62,9 @@ export async function mount(root, ctx) {
   const aimText = () => { const n = people(), p = level.pass; return level.kind === 'find' ? '세 번 안에 첫 환자 찾기' : level.mode === 'laugh' ? `${n}마리 가운데 ${p}마리 이상 웃기기` : level.mode === 'river' ? `${n}마리 가운데 ${p}마리 이상 깨끗한 물 마시게 하기` : level.baby ? `아기 ${level.baby.length}마리를 꼭 지키고, 모두 ${p}마리 이상 지키기` : `건강한 몬스터 ${n}마리 가운데 ${p}마리 이상 지키기`; };
   const starText = () => [level.pass, level.two ?? level.best - 1, level.best].map((v, i) => `<span><i>${'★'.repeat(i + 1)}</i>${level.kind === 'find' ? `${3 - i}번 만에` : v + '마리'}</span>`).join('');
   const help = scenes(img), ask = el('button', 'ico q', '?'); ask.setAttribute('aria-label', '설명 다시 보기');
-  const closeHelp = () => { card?.remove(); card = null; };
-  const showHelp = () => { closeHelp(); card = helpCard(box, { ...help[level.no](), onClose: () => { card = null; } }); card.querySelector('label').remove(); card.querySelector('button').textContent = '닫기'; const a = el('div', 'aim'), again = el('button', 'again', '처음 장면 다시 보기'); a.innerHTML = `<p><b>목표</b>${aimText()}</p><div>${starText()}</div>`; card.firstChild.prepend(a); card.querySelector('.help-foot').prepend(again); again.onclick = e => { e.stopPropagation(); startStory(); }; };
+  let calm = 0; // 창을 닫느라 이어서 두드린 것이 그 아래 집을 누르지 않게 잠깐 쉰다
+  const closeHelp = () => { if (card) calm = performance.now() + 400; card?.remove(); card = null; };
+  const showHelp = () => { closeHelp(); card = helpCard(box, { ...help[level.no](), onClose: () => { card = null; calm = performance.now() + 400; } }); card.querySelector('label').remove(); card.querySelector('button').textContent = '닫기'; const a = el('div', 'aim'), again = el('button', 'again', '처음 장면 다시 보기'); a.innerHTML = `<p><b>목표</b>${aimText()}</p><div>${starText()}</div>`; card.firstChild.prepend(a); card.querySelector('.help-foot').prepend(again); again.onclick = e => { e.stopPropagation(); startStory(); }; };
   ask.onclick = () => { if (!map && !end && !busy()) showHelp(); };
 
   // 아래: 남은 도구, 건강한 수와 목표, 되돌리기, 처음부터
@@ -134,7 +135,7 @@ export async function mount(root, ctx) {
     const p = 'run goal all how go'.includes(f) ? null : spotOf(f); look(p, 1.75);
     if (f === 'run' && level.kind === 'plan') { const r = G.plan(level, level.mode === 'laugh' ? [0] : []); story.waves = r.waves; s = { I: r.from, t: 0 }; if (level.mode === 'early') drop[r.from.indexOf(SICK)] = 0; } bar();
   }
-  function endStory() { const old = story; story = null; storyBox.hidden = true; box.classList.remove('telling', 'showgo'); faces.box.classList.remove('glow'); ctx.store.set('intro2-' + level.id, 1); enter(level); clock = old.clock; P = old.P; bar(); hand = level.kind === 'plaza' ? null : 0; } // 두던 중에 다시 봐도 둔 수는 그대로 남는다
+  function endStory() { const old = story; story = null; storyBox.hidden = true; box.classList.remove('telling', 'showgo'); faces.box.classList.remove('glow'); ctx.store.set('intro2-' + level.id, 1); enter(level); clock = old.clock; P = old.P; bar(); calm = performance.now() + 400; hand = level.kind === 'plaza' ? null : 0; } // 두던 중에 다시 봐도 둔 수는 그대로 남는다
   onward.onclick = () => story && nextStory(); before.onclick = () => story?.k > 0 && nextStory(-1); jump.onclick = () => story && endStory();
   function tell(dt) { // 아무것도 안 했을 때를 빠르게 보여 준다
     story.t += dt; const l = level, f = story.f, sickSound = n => { if (n) tone(240, 0, .16, 'sawtooth', .07, 120); };
@@ -185,7 +186,7 @@ export async function mount(root, ctx) {
   function verdict(n) { // 결과가 정해지는 순간 바로 기록해서, 끝 장면에서 새로고침해도 없던 일이 되지 않는다
     const st = G.stars(level, n), all = level.at ? level.at.length - (level.mode === 'river' ? 6 : 0) : level.mon ? level.mon.length + (level.guests?.length || 0) : G.sit(level).filter(v => v !== null).length, sh = level.kind === 'find' ? (st ? `${4 - n}번 만에 첫 환자를 찾음` : '세 번 안에 첫 환자를 못 찾음') : `${all}마리 가운데 ${n}마리를 ${level.mode === 'laugh' ? '웃김' : '지킴'}`; ctx.store.set('run-' + level.id, null); record(st ? 'win' : 'fail', st, sh); party = { n, st, t: 0 };
   }
-  undo.onclick = () => { if (busy() || end || card) return; if (level.kind === 'vac') { if (!hist.length || spent) return; s = hist.pop().s; spent = 1; say('되돌리기는 한 판에 한 번이에요'); } else { const m = tried.pop(); if (!m) return; seats = G.shift(seats, [m[1], m[0]]); } keep(); bar(); tone(300, 0, .08); };
+  undo.onclick = () => { if (busy() || end || card) return; press = held = null; /* 잡은 채 되돌리면 빈자리를 옮긴 것으로 세지 않게 */ if (level.kind === 'vac') { if (!hist.length || spent) return; s = hist.pop().s; spent = 1; say('되돌리기는 한 판에 한 번이에요'); } else { const m = tried.pop(); if (!m) return; seats = G.shift(seats, [m[1], m[0]]); } keep(); bar(); tone(300, 0, .08); };
   redo.onclick = () => { if (busy() || end || card) return; if (level.kind === 'vac' && hist.length) record('quit', 0, '중간에 처음부터 다시 함'); ctx.store.set('run-' + level.id, null); reset(); say(''); tone(200, 0, .15); };
   go.onclick = () => { if (story?.f === 'go') return nextStory(); if (busy() || end || card) return;
     if (level.kind === 'find') return guess(); if (level.kind === 'plan') return launch();
@@ -229,8 +230,8 @@ export async function mount(root, ctx) {
 
   // 손가락
   const seatAt = (x, y) => { let b = -1, m = 84; for (let i = 0; i < level.w * level.h; i++) { const [a, c] = spot(i), d = Math.hypot(a - x, (c - 46 - y) * 1.2); if (d < m) { m = d; b = i; } } return b; };
-  const move = (a, b) => { if (tried.length >= level.swaps) return say('두 번 다 옮겼어요. 되돌리거나 시작을 누르세요'); seats = G.shift(seats, [a, b]); tried.push([a, b]); keep(); bar(); drop[b] = null; say(''); tone(420, 0, .1, 'triangle', .2, 300); };
-  cv.onpointerdown = e => { if (map || end || card) return; e.preventDefault(); const [x, y] = at(e); if (story) return; if (phase === 'party') { if (party.t > .5) party.t = 9; return; }
+  const move = (a, b) => { if (a != null && seats[a] == null) return; if (tried.length >= level.swaps) return say('두 번 다 옮겼어요. 되돌리거나 시작을 누르세요'); seats = G.shift(seats, [a, b]); tried.push([a, b]); keep(); bar(); drop[b] = null; say(''); tone(420, 0, .1, 'triangle', .2, 300); };
+  cv.onpointerdown = e => { if (map || end || card || performance.now() < calm) return; e.preventDefault(); const [x, y] = at(e); if (story) return; if (phase === 'party') { if (party.t > .5) party.t = 9; return; }
     if (isTown()) { if (busy()) return; let b = -1, m = (level.fence ? 74 : 92) * (level.pud ? .9 : level.size); const spots = level.pud || (level.fence ? level.roads.map((_, k) => mid(k)) : level.at); spots.forEach(([a, c], i) => { const d = Math.hypot(a - x, c - (level.pud || level.fence ? 0 : 36 * level.size) - y); if (d < m) { m = d; b = i; } }); if (b < 0) return;
       if (level.kind === 'plan') toggle(b); else if (level.kind === 'find') { pickd = pickd === b ? -1 : b; tone(520, 0, .1); say(''); bar(); } else if (!level.pud || !s.F[b]) act(b); return; }
     if (press) return; try { cv.setPointerCapture(e.pointerId); } catch {}
