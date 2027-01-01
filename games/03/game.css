@@ -21,7 +21,7 @@
 .g3 .tray .tool { border-radius: 50%; width: 58px; height: 58px; }
 .g3 .tray .tool img { width: 54px; }
 .g3 .tray .tool.on { background: #fff; }
-.g3 .go { position: absolute; right: 20px; bottom: max(10px, env(safe-area-inset-bottom)); width: clamp(84px, 11vw, 134px); padding: 0; background: none; transition: opacity .2s; }
+.g3 .go { position: absolute; right: 20px; bottom: max(10px, env(safe-area-inset-bottom)); width: clamp(72px, 8vw, 112px); padding: 0; background: none; transition: opacity .2s; }
 .g3 .go img { display: block; width: 100%; pointer-events: none; }
 .g3 .go:active { transform: translateY(3px); }
 .g3.shake .tray, .g3.shake .go { opacity: 0; pointer-events: none; }

@@ -5,8 +5,8 @@ import { scenes } from './help.js';
 import { HINTS, CUT } from './hints.js';
 
 const here = p => new URL(p, import.meta.url).href;
-const NAMES = ['bar', 'bar2', 'steel', 'rope', 'rope2', 'deck', 'joint', 'stone', 'soil', 'rock', 'wave', 'splash', 'bus', 'truck', 'cargo', 'tank', 'sit', 'worry', 'scared', 'cheer', 'sad', 'fat', 'walk', 'bike', 'engine', 'wagon', 'sail', 'jump', 'crate', 'weight', 'ball', 'snow', 'room', 'sleep', 'dizzy', 'move', 'erase', 'sky0', 'sky1', 'sky2', 'sky3'];
-const POINTS = [0, 16, 26, 40], LINE = [.14, .15, .14, .14], KIND = { road: 'deck', wood: 'bar', steel: 'steel', rope: 'rope', ball: 'weight' }, TITLE = { road: '길', wood: '나무', steel: '쇠', rope: '줄', ball: '쇠공' }, THICK = { wood: .17, steel: .19, rope: .11, road: .2 };
+const NAMES = ['bar', 'bar2', 'steel', 'rope', 'rope2', 'deck', 'joint', 'stone', 'soilwall', 'rockwall', 'wave', 'splash', 'bus', 'truck', 'cargo', 'tank', 'sit', 'worry', 'scared', 'cheer', 'sad', 'fat', 'walk', 'bike', 'engine', 'wagon', 'sail', 'jump', 'crate', 'weight', 'ball', 'snow', 'room', 'sleep', 'dizzy', 'move', 'erase', 'sky0', 'sky1', 'sky2', 'sky3'];
+const POINTS = [0, 16, 26, 40], LINE = [.19, .19, .19, .19], KIND = { road: 'deck', wood: 'bar', steel: 'steel', rope: 'rope', ball: 'weight' }, TITLE = { road: '길', wood: '나무', steel: '쇠', rope: '줄', ball: '쇠공' }, THICK = { wood: .17, steel: .19, rope: .11, road: .2 };
 const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z';
 const NO = { short: '너무 짧아요', land: '땅속에는 놓을 수 없어요', clear: '배가 지나갈 자리예요', high: '더 높이는 놓을 수 없어요', twin: '이미 막대가 있는 자리예요', money: '예산이 모자라요. 지우개로 덜어 내세요' };
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
@@ -72,27 +72,29 @@ export async function mount(root, ctx) {
   go.onclick = () => begin();
   box.append(cv, el('div', 'top', back, speaker, ask, bulb), hud, hint, why, tray, go); root.append(box);
 
-  // 저사양 태블릿을 위해 픽셀 수는 1.5배까지만
+  // 저사양 태블릿을 위해 그리는 점은 400만 개까지만
   let ratio = 1, vw = 1, vh = 1, S = 100, X0 = 0, Y0 = 0, scene = null;
   const X = x => X0 + flip * x * S, Y = y => Y0 - y * S, P = (x, y) => [X(x), Y(y)];
-  const fit = () => { vw = box.clientWidth || 1; vh = box.clientHeight || 1; ratio = Math.min(devicePixelRatio || 1, 1.5); cv.width = vw * ratio; cv.height = vh * ratio;
+  const fit = () => { vw = box.clientWidth || 1; vh = box.clientHeight || 1; ratio = Math.min(devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(4e6 / (vw * vh)))); cv.width = vw * ratio; cv.height = vh * ratio; g.imageSmoothingQuality = 'high';
     const [a, b, c, d] = level.view, top = Math.max(50, vh * .1); const T = vh < 500 ? 66 : 84, lo = Math.min(0, ...level.anchors.map(p => p[1])); /* 땅에 붙이는 자리는 아래 단추에 가리지 않게 */ S = Math.min(vw / (c - a), (vh - top) / (d - b), (vh - top - T) / (d - lo)); X0 = vw / 2 - flip * (a + c) / 2 * S; Y0 = top + d * S + Math.max(0, (vh - top - (d - b) * S) * .35); Y0 = Math.min(Y0, vh - T + lo * S); paint(); };
   addEventListener('resize', fit);
 
   // 움직이지 않는 배경(하늘, 절벽, 물)은 한 번만 그려 둔다
   function paint() {
-    scene = el('canvas'); scene.width = cv.width; scene.height = cv.height; const q = scene.getContext('2d'); q.scale(ratio, ratio);
+    scene = el('canvas'); scene.width = cv.width; scene.height = cv.height; const q = scene.getContext('2d'); q.scale(ratio, ratio); q.imageSmoothingQuality = 'high';
     const im = img['sky' + level.z]; if (level.art) { const k = Math.max(vw / im.width, vh / (im.height * (1 - LINE[level.z] - .03))); q.drawImage(im, (vw - im.width * k) / 2, vh - im.height * (1 - LINE[level.z] - .03) * k, im.width * k, im.height * k); }
     else { const Y0 = Y(level.floor), k = Math.max(vw / im.width, (Y0 + S * .12) / (im.height * (1 - LINE[level.z])), (vh - Y0) / (im.height * LINE[level.z])); q.drawImage(im, (vw - im.width * k) / 2, Y0 + S * .12 - im.height * (1 - LINE[level.z]) * k, im.width * k, im.height * k); }
-    if (level.pole) { const [x, y] = level.pole, t = img.rock, w = S * .5, h = Y(level.floor) - Y(y); q.save(); q.beginPath(); q.roundRect(X(x) - w / 2, Y(y) + S * .08, w, h, [S * .16, S * .16, 0, 0]); q.clip(); for (let v = Y(y), i = 0; v < Y(y) + h; v += w * .9, i++) q.drawImage(t, 30 + i * 9, 78, 100, 90, X(x) - w / 2, v, w, w * .9 + .7); q.restore(); }
+    if (level.pole) { const [x, y] = level.pole, t = img.rockwall, w = S * .5, h = Y(level.floor) - Y(y); q.save(); q.beginPath(); q.roundRect(X(x) - w / 2, Y(y) + S * .08, w, h, [S * .16, S * .16, 0, 0]); q.clip(); q.drawImage(t, 300, 130, 150, 150 * h / w, X(x) - w / 2, Y(y), w, h); q.restore(); }
     if (!level.art) { if (!level.pole) for (const a of level.anchors) q.drawImage(img.stone, X(a[0]) - S * .27, Y(a[1]) - S * .07, S * .54, S * .54 * img.stone.height / img.stone.width); return; }
-    const t = img[level.art], k = S * 2.5 / t.width, E = 183; // 그림에서 절벽 옆면의 자리
-    const cliff = (face, topY, dir) => { q.save(); q.translate(face, topY); q.scale(dir, 1); const wide = dir > 0 ? face : vw - face, tall = vh - topY;
-      for (let x = 0, i = 0; x < wide; i++) { const sx = 12, sw = i ? 150 : t.width - 12, dw = sw * k, px = i ? x + dw : (E - 12) * k; for (let y = -30 * k, j = 0; y < tall; j++) { const sy = j ? 78 : 0, sh = j ? 104 : 182; q.save(); q.translate(-px, y); const fx = i % 2, fy = j % 2; if (fx) { q.translate(dw, 0); q.scale(-1, 1); } if (fy) { q.translate(0, sh * k); q.scale(1, -1); } q.drawImage(t, sx, sy, sw, sh, -.7, -.7, dw + 1.4, sh * k + 1.4); q.restore(); y += sh * k; } x += i ? dw : (E - 12) * k; }
+    // 절벽은 넓은 벽 그림 한 장이다(E 옆면 자리, G 풀 윗면 자리). 벽보다 넓거나 깊으면 되접어 잇는다
+    const t = img[level.art + 'wall'], k = S / 168, E = 1472, G = 64, IN = 1390, LOW = 130;
+    const wall = (x, y, sw, tall) => { const draw = (sy, sh, dy, up) => { q.save(); q.translate(x, dy); if (up) { q.translate(0, sh * k); q.scale(1, -1); } q.drawImage(t, 0, sy, sw, sh, 0, 0, sw * k + .7, sh * k + .7); q.restore(); }; draw(0, t.height, y); for (let v = y + t.height * k - .7, j = 1; v < tall; v += (t.height - LOW) * k - .7, j++) draw(LOW, t.height - LOW, v, j % 2); };
+    const cliff = (face, topY, dir) => { q.save(); q.translate(face, topY); q.scale(dir, 1); const wide = dir > 0 ? face : vw - face, tall = vh - topY; wall(-E * k, -G * k, t.width, tall);
+      for (let x = -E * k, i = 1; x > -wide; x -= IN * k, i++) { q.save(); q.translate(x + .7, 0); if (i % 2) q.scale(-1, 1); wall(i % 2 ? 0 : -IN * k, -G * k, IN, tall); q.restore(); }
       q.restore(); };
     const clip = (a, b, f) => { q.save(); q.beginPath(); q.rect(Math.min(X(a), X(b)), 0, Math.abs(X(b) - X(a)), vh); q.clip(); f(); q.restore(); }, bed = level.land.find(l => l[0] === level.x0 && l[2] === level.x1);
-    if (bed) { const w = S * 1.1, h = S * 1.25; clip(level.x0, level.x1, () => { for (let x = 0, i = 0; x < level.x1 - level.x0 + 1; x += 1.1, i++) { q.save(); q.translate(flip > 0 ? X(level.x0 + x) : X(level.x0 + x) - w, Y(bed[3]) - S * .1); if (i % 2) { q.translate(w, 0); q.scale(-1, 1); } q.drawImage(t, 12, 0, 150, 171, -.5, 0, w + 1, h); q.translate(0, h * 2 - 1); q.scale(1, -1); q.drawImage(t, 12, 67, 150, 104, -.5, h * .39, w + 1, h * .61); q.restore(); } }); }
-    for (const [a, b, y] of level.isle || []) { const m = (a + b) / 2; clip(m, b + .3, () => cliff(X(b), Y(y) - S * .1, flip)); clip(a - .3, m, () => cliff(X(a), Y(y) - S * .1, -flip)); }
+    if (bed) clip(level.x0, level.x1, () => { const l = Math.min(X(level.x0), X(level.x1)), top = Y(bed[3]) - S * .1; for (let x = l, i = 0; x < l + (level.x1 - level.x0) * S; x += IN * k - .7, i++) { q.save(); q.translate(i % 2 ? x + IN * k : x, top); if (i % 2) q.scale(-1, 1); wall(0, -20 * k, IN, vh - top); q.restore(); } });
+    for (const [a, b, y] of level.isle || []) { const m = (a + b) / 2, thin = b - a < .8; q.save(); if (thin) { q.beginPath(); q.rect(0, Y(y) - S * .29, vw, vh); q.clip(); } clip(m - .01, b + .3, () => cliff(X(b), Y(y) - S * .1, flip)); clip(a - .3, m + .01, () => cliff(X(a), Y(y) - S * .1, -flip)); q.restore(); } // 가는 기둥은 잘린 풀끝이 남지 않게
     const h = level.land[0][3], up = y => y > 0 ? 0 : S * .1; cliff(X(0), Y(h) - up(h), flip); if (level.land[1] && level.x1) { const y = level.land[1][3]; cliff(X(level.x1), Y(y) - up(y), -flip); }
     if (level.cave != null) { const y = level.cave < 0 ? level.cave : 0, both = level.cave !== 1, tall = y ? .85 : 1.15; for (const [a, d] of both ? [[0, -1], [level.x1, 1]] : [[0, -1]]) { const w = 2.1, l = Math.min(X(a + d * w), X(a - d * .02)), c = flip * d < 0 ? [S * .42, 0, 0, 0] : [0, S * .42, 0, 0]; q.fillStyle = '#3b3f4a'; q.beginPath(); q.roundRect(l, Y(y + tall), (w + .02) * S, (tall + .05) * S, c); q.fill(); q.fillStyle = '#6b6f78'; q.fillRect(l, Y(y) - S * .1, (w + .02) * S, S * .2); } }
   }
@@ -236,7 +238,7 @@ export async function mount(root, ctx) {
   function tag2(t, x, y, c) { g.save(); g.font = "700 17px 'Gowun Dodum', system-ui"; g.fillStyle = c; g.beginPath(); g.roundRect(x - 76, y - 18, 152, 36, 18); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y + 1); g.restore(); }
   function stamp(n, x, y, w, a = 0, alpha = 1, dir = 1) { const i = img[n], h = w * i.height / i.width; g.save(); g.globalAlpha *= alpha; g.translate(x, y); g.rotate(a); if (dir < 0) g.scale(-1, 1); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); }
   // 막대: 양 끝은 그대로 두고 가운데만 늘인다(줄은 무늬를 되풀이). 힘을 많이 받으면 붉어진다
-  const ART = { wood: ['bar', 20], steel: ['steel', 30], road: ['deck', 12], rope: ['rope', 50] }, hot = new Map();
+  const ART = { wood: ['bar', 60], steel: ['steel', 62], road: ['deck', 24], rope: ['rope', 100] }, hot = new Map();
   const tint = (name, k) => { const id = name + k; if (!hot.has(id)) { const i = img[name], c = el('canvas'); c.width = i.width; c.height = i.height; const q = c.getContext('2d'); q.drawImage(i, 0, 0); if (k) { q.globalCompositeOperation = 'source-atop'; q.fillStyle = k < 0 ? 'rgba(220,40,30,.55)' : `rgba(226,52,36,${k * .085})`; if (k >= 20) q.fillStyle = k >= 40 ? `rgba(226,52,36,${.45 + (k - 40) * .04})` : `rgba(38,104,226,${.45 + (k - 20) * .04})`; q.fillRect(0, 0, c.width, c.height); } hot.set(id, c); } return hot.get(id); };
   function beam(type, a, b, heat = 0, alpha = 1, bad = 0, show = 0) { const [n, e] = ART[type], im = tint(n, show || (bad ? -1 : Math.round(clamp((heat - .4) / .55, 0, 1) * 8))), l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = S * THICK[type], k = t / im.height, w = e * k, over = type === 'wood' || type === 'steel' ? t * .35 : 0, L = l + over * 2;
     g.save(); g.globalAlpha *= alpha; g.translate(a[0], a[1]); let r = Math.atan2(b[1] - a[1], b[0] - a[0]); g.rotate(r); if (Math.cos(r) < 0) { g.translate(l, 0); g.rotate(Math.PI); } g.translate(-over, -t / 2);
@@ -257,7 +259,7 @@ export async function mount(root, ctx) {
     const pos = (x, y) => { const s = q || ps, i = s ? s.id[key(x, y)] : null, n = i != null && s.N[i]; return q && n ? P(n.x, n.y) : n ? P(n.x, n.y + (n.fix ? 0 : wob)) : P(x, y); };
     // 배와 물. 짓는 동안 비워 둘 자리를 보여 준다
     if (level.sea != null) { const sea = Y(level.sea); if (level.ship) { const [n, sw] = level.ship, c = level.clear[0], mid = (Math.max(c[0], 0) + Math.min(c[2], level.x1)) / 2, w = S * sw, h = w * img[n].height / img[n].width, room = Math.max(0, (Math.min(c[2], level.x1) - Math.max(c[0], 0) - sw) / 2 - .1), bx = q ? mid + Math.sin(Math.min(1, sim.t / 9) * Math.PI * 2) * room : mid; stamp(n, X(bx), sea - h / 2 + S * .16 + Math.sin(T * 1.6) * 2, w, Math.sin(T * 1.1) * .008, 1, flip); }
-      const a = Math.min(X(0), X(level.x1)), W = level.x1 * S; g.save(); g.beginPath(); g.rect(a, 0, W, vh); g.clip(); const tw = S * 1.5, th = tw * img.wave.height / img.wave.width, off = Math.sin(T * .5) * S * .2; g.fillStyle = '#5ba6cb'; g.fillRect(a, sea + th * .6, W, vh); for (let x = a - tw * 2 + off, i = 0; x < a + W + tw; x += tw, i++) { g.save(); g.translate(x + tw / 2, sea); if (i % 2) g.scale(-1, 1); g.drawImage(img.wave, -tw / 2 - .5, -th * .12, tw + 1, th); g.restore(); } g.restore(); }
+      const a = Math.min(X(0), X(level.x1)), W = level.x1 * S; g.save(); g.beginPath(); g.rect(a, 0, W, vh); g.clip(); const tw = S * 1.5, th = tw * img.wave.height / img.wave.width, off = Math.sin(T * .5) * S * .2; g.fillStyle = '#558fc0'; g.fillRect(a, sea + th * .6, W, vh); for (let x = a - tw * 2 + off, i = 0; x < a + W + tw; x += tw, i++) { g.save(); g.translate(x + tw / 2, sea); if (i % 2) g.scale(-1, 1); g.drawImage(img.wave, -tw / 2 - .5, -th * .12, tw + 1, th); g.restore(); } g.restore(); }
     if (level.camp) [1.35, 2.5, 3.6].forEach((x, i) => { const n = q && sim.fail ? 'scared' : q && sim.pass ? 'cheer' : ['sleep', 'sit', 'sleep'][i], w = S * (n === 'sleep' ? .85 : .6), h = w * img[n].height / img[n].width; stamp(n, X(x), Y(0) - h / 2 + 2, w, 0, 1, flip); });
     if (level.clear && !q) for (const [a, lo, c, d] of level.clear) { const L = Math.max(a, level.x0 ?? -99), R = Math.min(c, level.x1 ?? level.view[2]), B = lo > -9 ? Y(lo) : Y(level.sea ?? level.floor), top = Y(Math.min(d, level.view[3])), l = Math.min(X(L), X(R)), w = (R - L) * S; g.setLineDash([9, 8]); g.strokeStyle = press?.from ? '#3a5375' : '#3a537588'; g.lineWidth = 2.5; g.fillStyle = press?.from ? '#3a537518' : '#3a53750c'; g.beginPath(); g.rect(l, top, w, B - top); g.fill(); g.stroke(); g.setLineDash([]); }
     if (level.bin) { const w = S * 1.15, h = w; g.globalAlpha = 1; stamp('room', X(9.45), Y(-1) - h / 2 + S * .1, w); }
