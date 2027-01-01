@@ -65,3 +65,4 @@
 }
 body:has(.g5 .help) #fs { display: none; }
 .g5 .map .cards .sp { background: #ffe9a8; color: #7a5200 !important; border-radius: 8px; padding: 1px 10px; }
+.g5 .map .cards b { font-size: clamp(24px, 2.6vw, 40px); line-height: 1.1; }

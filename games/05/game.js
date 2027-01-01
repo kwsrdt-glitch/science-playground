@@ -1,4 +1,4 @@
-import { LEVELS, TITLES, CUT } from './levels.js';
+import { LEVELS, CUT } from './levels.js';
 import * as G from './rules.js';
 import { STORY } from './story.js';
 import { help } from './help.js';
@@ -248,7 +248,7 @@ export async function mount(root, ctx) {
     if (st) { const my = end; let k = 0; const step = () => { if (end !== my || dead) return; k = Math.min(left, k + Math.max(.34, left / 24)); m.draw(L, k); tone(440 + k * 14, 0, .06, 'triangle', .08); if (k < left) setTimeout(step, 50); }; m.draw(L, 0); setTimeout(step, 350); }
   }
   function enter(l = level) {
-    stopTale(); level = l; flip = l.kind === 'box' ? 1 : side; map?.remove(); map = null; end?.remove(); end = null; clock = 0; touched = false; seen = hintsOf(l.id); closeTips(); back.replaceChildren(`${l.no}단계`, el('span', '', ' ' + TITLES[l.no - 1])); ask.hidden = lamp.hidden = false; say(''); reset();
+    stopTale(); level = l; flip = l.kind === 'box' ? 1 : side; map?.remove(); map = null; end?.remove(); end = null; clock = 0; touched = false; seen = hintsOf(l.id); closeTips(); back.replaceChildren(`${l.no}단계`); ask.hidden = lamp.hidden = false; say(''); reset();
     // 새로고침해도 두던 것이 그대로 이어진다. 밤길은 걷던 중에 벗어났으면 한 번 도전한 것으로 센다
     const r = ctx.store.get('run-' + l.id, null);
     try { if (l.kind === 'cond' && r) { restore({ w: r.w.filter(([a, b]) => a < b && b < S.c.n), at: r.at.length === S.at.length ? r.at : S.at }); } // 확인 횟수는 잇지 않는다. 다시 들어오면 별 세 개부터 새로 시작(2027-01-01 선생님 결정)
@@ -260,7 +260,7 @@ export async function mount(root, ctx) {
   /* 시작 장면 */
   let held = null;
   function startTale() {
-    closeHelp(); closeTips(); held = { S, phase, clock }; box.classList.add('telling'); const scenes = STORY[level.id].map(s => s.show === 'order' ? { ...s, text: `달아날 때는 <b>위, ${flip > 0 ? '오른쪽, 아래, 왼쪽' : '왼쪽, 아래, 오른쪽'}</b> 차례로 살펴요` } : { ...s, text: spell(s.text), small: s.small && spell(s.small) });
+    if (!STORY[level.id]) return; closeHelp(); closeTips(); held = { S, phase, clock }; box.classList.add('telling'); const scenes = STORY[level.id].map(s => s.show === 'order' ? { ...s, text: `달아날 때는 <b>위, ${flip > 0 ? '오른쪽, 아래, 왼쪽' : '왼쪽, 아래, 오른쪽'}</b> 차례로 살펴요` } : { ...s, text: spell(s.text), small: s.small && spell(s.small) });
     tale = storyCard(box, { scenes, onStep(k) { const s = scenes[k]; reset(); demo = { ...s, t: 0, n: 0 }; phase = 'intro'; hand.hide(); box.classList.toggle('showgo', !!s.go); bar.b.classList.toggle('glow', s.show === 'goal'); DEMO[s.show]?.(0, 0); fit(); }, onEnd() { const h = held; stopTale(); ctx.store.set('intro-' + (level.tale || '') + level.id, 1); S = h.S; phase = h.phase; clock = h.clock; fit(); } }); fit();
   }
   function stopTale() { tale?.close(); tale = null; demo = null; held = null; hand.hide(); box.classList.remove('telling', 'showgo'); bar.b.classList.remove('glow'); }
@@ -284,7 +284,7 @@ export async function mount(root, ctx) {
   let closeHelp = () => { card?.remove(); card = null; };
   function showHelp() {
     closeHelp(); const M = marks(level), sky = { village: img['bg-village'].src, room: img['bg-room'].src }, l = level, a = el('div', 'aim'), again = el('button', 'again', '처음 장면 다시 보기'); card = helpCard(box, { ...help(img, sky)[l.id], onClose: () => { card = null; } }); card.querySelector('label').remove(); card.querySelector('button').textContent = '닫기';
-    a.innerHTML = `<p><b>목표</b>${spell(l.aim)}</p><div>${[0, 1, 2].map(i => `<span><i>${'★'.repeat(i + 1)}</i>${!i ? level.kind === 'cond' ? '세 번째부터' : '성공' : { cond: ['', '두 번째 확인에', '첫 번째 확인에'][i], night: `전지 ${M[i]}칸 남기기`, herd: `${l.limit - M[i]}번 안에`, box: i === 2 ? '한 번도 안 틀리기' : '한 번만 틀리기' }[l.kind]}</span>`).join('')}</div>`; card.firstChild.prepend(a); card.querySelector('.help-foot').prepend(again); again.onclick = e => { e.stopPropagation(); startTale(); };
+    a.innerHTML = `<p><b>목표</b>${spell(l.aim)}</p><div>${[0, 1, 2].map(i => `<span><i>${'★'.repeat(i + 1)}</i>${!i ? level.kind === 'cond' ? '세 번째부터' : '성공' : { cond: ['', '두 번째 확인에', '첫 번째 확인에'][i], night: `전지 ${M[i]}칸 남기기`, herd: `${l.limit - M[i]}번 안에`, box: i === 2 ? '한 번도 안 틀리기' : '한 번만 틀리기' }[l.kind]}</span>`).join('')}</div>`; card.firstChild.prepend(a); card.querySelector('.help-foot').prepend(again); again.style.visibility = STORY[l.id] ? '' : 'hidden'; again.onclick = e => { e.stopPropagation(); startTale(); };
   }
   ask.onclick = () => { if (!map && !end && !tale && phase === 'play') showHelp(); };
   undo.onclick = () => { if (phase !== 'play' || !S.hist.length) return; restore(S.hist.pop()); keepWire(); tone(300, 0, .1); };
@@ -307,7 +307,7 @@ export async function mount(root, ctx) {
   function openMap() {
     if (phase === 'run') { ctx.store.set('run-' + level.id, null); record('quit', 0, '하던 중에 나감'); reset(); } closeHelp(); closeTips(); stopTale(); hand.hide(); ask.hidden = lamp.hidden = true; map?.remove(); end?.remove(); end = null;
     const next = ALL.find(l => !info(l).ok), sum = ALL.reduce((a, l) => a + info(l).b, 0), total = ALL.reduce((a, l) => a + info(l).sc, 0), out = el('button', '', '← 나가기'); out.onclick = () => ctx.exit();
-    const cards = ALL.map((l, i) => { const lock = !ctx.teacher && i > 0 && !info(ALL[i - 1]).ok, x = info(l), c = el('button', `k${i} ${lock ? 'lock' : l === next ? 'next' : ''}`, el('b', '', String(l.no)), el('em', '', TITLES[l.no - 1]), ...(l.special ? [el('small', 'sp', '스페셜')] : [])), s = ctx.store.get('time-' + l.id, 0); if (lock) c.append(el('i', 'key')); else { c.append(el('span', 'st', el('u', '', '★'.repeat(x.b)), '★'.repeat(3 - x.b))); if (x.c) c.append(el('strong', '', `${x.sc}점`), el('small', '', `${x.c}번 도전${ctx.trial ? ` · 걸린 시간 ${s >= 60 ? (s / 60 | 0) + '분 ' : ''}${s % 60}초` : ''}`)); else c.append(el('small', '', l === next ? '시작' : '도전 전')); c.onclick = () => enter(l); } c.disabled = lock; c.setAttribute('aria-label', `${l.no}단계 ${TITLES[l.no - 1]}${lock ? ' 잠김' : ''}`); return c; });
+    const cards = ALL.map((l, i) => { const lock = !ctx.teacher && i > 0 && !info(ALL[i - 1]).ok, x = info(l), c = el('button', `k${i} ${lock ? 'lock' : l === next ? 'next' : ''}`, el('b', '', String(l.no)), ...(l.special ? [el('small', 'sp', '스페셜')] : [])), s = ctx.store.get('time-' + l.id, 0); if (lock) c.append(el('i', 'key')); else { c.append(el('span', 'st', el('u', '', '★'.repeat(x.b)), '★'.repeat(3 - x.b))); if (x.c) c.append(el('strong', '', `${x.sc}점`), el('small', '', `${x.c}번 도전${ctx.trial ? ` · 걸린 시간 ${s >= 60 ? (s / 60 | 0) + '분 ' : ''}${s % 60}초` : ''}`)); else c.append(el('small', '', l === next ? '시작' : '도전 전')); c.onclick = () => enter(l); } c.disabled = lock; c.setAttribute('aria-label', `${l.no}단계${lock ? ' 잠김' : ''}`); return c; });
     map = el('div', 'map', el('header', '', out, el('b', '', '회로 연결'), el('span', '', `★ ${sum} / ${ALL.length * 3} · 총 ${Math.min(1000, total)}점`)), el('div', 'cards', ...cards)); box.append(map);
   }
   function frame(t) { if (dead) return; raf = requestAnimationFrame(frame); const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t; if (map) return; T += dt; if (!end && !card) { if (!tale && phase !== 'show') clock += dt; tick(dt); } else if (!demo) hand.hide(); sync(); draw(); }
