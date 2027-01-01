@@ -53,7 +53,8 @@
 .g4 .faces u svg { width: 20px; height: 20px; flex: none; fill: #c3ced8; } .g4 .faces u.on svg { fill: #f2a51e; }
 .g4 .faces u em { font: 700 14px/1 'Gowun Dodum', sans-serif; color: #5b6b80; white-space: nowrap; } .g4 .faces u.on em { color: #9a6200; }
 .g4 .faces.glow u { animation: g4glow 1s infinite; } @keyframes g4glow { 50% { transform: scale(1.35); } }
-.g4 .story { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(860px, 94vw); box-sizing: border-box; background: #fffffff2; border-radius: 26px; padding: 12px 22px 14px; text-align: center; display: grid; grid-template-columns: 96px 1fr 128px; align-items: center; column-gap: 10px; box-shadow: 0 6px 24px #1d335026; word-break: keep-all; }
+/* top: auto 가 없으면 다른 차시를 하고 왔을 때 공용 story.css 의 top 이 남아 카드가 화면 가득 늘어난다 */
+.g4 .story { position: absolute; left: 50%; top: auto; bottom: 22px; transform: translateX(-50%); width: min(860px, 94vw); box-sizing: border-box; background: #fffffff2; border-radius: 26px; padding: 12px 22px 14px; text-align: center; display: grid; grid-template-columns: 96px 1fr 128px; align-items: center; column-gap: 10px; box-shadow: 0 6px 24px #1d335026; word-break: keep-all; }
 .g4 .story[hidden] { display: none; }
 .g4 .story p { grid-column: 2; margin: 4px 0 0; font-size: 28px; line-height: 1.3; color: #1d3350; } .g4 .story p b { color: #b8472a; font-weight: 700; }
 .g4 .story small { grid-column: 2; display: block; margin-top: 3px; font-size: 18px; color: #4a5f78; } .g4 .story small[hidden] { display: none; }
