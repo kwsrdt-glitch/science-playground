@@ -50,7 +50,7 @@ export async function mount(root, ctx) {
   const starText = () => [level.pass, level.two ?? level.best - 1, level.best].map((v, i) => `<span><i>${'★'.repeat(i + 1)}</i>${level.kind === 'find' ? `${3 - i}번 만에` : v + '마리'}</span>`).join('');
   const help = scenes(img), ask = el('button', 'ico q', '?'); ask.setAttribute('aria-label', '설명 다시 보기');
   const closeHelp = () => { card?.remove(); card = null; };
-  const showHelp = () => { closeHelp(); card = helpCard(box, { ...help[level.no](), onClose: () => { card = null; } }); card.querySelector('label').remove(); card.querySelector('button').textContent = '닫기'; const a = el('div', 'aim'), again = el('button', 'again', '처음 장면 다시 보기'); a.innerHTML = `<p><b>목표</b>${aimText()}</p><div>${starText()}</div>`; card.firstChild.prepend(a); card.querySelector('.help-foot').prepend(hist.length || tried.length || wrong ? el('span') : again); again.onclick = e => { e.stopPropagation(); startStory(); }; };
+  const showHelp = () => { closeHelp(); card = helpCard(box, { ...help[level.no](), onClose: () => { card = null; } }); card.querySelector('label').remove(); card.querySelector('button').textContent = '닫기'; const a = el('div', 'aim'), again = el('button', 'again', '처음 장면 다시 보기'); a.innerHTML = `<p><b>목표</b>${aimText()}</p><div>${starText()}</div>`; card.firstChild.prepend(a); card.querySelector('.help-foot').prepend(again); again.onclick = e => { e.stopPropagation(); startStory(); }; };
   ask.onclick = () => { if (!map && !end && !busy()) showHelp(); };
 
   // 아래: 남은 도구, 건강한 수와 목표, 되돌리기, 처음부터
@@ -112,17 +112,17 @@ export async function mount(root, ctx) {
 
   /* 시작 장면: 실제 마을에서 무엇이 문제인지, 그냥 두면 어떻게 되는지, 무엇을 하면 성공인지 차례로 보여 준다. 단계를 처음 열 때만 나오고 ? 에서 다시 볼 수 있다 */
   let story = null;
-  const storyBox = el('div', 'story'), line = el('p'), sub = el('small'), dots = el('div', 'dots'), onward = el('button', 'main'), jump = el('button', 'jump', '건너뛰기'); storyBox.append(dots, line, sub, el('div', 'btns', jump, onward)); storyBox.hidden = true; box.append(storyBox);
+  const storyBox = el('div', 'story'), line = el('p'), sub = el('small'), dots = el('div', 'dots'), onward = el('button', 'main'), jump = el('button', 'jump', '건너뛰기'), before = el('button', 'before', '이전'); storyBox.append(dots, line, sub, el('div', 'btns', jump, before, onward)); storyBox.hidden = true; box.append(storyBox);
   const spotOf = f => { const l = level; if (f === 'sick') return l.kind === 'class' ? spot(l.seats.indexOf('x')) : l.mon ? [OX + pz.M[0].x * U, OY + pz.M[0].y * U] : l.at[l.sick[0]]; if (f === 'late') return l.at[l.late[0][1]]; if (f === 'see') return l.at[l.see[0]]; if (f === 'nurse') return l.at[l.nurse]; if (f === 'gate') return [OX + 60, OY + 4.4 * U]; if (f === 'pud') return l.pud[0]; if (Array.isArray(l[f])) return l.at[l[f][0]]; return null; };
-  function startStory() { story = { k: -1, t: 0 }; closeHelp(); storyBox.hidden = false; box.classList.add('telling'); nextStory(); }
-  function nextStory() {
-    const S = STORY[level.no]; if (++story.k >= S.length) return endStory(); reset(); phase = 'intro'; const [f, text, small] = S[story.k], last = story.k === S.length - 1; Object.assign(story, { f, t: 0, n: 0, wait: f === 'run' ? .9 : 0 }); say('');
-    line.innerHTML = f === 'goal' ? goalText(level) : text || ''; sub.textContent = f === 'goal' ? level.tip : small || ''; sub.hidden = !sub.textContent; onward.textContent = last ? '시작' : '다음'; jump.hidden = last; dots.replaceChildren(...S.map((_, i) => el('i', i === story.k ? 'on' : ''))); faces.box.classList.toggle('glow', f === 'goal');
+  function startStory() { story = { k: -1, t: 0, P: [...P], clock }; closeHelp(); storyBox.hidden = false; box.classList.add('telling'); nextStory(); }
+  function nextStory(step = 1) {
+    const S = STORY[level.no]; if ((story.k += step) >= S.length) return endStory(); reset(); phase = 'intro'; const [f, text, small] = S[story.k], last = story.k === S.length - 1; Object.assign(story, { f, t: 0, n: 0, wait: f === 'run' ? .9 : 0, done: false }); say('');
+    line.innerHTML = f === 'goal' ? goalText(level) : text || ''; sub.textContent = f === 'goal' ? level.tip : small || ''; sub.hidden = !sub.textContent; onward.textContent = last ? '시작' : '다음'; jump.hidden = story.k > 0; before.hidden = !story.k; dots.replaceChildren(...S.map((_, i) => el('i', i === story.k ? 'on' : ''))); faces.box.classList.toggle('glow', f === 'goal');
     const p = f === 'run' || f === 'goal' || f === 'all' ? null : spotOf(f); look(p, 1.75);
     if (f === 'run' && level.kind === 'plan') { const r = G.plan(level, level.mode === 'laugh' ? [0] : []); story.waves = r.waves; s = { I: r.from, t: 0 }; if (level.mode === 'early') drop[r.from.indexOf(SICK)] = 0; } bar();
   }
-  function endStory() { story = null; storyBox.hidden = true; box.classList.remove('telling'); faces.box.classList.remove('glow'); ctx.store.set('intro-' + level.id, 1); reset(); say(level.tip); hand = HAND.includes(level.no) ? 0 : null; }
-  onward.onclick = () => story && nextStory(); jump.onclick = () => story && endStory();
+  function endStory() { const old = story; story = null; storyBox.hidden = true; box.classList.remove('telling'); faces.box.classList.remove('glow'); ctx.store.set('intro-' + level.id, 1); enter(level); clock = old.clock; P = old.P; bar(); hand = HAND.includes(level.no) ? 0 : null; } // 두던 중에 다시 봐도 둔 수는 그대로 남는다
+  onward.onclick = () => story && nextStory(); before.onclick = () => story?.k > 0 && nextStory(-1); jump.onclick = () => story && endStory();
   function tell(dt) { // 아무것도 안 했을 때를 빠르게 보여 준다
     story.t += dt; const l = level, f = story.f, sickSound = n => { if (n) tone(240, 0, .16, 'sawtooth', .07, 120); };
     if (f === 'line') { const k = clamp((story.t - .5) / .9, 0, 1); if (k >= 1 && !pz.fence.length) { pz.cut(5, 4, 1); pz.fence[0].push(T); tone(150, 0, .2, 'square', .12, 70); } return; }
@@ -203,7 +203,7 @@ export async function mount(root, ctx) {
   // 손가락
   const seatAt = (x, y) => { let b = -1, m = 84; for (let i = 0; i < level.w * level.h; i++) { const [a, c] = spot(i), d = Math.hypot(a - x, (c - 46 - y) * 1.2); if (d < m) { m = d; b = i; } } return b; };
   const move = (a, b) => { if (tried.length >= level.swaps) return say('두 번 다 옮겼어요. 되돌리거나 시작을 누르세요'); seats = G.shift(seats, [a, b]); tried.push([a, b]); keep(); bar(); drop[b] = null; say(tried.length < level.swaps ? '한 마리 더 옮길 수 있어요' : '다 옮겼으면 시작을 누르세요'); tone(420, 0, .1, 'triangle', .2, 300); };
-  cv.onpointerdown = e => { if (map || end || card) return; e.preventDefault(); const [x, y] = at(e); if (story) return nextStory(); if (phase === 'party') { if (party.t > .5) party.t = 9; return; }
+  cv.onpointerdown = e => { if (map || end || card) return; e.preventDefault(); const [x, y] = at(e); if (story) return; if (phase === 'party') { if (party.t > .5) party.t = 9; return; }
     if (isTown()) { if (busy()) return; let b = -1, m = (level.fence ? 74 : 92) * (level.pud ? .9 : level.size); const spots = level.pud || (level.fence ? level.roads.map((_, k) => mid(k)) : level.at); spots.forEach(([a, c], i) => { const d = Math.hypot(a - x, c - (level.pud || level.fence ? 0 : 36 * level.size) - y); if (d < m) { m = d; b = i; } }); if (b < 0) return;
       if (level.kind === 'plan') toggle(b); else if (level.kind === 'find') { pickd = pickd === b ? -1 : b; tone(520, 0, .1); say(pickd < 0 ? level.tip : '이 집이 맞으면 시작을 누르세요'); bar(); } else if (!level.pud || !s.F[b]) act(b); return; }
     if (press) return; try { cv.setPointerCapture(e.pointerId); } catch {}
