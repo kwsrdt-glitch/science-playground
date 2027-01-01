@@ -1,0 +1,39 @@
+/* 단계 고르기·끝 화면·위 단추는 1차시(games/01/game.css)와 같은 모양을 그대로 쓴다 */
+.g3 { background: #d6e8ec; }
+.g3 canvas { left: 0; top: 0; transform: none; width: 100%; height: 100%; }
+.g3 .got i svg { filter: drop-shadow(0 1px 1px #2b2a4a40); }
+.g3 .hint { position: absolute; top: 58px; bottom: auto; left: 0; right: 0; text-align: center; pointer-events: none; }
+.g3 .hint[hidden] { display: none; }
+.g3 .hint span { display: inline-block; background: #ffffffd0; border-radius: 22px; padding: 7px 20px; font-size: 18px; box-shadow: none; }
+.g3 .hint span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f5a92e; margin-right: 9px; vertical-align: 2px; }
+.g3 .tray { position: absolute; left: 0; right: 0; bottom: max(6px, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 14px; pointer-events: none; transition: opacity .2s; }
+.g3 .tray button { pointer-events: auto; background: none; padding: 0; min-width: 48px; min-height: 48px; display: flex; align-items: center; justify-content: center; }
+.g3 .tray img { display: block; pointer-events: none; -webkit-user-drag: none; }
+.g3 .tray .part { background: #ffffffb8; border-radius: 30px; height: 50px; padding: 0 18px 0 14px; gap: 10px; font-size: 24px; }
+.g3 .tray .part small { font-size: 14px; color: #5b6b80; white-space: nowrap; }
+.g3 .tray .part small.ok { color: #b87400; }
+.g3 .tray .on { box-shadow: 0 0 0 3px #f5a92e; background-color: #fff; }
+.g3 .tray .tool { border-radius: 50%; width: 58px; height: 58px; }
+.g3 .tray .tool img { width: 54px; }
+.g3 .tray .tool.on { background: #fff; }
+.g3 .go { position: absolute; right: 20px; bottom: max(10px, env(safe-area-inset-bottom)); width: clamp(84px, 11vw, 134px); padding: 0; background: none; transition: opacity .2s; }
+.g3 .go img { display: block; width: 100%; pointer-events: none; }
+.g3 .go:active { transform: translateY(3px); }
+.g3 .wave { position: absolute; left: 20px; bottom: max(16px, env(safe-area-inset-bottom)); width: clamp(96px, 15vw, 190px); pointer-events: none; }
+.g3.shake .tray, .g3.shake .go { opacity: 0; pointer-events: none; }
+.g3.shake .tray button, .g3.shake .go { pointer-events: none; }
+.g3 .why { position: absolute; top: 58px; left: 0; right: 0; text-align: center; pointer-events: none; }
+.g3 .why span { display: inline-block; background: #ffffffec; border-radius: 30px; padding: 9px 26px; font-size: 21px; animation: g1in .2s; }
+.g3 .why[hidden] { display: none; }
+.g3 .top .q { position: absolute; top: 8px; right: 122px; font: 700 24px/1 system-ui; color: #3a5375; padding: 0; }
+.g3 .top .q[hidden] { display: none; }
+@media (max-height: 500px) {
+  .g3 .hint { top: 50px; } .g3 .why { top: 50px; }
+  .g3 .hint span { font-size: 13px; padding: 4px 12px; } .g3 .why span { font-size: 15px; padding: 6px 16px; }
+  .g3 .hint span::before { width: 6px; height: 6px; margin-right: 6px; vertical-align: 1px; }
+  .g3 .tray { bottom: 4px; gap: 8px; } .g3 .tray .part { height: 44px; font-size: 18px; padding: 0 12px 0 10px; gap: 7px; } .g3 .tray .part small { font-size: 12px; }
+  .g3 .tray .tool { width: 48px; height: 48px; } .g3 .tray .tool img { width: 42px; } .g3 .go { bottom: 4px; width: 78px; } .g3 .wave { bottom: 10px; }
+}
+.g3 .end small { font-size: 19px; color: #3a5375; }
+@media (max-height: 500px) { .g3 .end small { font-size: 15px; } .g3 .end .stars { font-size: 48px; } .g3 .end h2 { font-size: 26px; } .g3 .end .btns { margin-top: 4px; } }
+@media (max-height: 500px) { .g3 .hint, .g3 .why { right: auto; left: 12px; top: 58px; max-width: 32vw; text-align: left; } .g3 .hint span, .g3 .why span { border-radius: 14px; line-height: 1.45; word-break: keep-all; } }
