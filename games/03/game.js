@@ -42,8 +42,8 @@ export async function mount(root, ctx) {
   ask.onclick = () => { if (map || end || phase !== 'build') return; showHelp(); };
 
   // 아래: 남은 돈, 재료(한 칸 값), 이음매 옮기기, 지우개, 되돌리기
-  const left = el('b'), name = el('span'), rest = el('i', 'rest'), use = el('i', 'use'), goal = el('i', 'goal'), coins = el('div', 'purse', el('div', '', name, left), el('div', 'bar', el('i', 'track', rest, use), goal)), num = {}, tools = {};
-  for (const m of ['road', 'wood', 'steel', 'rope', 'ball']) { num[m] = el('small'); tools[m] = el('button', 'part', pic(KIND[m], m === 'ball' ? 20 : 54), num[m]); tools[m].onclick = () => { pick(m); if (phase === 'build' && MAT[m].cost && !level.mode) say(`${TITLE[m]} 막대는 1칸에 ${won(MAT[m].cost)}이에요. 길수록 비싸요`.replace('줄 막대는', '줄은')); }; }
+  const slots = el('div', 'slots'), left = el('b'), name = el('span'), rest = el('i', 'rest'), use = el('i', 'use'), goal = el('i', 'goal'), coins = el('div', 'purse', el('div', '', name, left), el('div', 'bar', el('i', 'track', rest, use), goal), slots), num = {}, cnt = {}, tools = {};
+  for (const m of ['road', 'wood', 'steel', 'rope', 'ball']) { num[m] = el('small'); cnt[m] = el('em', 'cnt'); tools[m] = el('button', 'part', pic(KIND[m], m === 'ball' ? 20 : 54), num[m], cnt[m]); tools[m].onclick = () => { pick(m); if (phase === 'build' && MAT[m].cost && !level.mode) say(`${TITLE[m]} 막대는 1칸에 ${won(MAT[m].cost)}이에요. 길수록 비싸요`.replace('줄 막대는', '줄은')); }; }
   Object.assign(tools, { move: el('button', 'tool', pic('move')), erase: el('button', 'tool', pic('erase')), undo: el('button', 'tool', pic('undo')), clear: el('button', 'clear', el('span', '', '전체'), el('span', '', '지우기')) });
   for (const [k, n] of Object.entries({ ...TITLE, move: '이음매 옮기기', erase: '지우개', undo: '되돌리기', clear: '전체 지우기' })) tools[k].setAttribute('aria-label', n);
   const tray = el('div', 'tray', coins, ...Object.values(tools)), go = el('button', 'go', pic('go')); go.setAttribute('aria-label', '출발');
@@ -59,9 +59,9 @@ export async function mount(root, ctx) {
   const closeTips = () => { tips?.remove(); tips = null; };
   function showTips() {
     closeTips(); const H = HINTS[level.no], n = seen + 1, more = n <= 3, tried = (ctx.data.stages[level.id]?.c || 0) > 0;
-    const dot = [1, 2, 3].map(i => el('i', i <= seen ? 'on' : '', String(i))), body = el('p', '', !tried ? '먼저 한 번 출발해 보세요. 그다음에 힌트가 열려요' : seen ? seen === 1 ? H.say : seen === 2 ? '노란 동그라미 자리에 이음매를 만들어 보세요' : '흐린 선을 따라 지어 보세요. 별 3개는 더 고민해야 해요' : '힌트를 보면 점수가 깎여요. 별은 그대로예요');
+    const say2 = H.ta || '노란 동그라미 자리에 이음매를 만들어 보세요', say3 = H.tb || '흐린 선을 따라 지어 보세요'; const dot = [1, 2, 3].map(i => el('i', i <= seen ? 'on' : '', String(i))), body = el('p', '', !tried ? '먼저 한 번 출발해 보세요. 그다음에 힌트가 열려요' : seen ? seen === 1 ? H.say : seen === 2 ? say2 : ![1, 2, 3, 16, 22].includes(level.no) ? say3 + '. 별 3개는 더 고민해야 해요' : say3 : '힌트를 보면 점수가 깎여요. 별은 그대로예요');
     const no = el('button', '', '닫기'), yes = el('button', 'main', `힌트 ${n} 보기`), price = el('small', '', more ? `힌트 ${n}: ${['생각할 점', '막대가 필요한 자리', '본보기 다리'][n - 1]} · 별 3개일 때 ${cutoff(40)}점 → ${cutoff(40, n)}점` : '힌트를 모두 봤어요');
-    no.onclick = closeTips; yes.onclick = () => { seen = n; ctx.store.set('hint-' + level.id, seen); if (seen === 1) showTips(); else { closeTips(); say(seen === 2 ? '노란 동그라미 자리에 이음매를 만들어 보세요' : '흐린 선을 따라 지어 보세요'); } };
+    no.onclick = closeTips; yes.onclick = () => { seen = n; ctx.store.set('hint-' + level.id, seen); if (seen === 1) showTips(); else { closeTips(); say(seen === 2 ? say2 : say3); } };
     tips = el('div', 'tips', el('div', 'tips-card', el('div', 'steps', ...dot), body, ...(tried ? [price] : []), el('div', 'btns', no, ...(tried && more ? [yes] : [])))); tips.onclick = e => { if (e.target === tips) closeTips(); }; box.append(tips);
   }
   bulb.onclick = () => { if (map || end || card || phase !== 'build') return; showTips(); };
@@ -72,7 +72,7 @@ export async function mount(root, ctx) {
   let ratio = 1, vw = 1, vh = 1, S = 100, X0 = 0, Y0 = 0, scene = null;
   const X = x => X0 + flip * x * S, Y = y => Y0 - y * S, P = (x, y) => [X(x), Y(y)];
   const fit = () => { vw = box.clientWidth || 1; vh = box.clientHeight || 1; ratio = Math.min(devicePixelRatio || 1, 1.5); cv.width = vw * ratio; cv.height = vh * ratio;
-    const [a, b, c, d] = level.view, top = Math.max(50, vh * .1); S = Math.min(vw / (c - a), (vh - top) / (d - b)); X0 = vw / 2 - flip * (a + c) / 2 * S; Y0 = top + d * S + Math.max(0, (vh - top - (d - b) * S) * .35); paint(); };
+    const [a, b, c, d] = level.view, top = Math.max(50, vh * .1); const T = vh < 500 ? 66 : 84, lo = Math.min(0, ...level.anchors.map(p => p[1])); /* 땅에 붙이는 자리는 아래 단추에 가리지 않게 */ S = Math.min(vw / (c - a), (vh - top) / (d - b), (vh - top - T) / (d - lo)); X0 = vw / 2 - flip * (a + c) / 2 * S; Y0 = top + d * S + Math.max(0, (vh - top - (d - b) * S) * .35); Y0 = Math.min(Y0, vh - T + lo * S); paint(); };
   addEventListener('resize', fit);
 
   // 움직이지 않는 배경(하늘, 절벽, 물)은 한 번만 그려 둔다
@@ -104,9 +104,11 @@ export async function mount(root, ctx) {
   function build() { phase = 'build'; sim = null; bits = []; puffs = []; slow = 1; stop = 0; press = null; box.classList.remove('shake'); changed(true); }
   // 예산 막대: 남은 만큼 차 있고, 별 자리 아래로 내려가면 별이 꺼진다. 끄는 동안에는 쓸 만큼이 깜빡인다
   function gauge(cost = 0) {
-    const md = level.mode, u = used(level, bars); let v, all, mark, text, ok; name.textContent = md === 'cut' ? '뺀 막대' : md === 'add' || md === 'swap' ? '남은 막대' : '예산';
+    const md = level.mode, u = used(level, bars); let v, all, mark, text, ok; name.textContent = md === 'cut' ? '뺀 막대' : md === 'add' ? '남은 막대' : md === 'swap' ? '바꿀 수 있는 쇠' : '예산';
     if (md === 'cut') { v = u; all = level.best; mark = all; text = `${u} / ${level.cut}개`; ok = u >= level.best; } else if (md === 'add' || md === 'swap') { all = level.max?.wood || level.swap; v = all - u; mark = all - level.best; text = `${v}개`; ok = u <= level.best; } else { all = level.money; v = all - spent(bars); mark = level.save; text = won(v - cost); ok = v - cost >= mark - 1e-6; }
     const pc = x => clamp(x / all, 0, 1) * 100 + '%'; left.textContent = text; rest.style.width = pc(v - cost); use.style.left = pc(v - cost); use.style.width = pc(cost); goal.style.left = pc(mark); goal.textContent = '★'; goal.classList.toggle('lit', ok); coins.classList.toggle('low', !md && v < MIN);
+    // 몇 개 안 되는 막대는 그림으로 센다. 별이 붙은 막대를 남기면 별
+    const few = md === 'add' || md === 'swap'; coins.classList.toggle('few', few); if (few) { left.textContent = ''; slots.replaceChildren(...Array.from({ length: all }, (_, i) => { const x = el('i', i < v ? '' : 'gone', pic(md === 'swap' ? 'steel' : 'bar')); if (i < mark) x.append(el('b', ok ? 'lit' : '', '★')); return x; })); }
   }
   const edit = f => { past.push(copy(bars)); if (past.length > 200) past.shift(); f(); changed(); };
   function changed(keep) { // 바뀔 때마다 가만히 세워 두고 제 무게를 버티는지 재어, 처지는 모습을 그대로 보여 준다
@@ -114,7 +116,7 @@ export async function mount(root, ctx) {
     const on = linked(level, bars), m = new Map(); for (const a of level.anchors) m.set(key(...a), { x: a[0], y: a[1], land: 1 }); for (const a of level.goal || []) if (!m.has(key(...a))) m.set(key(...a), { x: a[0], y: a[1], goal: 1 }); for (const b of [...level.base, ...bars]) for (const i of [0, 2]) { const k = key(b[i], b[i + 1]); if (!m.has(k)) m.set(k, { x: b[i], y: b[i + 1], own: !level.base.includes(b) }); } dots = [...m.values()];
     probe = { loose: bars.map(b => !on(b)), heat: [], ok: false }; const s = new Sim(level, bars, { quiet: true }); while (s.t < 1.4 && s.sag < .3) s.step(); probe.ok = s.sag < .2; if (probe.ok) { probe.sim = s; probe.heat = s.bars.map(b => b.now); }
     gauge(); tools.undo.style.opacity = past.length ? 1 : .45; tools.clear.style.opacity = String(bars) === String(level.start || []) ? .6 : 1; go.style.opacity = ready(level, bars) ? '' : .45;
-    for (const k of level.mats) { const mx = level.max?.[k]; num[k].textContent = mx ? `${mx - count(bars, k)}개` : MAT[k].cost ? won(MAT[k].cost) : '공짜'; }
+    for (const k of level.mats) { const mx = level.max?.[k], n = mx - count(bars, k), cost = MAT[k].cost; cnt[k].hidden = !mx; cnt[k].textContent = `×${n}`; num[k].textContent = level.mode === 'add' || k === 'ball' ? TITLE[k] : cost ? won(cost) : '공짜'; tools[k].classList.toggle('none', !!mx && n <= 0); }
   }
 
   // 짓기: 이음매에서 원하는 곳으로 끌어 놓는다. 가까운 이음매에는 저절로 붙고, 막대 중간에 닿으면 거기에 이음매가 생긴다
@@ -134,7 +136,7 @@ export async function mount(root, ctx) {
   const swap = (x, y) => { const h = barAt(x, y, Math.max(.2, 18 / S)); if (!h) return; const on = bars[h.i][4] === 'steel'; if (!on && count(bars, 'steel') >= level.swap) return say(`쇠는 ${level.swap}개까지예요. 바꾼 막대를 누르면 되돌아와요`); edit(() => { bars[h.i][4] = on ? 'wood' : 'steel'; }); say(''); tone(on ? 260 : 520, 0, .12); };
   const hang = (x, y) => { const d = near(x, y, grab() * 1.4); if (!d) return say('이음매를 누르면 쇠공이 달려요'); const i = bars.findIndex(b => b[4] === 'ball' && b[0] === d.x && b[1] === d.y), b = [d.x, d.y, d.x, d.y, 'ball']; if (i >= 0) { edit(() => bars.splice(i, 1)); return; } const bad = refuse(level, bars, b); if (bad) return say(`쇠공은 ${level.max.ball}개까지예요`); edit(() => bars.push(b)); say(''); tone(180, 0, .15); };
   const wipe = (x, y) => { const n = bars.findIndex(b => b[4] === 'ball' && Math.hypot(b[0] - x, b[1] - .3 - y) < .25); if (n >= 0) return edit(() => bars.splice(n, 1)); const h = barAt(x, y, Math.max(.16, 14 / S)); if (h) { edit(() => bars.splice(h.i, 1)); tone(240, 0, .1, 'triangle', .15, 140); jig = Math.min(1.4, jig + .5); } };
-  cv.onpointerdown = e => { if (map || end || card) return; e.preventDefault(); if (demo) { if (sim.fail) endDemo(); return; } if (phase === 'crash') { if (stop > .8) retry(); return; } if (phase !== 'build' || press) return;
+  cv.onpointerdown = e => { if (map || end || card) return; e.preventDefault(); if (demo) { if (sim.fail) endDemo(); return; } if (look > 0) { look = 0; return; } if (phase === 'crash') { if (stop > .8) retry(); return; } if (phase !== 'build' || press) return;
     const [x, y] = at(e), [a, b] = world(x, y); try { cv.setPointerCapture(e.pointerId); } catch {} press = { id: e.pointerId, px: x, py: y, sx: x, sy: y, touch: e.pointerType !== 'mouse', from: null };
     if (tool === 'erase') return wipe(a, b); if (tool === 'swap') return swap(a, b); if (tool === 'ball') return hang(a, b);
     if (tool === 'move') { const d = near(a, b, grab() * 1.3, d => d.own && !d.land); if (d) { press.node = d; past.push(copy(bars)); } else say('직접 만든 이음매만 옮길 수 있어요'); return; }
@@ -154,13 +156,13 @@ export async function mount(root, ctx) {
 
   // 출발
   // 1단계: 처음 들어오면 빈 길이 꺼지는 모습을 먼저 보여 준다(기록하지 않음)
-  let demo = 0, prop = null;
+  let demo = 0, prop = null, look = 0; // look: 처음 통과했을 때 잠깐 멈추고 막대가 받은 힘을 색으로 보여 준다
   const showDemo = () => { if (!level.demo || bars.length || ctx.data.stages[level.id]?.ok || phase !== 'build') return; begin(); saved = true; demo = 1; say('버스가 건널 수 있을까요?'); };
   const endDemo = () => { demo = 0; build(); say(level.tip); };
   // 두 번 실패하면 가장 많이 처진 이음매를 알려 준다
   function propAt() { if (level.x1 == null || level.bin || level.own || level.reverse != null || (fails[level.id] || 0) < 2) return null; const t = new Sim(level, bars); t.run(); let b = null, m = .15; for (const r of t.roads) for (const i of [r.a, r.c]) { const n = t.N[i]; if (n.fix || n.slide) continue; const d = n.y0 - n.y; if (d > m) { m = d; b = [n.x0, n.y0]; } } return b; }
   const fails = {};
-  function begin() { if (map || end || card || phase !== 'build' || press) return; if (!ready(level, bars)) return say(`막대를 ${level.cut - used(level, bars)}개 더 빼세요`); phase = 'run'; weak = null; why.hidden = true; say(''); sim = new Sim(level, bars); acc = 0; told = 0; saved = false; slow = 1; stop = 0; jig = 0; bits = []; puffs = []; cheerT = 0; shout = null; box.classList.add('shake'); tone(220, 0, .25, 'triangle', .2, 330); }
+  function begin() { if (map || end || card || phase !== 'build' || press) return; if (!ready(level, bars)) return say(`막대를 ${level.cut - used(level, bars)}개 더 빼세요`); phase = 'run'; weak = null; why.hidden = true; say(''); look = 0; sim = new Sim(level, bars); acc = 0; told = 0; saved = false; slow = 1; stop = 0; jig = 0; bits = []; puffs = []; cheerT = 0; shout = null; box.classList.add('shake'); tone(220, 0, .25, 'triangle', .2, 330); }
   function retry() { if (phase !== 'crash') return; build(); say(prop ? '화살표가 있는 곳을 받쳐 보세요' : weak ? '동그라미 친 막대가 가장 먼저 부러졌어요' : ''); }
   const spark = (n, x, y, w, life, o = {}) => puffs.push({ n, x, y, w, life, max: life, vx: 0, vy: 0, a: 0, ...o });
   function events() {
@@ -173,7 +175,7 @@ export async function mount(root, ctx) {
       if (e[0] === 'land') { tone(140, 0, .18, 'sine', .3, 70); spark('dust', e[1], e[2] + .05, .2, .6, { vy: .4 }); }
       if (e[0] === 'fail' && sim.fail !== 'crossed') shout = { t: '으악!', life: 1.4 };
       if (e[0] === 'trap') { [392, 523, 784].forEach((f, i) => tone(f, .2 + i * .1, .18)); slow = .3; say('도둑 트럭을 잡았어요!'); }
-      if (e[0] === 'pass') { [523, 659, 784].forEach((f, i) => tone(f, i * .1, .18)); say(level.more || (level.loads[1].who ? '버텼어요! 무거운 몬스터가 와요' : '건넜어요! 더 무거운 손님이 와요')); cheerT = 1.8; }
+      if (e[0] === 'pass') { [523, 659, 784].forEach((f, i) => tone(f, i * .1, .18)); look = 2.6; say(level.more || (level.loads[1].who ? '버텼어요! 무거운 몬스터가 와요' : '건넜어요! 더 무거운 손님이 와요')); cheerT = 1.8; }
     }
   }
   const because = () => { const f = sim.first, k = sim.fail, d = [...level.base, ...bars];
@@ -224,11 +226,12 @@ export async function mount(root, ctx) {
   }
 
   function tag(t, x, y, bad) { g.save(); g.font = `700 ${Math.max(14, S * .2)}px 'Gowun Dodum', system-ui`; const w = g.measureText(t).width + 22; y = Math.max(20, y); x = clamp(x, w / 2 + 4, vw - w / 2 - 4); g.fillStyle = bad ? '#e2452f' : '#1d3350'; g.beginPath(); g.roundRect(x - w / 2, y - 15, w, 30, 15); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y + 1); g.restore(); }
+  function tag2(t, x, y, c) { g.save(); g.font = "700 17px 'Gowun Dodum', system-ui"; g.fillStyle = c; g.beginPath(); g.roundRect(x - 76, y - 18, 152, 36, 18); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y + 1); g.restore(); }
   function stamp(n, x, y, w, a = 0, alpha = 1, dir = 1) { const i = img[n], h = w * i.height / i.width; g.save(); g.globalAlpha *= alpha; g.translate(x, y); g.rotate(a); if (dir < 0) g.scale(-1, 1); g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); }
   // 막대: 양 끝은 그대로 두고 가운데만 늘인다(줄은 무늬를 되풀이). 힘을 많이 받으면 붉어진다
   const ART = { wood: ['bar', 20], steel: ['steel', 30], road: ['deck', 12], rope: ['rope', 50] }, hot = new Map();
-  const tint = (name, k) => { const id = name + k; if (!hot.has(id)) { const i = img[name], c = el('canvas'); c.width = i.width; c.height = i.height; const q = c.getContext('2d'); q.drawImage(i, 0, 0); if (k) { q.globalCompositeOperation = 'source-atop'; q.fillStyle = k < 0 ? 'rgba(220,40,30,.55)' : `rgba(226,52,36,${k * .085})`; q.fillRect(0, 0, c.width, c.height); } hot.set(id, c); } return hot.get(id); };
-  function beam(type, a, b, heat = 0, alpha = 1, bad = 0) { const [n, e] = ART[type], im = tint(n, bad ? -1 : Math.round(clamp((heat - .4) / .55, 0, 1) * 8)), l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = S * THICK[type], k = t / im.height, w = e * k, over = type === 'wood' || type === 'steel' ? t * .35 : 0, L = l + over * 2;
+  const tint = (name, k) => { const id = name + k; if (!hot.has(id)) { const i = img[name], c = el('canvas'); c.width = i.width; c.height = i.height; const q = c.getContext('2d'); q.drawImage(i, 0, 0); if (k) { q.globalCompositeOperation = 'source-atop'; q.fillStyle = k < 0 ? 'rgba(220,40,30,.55)' : `rgba(226,52,36,${k * .085})`; if (k >= 20) q.fillStyle = k >= 40 ? `rgba(226,52,36,${.45 + (k - 40) * .04})` : `rgba(38,104,226,${.45 + (k - 20) * .04})`; q.fillRect(0, 0, c.width, c.height); } hot.set(id, c); } return hot.get(id); };
+  function beam(type, a, b, heat = 0, alpha = 1, bad = 0, show = 0) { const [n, e] = ART[type], im = tint(n, show || (bad ? -1 : Math.round(clamp((heat - .4) / .55, 0, 1) * 8))), l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = S * THICK[type], k = t / im.height, w = e * k, over = type === 'wood' || type === 'steel' ? t * .35 : 0, L = l + over * 2;
     g.save(); g.globalAlpha *= alpha; g.translate(a[0], a[1]); let r = Math.atan2(b[1] - a[1], b[0] - a[0]); g.rotate(r); if (Math.cos(r) < 0) { g.translate(l, 0); g.rotate(Math.PI); } g.translate(-over, -t / 2);
     if (type === 'rope') { const m = im.width - 2 * e, mw = m * k; for (let x = w; x < L - w - .5; x += mw) { const q = Math.min(mw, L - w - x); g.drawImage(im, e, 0, m * q / mw, im.height, x - .4, 0, q + .8, t); } if (L > w * 2) { g.drawImage(im, 0, 0, e, im.height, 0, 0, w, t); g.drawImage(im, im.width - e, 0, e, im.height, L - w, 0, w, t); } }
     else { g.drawImage(im, 0, 0, e, im.height, 0, 0, w, t); g.drawImage(im, e, 0, im.width - 2 * e, im.height, w - .5, 0, L - 2 * w + 1, t); g.drawImage(im, im.width - e, 0, e, im.height, L - w, 0, w, t); } g.restore(); }
@@ -254,7 +257,8 @@ export async function mount(root, ctx) {
     // 바람: 옆에서 미는 힘이 있다는 표시
     if (level.wind && q && sim.put > .1) { g.strokeStyle = '#ffffffb0'; g.lineWidth = 3; g.lineCap = 'round'; for (let i = 0; i < 6; i++) { const u = (T * .55 + i * .37) % 1.3 - .15, y = 3.9 - i * .62 + Math.sin(i * 9) * .2, x = -4 + u * 9; g.globalAlpha = .7 * Math.sin(clamp(u, 0, 1) * Math.PI); g.beginPath(); g.moveTo(X(x), Y(y)); g.quadraticCurveTo(X(x + .5), Y(y + .1), X(x + 1), Y(y)); g.stroke(); } g.globalAlpha = 1; }
     const order = { road: 3, ball: 4, rope: 0, wood: 1, steel: 2 }, list = bars.map((b, i) => [b, i]).sort((a, b) => order[a[0][4]] - order[b[0][4]]);
-    const one = (b, i, s) => { if (b[4] === 'ball') return; if (s?.seg) { for (const e of s.seg) if (!e.dead) beam('rope', P(sim.N[e.a].x, sim.N[e.a].y), P(sim.N[e.c].x, sim.N[e.c].y), e.now); return; } if (s?.dead) return; beam(b[4], pos(b[0], b[1]), pos(b[2], b[3]), s ? s.now : i >= 0 ? probe.heat[i] || 0 : 0, !q && i >= 0 && probe.loose[i] ? .55 : 1); };
+    const force = s => look > 0 && s && s.peak > .04 ? (s.push ? 40 : 20) + Math.round(clamp(s.peak, 0, 1) * 10) : 0;
+    const one = (b, i, s) => { if (b[4] === 'ball') return; if (s?.seg) { for (const e of s.seg) if (!e.dead) beam('rope', P(sim.N[e.a].x, sim.N[e.a].y), P(sim.N[e.c].x, sim.N[e.c].y), e.now, 1, 0, force(e)); return; } if (s?.dead) return; beam(b[4], pos(b[0], b[1]), pos(b[2], b[3]), s ? s.now : i >= 0 ? probe.heat[i] || 0 : 0, !q && i >= 0 && probe.loose[i] ? .55 : 1, 0, force(s)); };
     for (const [b, i] of list) one(b, i, q && sim.bars[i]); level.base.forEach((b, i) => one(b, -1, q && sim.base[i]));
     if (!q && weak && !prop) { const b = weak, a = pos(b[0], b[1]), c = pos(b[2], b[3]); g.globalAlpha = .55 + Math.sin(T * 5) * .35; ring((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, S * .3, '#e2452f', 4); g.globalAlpha = 1; }
     for (const d of dots) { const p = pos(d.x, d.y); stamp('joint', ...p, S * .2); if (!q && d.goal && (level.hang || level.ride)) { const k = S * .24 + Math.sin(T * 4) * 2; ring(...p, k, '#e2452f', 3); } if (!q && tool === 'ball' && !d.land) ring(...p, S * .15, '#4f8fd0'); if (!q && d.land && !level.mode) ring(...p, S * .15 + (bars.length || press ? 0 : Math.sin(T * 4) * 2.5), '#f5a92e'); if (!q && tool === 'move' && d.own && !d.land) ring(...p, S * .15, '#4f8fd0'); }
@@ -262,10 +266,12 @@ export async function mount(root, ctx) {
     // 끄는 중인 막대
     if (press?.from && MAT[tool]?.max) { const f = P(press.from.x, press.from.y), d = Math.hypot(press.px - press.sx, press.py - press.sy); ring(...f, S * .2, '#f5a92e', 4); if (d > 8) { const t = aim(), e = P(t.b[2], t.b[3]); g.globalAlpha = .28; g.setLineDash([5, 9]); ring(...f, Math.min(MAT[tool].max, (level.money - spent(bars)) / (MAT[tool].cost || 1e-9)) * S, '#3a5375', 2.5); g.setLineDash([]); g.globalAlpha = 1; beam(tool, f, e, 0, .8, t.bad); stamp('joint', ...e, S * .2); ring(...e, S * .17, t.bad ? '#e2452f' : near(t.b[2], t.b[3], .01) ? '#38a169' : '#f5a92e', 4);
       if (MAT[tool].cost && !['add', 'cut', 'swap'].includes(level.mode)) { const c = len(t.b) * MAT[tool].cost, out = t.bad === 'money' || level.money - spent(bars) - c < .06; tag(out && t.bad === 'money' ? '예산이 모자라요' : won(c), e[0], e[1] - S * .2 - 22, out); } } }
-    if (!q && prop && !press) { const p = P(...prop), y = p[1] + S * .3 + Math.abs(Math.sin(T * 3)) * S * .1; ring(...p, S * .2, '#e2452f', 4); g.strokeStyle = '#e2452f'; g.lineWidth = Math.max(4, S * .06); g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(p[0], y + S * .42); g.lineTo(p[0], y); g.moveTo(p[0] - S * .12, y + S * .13); g.lineTo(p[0], y); g.lineTo(p[0] + S * .12, y + S * .13); g.stroke(); tag('이곳을 받쳐 보세요', p[0], p[1] - S * .3 - 18, 1); }
+    if (!q && prop && !press) { const p = P(...prop), y = p[1] + S * .3 + Math.abs(Math.sin(T * 3)) * S * .1; ring(...p, S * .2, '#e2452f', 4); g.strokeStyle = '#e2452f'; g.lineWidth = Math.max(4, S * .06); g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(p[0], y + S * .42); g.lineTo(p[0], y); g.moveTo(p[0] - S * .12, y + S * .13); g.lineTo(p[0], y); g.lineTo(p[0] + S * .12, y + S * .13); g.stroke(); tag(level.clear ? '이곳을 잡아 주세요' : '이곳을 받쳐 보세요', p[0], p[1] - S * .3 - 18, 1); }
     // 힌트: 2는 이음매 자리, 3은 본보기의 흐린 선
-    if (!q && seen > 1) { const H = HINTS[level.no].bars; if (seen > 2) { g.save(); g.globalAlpha = .55; g.strokeStyle = '#fff'; g.lineWidth = S * .17; g.lineCap = 'round'; for (const b of H) { g.beginPath(); g.moveTo(...P(b[0], b[1])); g.lineTo(...P(b[2], b[3])); g.stroke(); } g.globalAlpha = .9; g.strokeStyle = '#3a5375'; g.lineWidth = 2; g.setLineDash([7, 7]); for (const b of H) { g.beginPath(); g.moveTo(...P(b[0], b[1])); g.lineTo(...P(b[2], b[3])); g.stroke(); } g.restore(); }
-      for (const k of new Set(H.flatMap(b => [key(b[0], b[1]), key(b[2], b[3])]))) { const [x, y] = k.split(',').map(Number); if (dots.some(d => Math.hypot(d.x - x, d.y - y) < .12)) continue; g.globalAlpha = .55 + Math.sin(T * 4) * .25; g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(...P(x, y), S * .15, 0, 7); g.fill(); g.globalAlpha = 1; ring(...P(x, y), S * .17, '#e09200', 3); } }
+    if (!q && seen > 1) { const h = HINTS[level.no], H = h.bars || [], spot = (x, y) => { g.globalAlpha = .5 + Math.sin(T * 4) * .25; g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(...P(x, y), S * .15, 0, 7); g.fill(); g.globalAlpha = 1; ring(...P(x, y), S * .17, '#e09200', 3); };
+      if (seen > 2) { const path = () => { for (const b of H) if (b[4] !== 'ball') { g.strokeStyle = g.lineWidth > 2.5 ? '#fff' : b[4] === 'wood' ? '#7a4a1c' : b[4] === 'rope' ? '#a86f00' : '#1d3350'; g.beginPath(); g.moveTo(...P(b[0], b[1])); g.lineTo(...P(b[2], b[3])); g.stroke(); } }; g.save(); g.lineCap = 'round'; g.globalAlpha = .55; g.lineWidth = Math.max(5, S * .15); path(); g.globalAlpha = .95; g.lineWidth = 2.2; g.setLineDash([7, 7]); path(); g.restore(); for (const b of H) if (b[4] === 'ball') stamp('weight', X(b[0]), Y(b[1]) + S * .25, S * .42, 0, .55); }
+      for (const p of h[seen > 2 ? 'b' : 'a'] || []) spot(...p);
+      for (const k of new Set(H.flatMap(b => [key(b[0], b[1]), key(b[2], b[3])]))) { const [x, y] = k.split(',').map(Number); if (!dots.some(d => Math.hypot(d.x - x, d.y - y) < .12)) spot(x, y); } }
     // 손님들
     if (level.goal) { const first = level.loads[0], u = q ? clamp(sim.lt / (first.ramp || 1), 0, 1) : 0, on = q && (sim.k > 0 || first.ball || u > .25), full = q ? sim.k > 0 ? clamp(sim.k > 1 ? 1 : sim.lt / 1.5, 0, 1) : 0 : 0, hover = on ? 0 : (q ? 1 - u * 4 : 1) * (S * .35 + Math.sin(T * 2) * 3);
       for (const [n, ia, ib, wide] of level.sit || []) { const A = pos(...level.goal[ia]), B = pos(...level.goal[ib]), L = flip > 0 ? [A, B] : [B, A], im = n === 'house' ? img.room : img[n], snow = n === 'snow', w = S * wide * (snow ? 1 : 1 + full * .12), h = w * im.height / im.width * (snow ? .42 + (q ? Math.min(1, sim.k ? .55 + full * .45 : u * .55) : .05) * .4 : 1); g.save(); g.translate((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 - (snow || n === 'house' ? 0 : hover)); g.rotate(Math.atan2(L[1][1] - L[0][1], L[1][0] - L[0][0])); g.globalAlpha = q || snow || n === 'house' ? 1 : .8; g.drawImage(im, -w / 2, -h - S * .05, w, h); if (n === 'house') stamp(q && sim.fail ? 'dizzy' : q && sim.pass ? 'cheer' : q ? 'worry' : 'sit', 0, -h * .46, w * .62, 0, 1, flip); g.restore(); }
@@ -276,6 +282,7 @@ export async function mount(root, ctx) {
     const o0 = level.loads[0].ball, orb = (o, a) => stamp('ball', X(o.x), Y(o.y), o.r * 2 * S, (o.x * flip / o.r) % 6.2832, a); if (q) sim.balls.forEach(o => orb(o, 1)); else if (o0) { orb({ ...o0, y: o0.y + Math.sin(T * 3) * .04 }, .9); if (!o0.vx) { g.setLineDash([4, 10]); g.strokeStyle = '#3a537570'; g.lineWidth = 2.5; for (const l of level.loads) { g.beginPath(); g.moveTo(X(l.ball.x), Y(l.ball.y) + S * .5); g.lineTo(X(l.ball.x), Y(level.low)); g.stroke(); } g.setLineDash([]); } else if (!level.bin) { g.setLineDash([4, 10]); g.strokeStyle = '#3a537590'; g.lineWidth = 2.5; g.beginPath(); for (let t = 0; t < 1.1; t += .1) g.lineTo(X(o0.x + o0.vx * t), Y(o0.y + o0.vy * t - 5 * t * t)); g.stroke(); g.setLineDash([]); } }
     if (shout && q) { const c = sim.cars[sim.k]?.w?.[0], o = sim.balls[sim.k], x = c ? X(c.x) : o ? X(o.x) : X(3.9), y = c ? Y(Math.max(c.y, level.view[1] + 1)) - S * 1.2 : o ? Y(Math.max(o.y, level.view[1] + 1)) - S * .6 : Y(0) - S * 1.2; note(shout.t, x, y); }
     for (const b of bits) { const [n] = b.t === 'wood' ? ['bar2'] : b.t === 'rope' ? ['rope2'] : ART[b.t], im = img[n], w = b.L / 2 * S, t = S * THICK[b.t] * (b.t === 'rope' ? 1.6 : 1); g.save(); g.translate(X(b.x), Y(b.y)); g.rotate(-b.a * flip); g.drawImage(im, b.s * flip < 0 ? 0 : im.width / 2, 0, im.width / 2, im.height, -w / 2, -t / 2, w, t); g.restore(); }
+    if (q && look > 0) { const y = vh - 34; tag2('당겨지는 막대', vw / 2 - 86, y, '#2668e2'); tag2('눌리는 막대', vw / 2 + 86, y, '#d8432f'); }
     for (const p of puffs) { const a = clamp(p.life / p.max * 1.5, 0, 1); if (p.n === 'dust') { g.fillStyle = '#b79f83'; g.globalAlpha = a * .45; g.beginPath(); g.arc(X(p.x), Y(p.y), p.w * S * (1.6 - a * .8), 0, 7); g.fill(); g.globalAlpha = 1; } else stamp(p.n, X(p.x), Y(p.y), p.w * S * (1.15 - a * .3), 0, a); }
     const r = q ? [+!!sim.pass, +(sim.pass && thrift(level, bars)), +!!sim.calm] : [0, 0, 0]; [...hud.children].forEach((x, i) => x.classList.toggle('on', !!r[i]));
   }
@@ -283,9 +290,9 @@ export async function mount(root, ctx) {
   function frame(t) {
     if (dead) return; raf = requestAnimationFrame(frame); const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t; if (map) return; jig *= Math.exp(-dt * 4);
     if (!end && !card && phase !== 'crash') clock += dt;
-    if (phase !== 'build' && !end) { slow = Math.min(1, slow + dt * .9); if (sim.fail || sim.done) stop += dt; if (!sim.done) { for (acc += dt * slow; acc >= DT; acc -= DT) sim.step(); events(); }
+    if (phase !== 'build' && !end) { slow = Math.min(1, slow + dt * .9); if (look <= 0 && (sim.fail || sim.done)) stop += dt; if (look > 0) look -= dt; else if (!sim.done) { for (acc += dt * slow; acc >= DT; acc -= DT) sim.step(); events(); }
       for (const b of bits) { b.vy -= 9 * dt * slow; b.x += b.vx * dt * slow; b.y += b.vy * dt * slow; b.a += b.va * dt * slow; } bits = bits.filter(b => b.y > level.floor - 1.5);
-      if (cheerT > 0 && (cheerT -= dt) <= 0) say(''); if (!saved && (sim.done || sim.fail && !sim.pass && stop > .7)) verdict();
+      if (look <= 0 && cheerT > 0 && (cheerT -= dt) <= 0) say(''); if (!saved && (sim.done || sim.fail && !sim.pass && stop > .7)) verdict();
       if (phase === 'run' && sim.done && stop > (sim.calm || sim.trap ? .8 : 2.4)) finish(); if (phase === 'crash' && stop > 4.2) retry(); }
     if (demo && sim?.fail && stop > 2.2) endDemo();
     if (shout && (shout.life -= dt) <= 0) shout = null;
