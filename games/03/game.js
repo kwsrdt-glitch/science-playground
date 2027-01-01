@@ -77,7 +77,8 @@ export async function mount(root, ctx) {
     if (tips) return closeTips(); if (phase !== 'build' || demo) return; if (!(ctx.data.stages[level.id]?.c > 0)) return say('먼저 한 번 출발해 보세요. 그다음에 힌트가 열려요');
     if (seen) hintSay(); else { why.hidden = true; say('힌트를 보면 점수만 깎이고 별은 그대로예요'); } const n = seen + 1; if (n > 3) return;
     // 실수로 누르는 것 막기: 전구를 누르고 단추를 한 번 더 눌러야 열린다. 뜨자마자 누른 것은 무시하고, 안 누르면 저절로 닫힌다
-    const born = performance.now(), kind = ['생각할 점', '눈여겨볼 자리', ['cut', 'swap'].includes(level.mode) ? '답에 가까운 자리' : '본보기 모양'][n - 1]; const card = tips = el('div', 'tips', el('b', '', `힌트 ${n}: ${kind}`), el('button', '', `눌러서 보기 (-${CUT[n] - CUT[seen]}점)`)); setTimeout(() => { if (tips === card) closeTips(); }, 8000);
+    const born = performance.now(), kind = ['', { cut: '빼도 되는 막대', hang: '쇠공을 매달 만한 다섯 곳', swap: '힘든 막대 다섯 개' }[level.mode] || '이음매 자리', { cut: '빼야 할 막대 모두', hang: '쇠공을 매달 세 곳', swap: '답이 들어 있는 막대 두 개', move: '이음매를 옮긴 모양' }[level.mode] || '본보기 다리 모양'][n - 1]; // 첫 힌트는 한 줄 도움말이라 제목을 붙이지 않는다
+    const card = tips = el('div', 'tips', ...(kind ? [el('b', '', kind)] : []), el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`)); setTimeout(() => { if (tips === card) closeTips(); }, 8000);
     card.lastChild.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); hintSay(); }; box.append(tips);
   }
   bulb.onclick = () => { if (map || end || card || phase !== 'build') return; showTips(); };
