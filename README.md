@@ -38,3 +38,8 @@ Vercel 프로젝트 science-playground 의 Production Branch 는 `claude/project
 18단계. 앞 단계를 통과해야 다음이 열린다. 운은 쓰지 않아 같은 수에는 늘 같은 결과가 나온다.
 
 `rules.js` 가 번지는 규칙(차례대로 두는 마을 `vac`, 미리 놓고 지켜보는 마을 `plan`, 첫 환자 찾기 `find`, 교실 `class`, 광장 `plaza`), `levels.js` 가 단계 자료, `story.js` 가 단계를 처음 열 때 나오는 시작 장면, `help.js` 가 ? 를 누르면 나오는 그림 설명 창이다. 별은 지킨 수로 정한다(`best` 셋, `two` 둘, `pass` 하나). `node tools/check-epidemic.mjs [단계…]` 가 단계마다 가장 좋은 답과 아무렇게나 했을 때의 통과율을 잰다. 게임만 따로 해 볼 때는 `tools/trial/epidemic.html` 을 맨 위 폴더에 두고 연다.
+
+## 회로 연결(games/05, 5차시)
+24단계(전선 잇기 21, 스페셜 3: 6 밤길 배웅, 13 심술쟁이 몰기, 20 상자 속 비밀). 동그라미끼리 끌어 전선을 잇고, 조건이 모두 맞는지 확인한다. 저항·전류·전압 같은 말과 계산은 쓰지 않고 전구는 꺼짐·어두움·밝음·터짐으로만 보인다.
+
+`rules.js` 가 회로 계산, `levels.js` 가 단계 자료, `story.js` 가 시작 장면(시작 장면 카드는 공용 `shared/story.js`), `help.js` 가 그림 설명 창이다. 별은 확인을 몇 번 만에 맞혔는지로 정하고(1번 셋, 2번 둘, 그다음 하나), 꼭 필요한 것보다 더 쓴 전선은 한 가닥에 2점씩 깎는다. 학번에 따라 좌우와 번호가 바뀌므로 글 속의 번호는 꼭 `S1`, `B1` 로 적는다. `node tools/check-circuit.mjs [단계…]` 가 모든 잇는 방법을 따져 정답과 찍어서 맞을 확률을 잰다. 게임만 따로 해 볼 때는 `tools/trial/circuit.html` 을 맨 위 폴더에 두고 연다.
