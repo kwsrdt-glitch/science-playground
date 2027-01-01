@@ -1,0 +1,39 @@
+/* 단계 고르기·끝 화면·위 단추는 1차시(games/01/game.css)와 같은 모양을 그대로 쓴다 */
+.g6 { background: #16223f; word-break: keep-all; }
+.g6 canvas { left: 0; top: 0; transform: none; width: 100%; height: 100%; }
+.g6 [hidden] { display: none !important; }
+.g6 .top button { background: #ffffffd8; }
+.g6 .hint { position: absolute; top: 8px; left: 0; right: 0; text-align: center; pointer-events: none; }
+.g6 .hint > div { display: inline-block; background: #ffffffec; border-radius: 22px; padding: 7px 22px 7px; max-width: calc(100vw - 480px); box-sizing: border-box; }
+.g6 .hint .tip { display: block; font-size: 20px; line-height: 1.3; color: #1d3350; }
+.g6 .goal { display: flex; align-items: center; justify-content: center; gap: 5px; height: 36px; margin-top: 3px; }
+.g6 .goal img { height: 36px; width: auto; opacity: .55; } .g6 .goal img.on { opacity: 1; }
+.g6 .goal u { width: 1px; height: 22px; background: #1d335030; margin: 0 8px; }
+.g6 .goal i { width: 24px; height: 24px; } .g6 .goal i svg { fill: #c3ced8; } .g6 .goal i.on svg { fill: #f2a51e; }
+.g6 .goal.glow i { animation: g6glow 1s infinite; } @keyframes g6glow { 50% { transform: scale(1.35); } }
+.g6 .tools { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); display: flex; gap: 10px; }
+.g6 .tools button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 50px; padding: 0 18px; border-radius: 20px; background: #ffffffe8; font-size: 18px; } .g6 .tools button:disabled { opacity: .5; cursor: default; }
+.g6 .tools svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.g6 .go { position: absolute; right: 24px; bottom: max(20px, env(safe-area-inset-bottom)); background: #b8472a; color: #fff; font-size: 27px; font-weight: 700; padding: 13px 44px; border-radius: 30px; animation: g6beat 1.3s ease-in-out infinite; } @keyframes g6beat { 50% { transform: scale(1.07); } }
+.g6.telling .tools, .g6.telling .go { visibility: hidden; } .g6.telling.showgo .go { visibility: visible; pointer-events: none; } .g6.telling .hint .tip, .g6.telling .hint { visibility: hidden; }
+.g6 .aim { background: #fff4dc; border-radius: 16px; padding: 10px 18px; margin-bottom: 8px; }
+.g6 .aim p { margin: 0; font-size: clamp(16px, 3.4vh, 26px); color: #1d3350; } .g6 .aim p b { background: #b8472a; color: #fff; border-radius: 10px; padding: 2px 12px; margin-right: 10px; font-weight: 400; }
+.g6 .aim div { margin-top: 5px; display: flex; justify-content: center; gap: 24px; font-size: clamp(13px, 2.5vh, 19px); } .g6 .aim i { font-style: normal; color: #e0930f; margin-right: 6px; }
+.g6 .help-card { padding-top: 14px; } .g6 .help-card h3 { margin: 0 0 8px; font-size: clamp(15px, 3.4vh, 26px); } .g6 .help-card figure { width: min(428px, 42vw, calc((100vh - 310px) * 1.19)); } .g6 .help-card figcaption { font-size: clamp(13px, 2.8vh, 21px); }
+.g6 .help .help-card .again { grid-column: 1; justify-self: start; background: none; color: #4a5f78; font-size: 16px; padding: 8px 4px; text-decoration: underline; }
+.g6 .end { background: #f3f9fdde; text-align: center; } .g6 .end small { font-size: 20px; color: #3a5375; font-weight: 500; }
+.g6 .map .cards { flex: none; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: max(118px, calc((100vh - 130px) / 4)); }
+@media (min-height: 501px) { .g6 .story { width: min(760px, 92vw); padding: 8px 16px 11px; grid-template-columns: 84px 1fr 100px; } .g6 .story p { font-size: 23px; } .g6 .story small { font-size: 18px; margin-top: 1px; } .g6 .story button { font-size: 18px; padding: 10px 0; } .g6 .story .jump { font-size: 15px; } }
+/* 힌트: 3차시, 5차시와 같은 자리, 같은 크기 */
+.g6 .top .lamp { position: absolute; top: 8px; right: 174px; color: #b87400; } .g6.telling .top .lamp { visibility: hidden; }
+.g6 .tips { position: absolute; z-index: 3; top: 66px; right: 40px; min-width: 150px; padding: 9px 18px; border-radius: 16px; background: #fff; color: #1d3350; text-align: center; box-shadow: 0 3px 12px #1d2d4040; }
+.g6 .tips b { display: block; font-size: 19px; } .g6 .tips span { display: block; font-size: 16px; } .g6 .tips small { font-size: 15px; color: #9a6200; }
+@media (max-height: 500px) {
+  .g6 .tips { top: 56px; right: 122px; min-width: 120px; padding: 6px 14px; } .g6 .tips b { font-size: 16px; } .g6 .tips span, .g6 .tips small { font-size: 13px; }
+  .g6 .hint { top: 5px; padding: 0 226px 0 122px; } .g6 .hint > div { max-width: 100%; padding: 3px 10px; border-radius: 14px; } .g6 .hint .tip { font-size: 13px; line-height: 1.25; } .g6 .goal { height: 20px; margin-top: 1px; gap: 3px; } .g6 .goal img { height: 20px; } .g6 .goal i { width: 15px; height: 15px; } .g6 .goal u { height: 14px; margin: 0 5px; }
+  .g6 .tools { left: 8px; bottom: 6px; flex-direction: column; gap: 4px; } .g6 .tools button { width: 92px; height: 28px; padding: 0; font-size: 13px; border-radius: 12px; gap: 3px; } .g6 .tools svg { width: 14px; height: 14px; }
+  .g6 .go { right: 12px; bottom: 10px; font-size: 18px; padding: 10px 24px; border-radius: 18px; }
+  .g6 .map .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 118px; gap: 6px; }
+  .g6 .end .stars { font-size: 44px; } .g6 .end h2 { font-size: 26px; } .g6 .end p { font-size: 19px; } .g6 .end small { font-size: 15px; } .g6 .end .btns { margin-top: 6px; }
+  .g6 .aim { padding: 5px 12px; margin-bottom: 4px; } .g6 .help-card { padding-top: 8px; } .g6 .help-card figure { width: min(42vw, 250px); } .g6 .help-card figure > div { width: min(100%, calc((100vh - 186px) * 1.19)); margin: 0 auto; } .g6 .help .help-card .again { font-size: 13px; }
+}
