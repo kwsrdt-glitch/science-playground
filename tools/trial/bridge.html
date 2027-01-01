@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>내진 탑 쌓기 시험판</title>
-<meta name="claude:search" content="내진 탑 쌓기 게임 시험판. 막대를 이어 탑을 짓고 지진을 일으켜 탑 위의 몬스터를 지키는 과학 게임으로, Poly Bridge와 비슷하다. 1, 3, 6, 7, 9, 11, 13, 18단계를 해 볼 수 있다.">
+<title>다리 건설 시험판</title>
+<meta name="claude:search" content="다리 건설 게임 시험판. 막대를 자유롭게 이어 다리와 받침대를 짓고 버스, 물탱크, 몬스터를 버티게 하는 과학 게임으로, Poly Bridge와 비슷하다. 1, 6, 7, 12단계를 해 볼 수 있다.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#9db9c4;color-scheme:light}#turn{display:none}@media(orientation:portrait){#turn{display:grid;place-items:center;position:fixed;inset:0;z-index:9;background:#9db9c4;color:#fff;font:700 24px system-ui}}.g1 .map header button{display:none}.g1 .map header b{margin-left:12px}</style>
 </head>
@@ -13,8 +13,8 @@
 <script type="module">
 // 학생 앱과 따로 도는 시험판. 기록은 이 기기에만 남는다
 import { mount } from './games/03/game.js';
-const mem = {}, get = (k, d) => { try { const v = localStorage.getItem('tower-' + k); return v === null ? d : JSON.parse(v); } catch { return mem[k] ?? d; } };
-const set = (k, v) => { mem[k] = v; try { localStorage.setItem('tower-' + k, JSON.stringify(v)); } catch {} };
+const mem = {}, get = (k, d) => { try { const v = localStorage.getItem('bridge-' + k); return v === null ? d : JSON.parse(v); } catch { return mem[k] ?? d; } };
+const set = (k, v) => { mem[k] = v; try { localStorage.setItem('bridge-' + k, JSON.stringify(v)); } catch {} };
 const data = get('data', { stages: {} });
 window.play = await mount(document.getElementById('game'), { teacher: true, data, store: { get, set }, exit() {}, test: window.TEST,
   record(e) { const g = data.stages[e.s] ||= { b: 0, sc: 0, c: 0, f: 0, ok: 0 }; g.c++; if (e.r === 'fail') g.f++; if (e.r === 'win') g.ok = 1; g.b = Math.max(g.b, e.st); g.sc = Math.max(g.sc, e.sc); (window.LOG ||= []).push(e); set('data', data); } });

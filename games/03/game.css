@@ -6,27 +6,24 @@
 .g3 .hint[hidden] { display: none; }
 .g3 .hint span { display: inline-block; background: #ffffffd0; border-radius: 22px; padding: 7px 20px; font-size: 18px; box-shadow: none; }
 .g3 .hint span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f5a92e; margin-right: 9px; vertical-align: 2px; }
-.g3 .tray { position: absolute; left: 0; right: 0; bottom: max(6px, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 14px; pointer-events: none; transition: opacity .2s; }
+.g3 .tray { position: absolute; left: 0; right: 0; bottom: max(6px, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 12px; pointer-events: none; transition: opacity .2s; }
 .g3 .tray button { pointer-events: auto; background: none; padding: 0; min-width: 48px; min-height: 48px; display: flex; align-items: center; justify-content: center; }
 .g3 .tray img { display: block; pointer-events: none; -webkit-user-drag: none; }
 .g3 .tray .part { background: #ffffffb8; border-radius: 30px; height: 50px; padding: 0 18px 0 14px; gap: 10px; font-size: 24px; }
 .g3 .tray .part small { font-size: 14px; color: #5b6b80; white-space: nowrap; }
 .g3 .tray .part small.ok { color: #b87400; }
+.g3 .tray .part { height: 54px; flex-direction: column; gap: 3px; padding: 4px 16px; border-radius: 18px; }
+.g3 .tray .part img { max-height: 24px; object-fit: fill; }
+.g3 .tray .part small { line-height: 1; }
+.g3 .coins { display: flex; align-items: center; gap: 7px; height: 54px; padding: 0 16px 0 10px; border-radius: 27px; background: #ffffffd0; font-size: 26px; }
+.g3 .coins b { font-weight: 400; min-width: 1.2em; } .g3 .coins small { font-size: 14px; color: #5b6b80; white-space: nowrap; } .g3 .coins small.ok { color: #b87400; }
 .g3 .tray .on { box-shadow: 0 0 0 3px #f5a92e; background-color: #fff; }
 .g3 .tray .tool { border-radius: 50%; width: 58px; height: 58px; }
 .g3 .tray .tool img { width: 54px; }
 .g3 .tray .tool.on { background: #fff; }
-.g3.big .wave { width: clamp(180px, 25vw, 310px); }
-.g3 .speed { pointer-events: auto; display: flex; align-items: center; gap: 14px; width: min(500px, 42vw); height: 54px; padding: 0 22px; border-radius: 30px; background: #3a5375d9; color: #fff; font-size: 18px; white-space: nowrap; }
-.g3 .speed input { flex: 1; min-width: 0; height: 48px; margin: 0; background: none; appearance: none; -webkit-appearance: none; touch-action: none; }
-.g3 .speed input::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: #ffffff66; }
-.g3 .speed input::-webkit-slider-thumb { -webkit-appearance: none; width: 36px; height: 36px; margin-top: -13px; border-radius: 50%; background: #f5a92e; border: 4px solid #fff; box-sizing: border-box; }
-.g3 .speed input::-moz-range-track { height: 10px; border-radius: 5px; background: #ffffff66; } .g3 .speed input::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: #f5a92e; border: 4px solid #fff; }
 .g3 .go { position: absolute; right: 20px; bottom: max(10px, env(safe-area-inset-bottom)); width: clamp(84px, 11vw, 134px); padding: 0; background: none; transition: opacity .2s; }
 .g3 .go img { display: block; width: 100%; pointer-events: none; }
 .g3 .go:active { transform: translateY(3px); }
-.g3 .wave { position: absolute; left: 16px; bottom: max(8px, env(safe-area-inset-bottom)); width: clamp(112px, 16vw, 200px); padding: 7px 10px 6px; border-radius: 16px; background: #3a5375d9; color: #fff; font-size: 17px; line-height: 1.1; text-align: center; }
-.g3 .wave svg { display: block; width: 100%; } .g3 .wave:active { transform: translateY(2px); } .g3.shake .wave span { visibility: hidden; }
 .g3.shake .tray, .g3.shake .go { opacity: 0; pointer-events: none; }
 .g3.shake .tray button, .g3.shake .go { pointer-events: none; }
 .g3 .why { position: absolute; top: 58px; left: 0; right: 0; text-align: center; pointer-events: none; }
@@ -39,7 +36,7 @@
   .g3 .hint span { font-size: 13px; padding: 4px 12px; } .g3 .why span { font-size: 15px; padding: 6px 16px; }
   .g3 .hint span::before { width: 6px; height: 6px; margin-right: 6px; vertical-align: 1px; }
   .g3 .tray { bottom: 4px; gap: 8px; } .g3 .tray .part { height: 44px; font-size: 18px; padding: 0 12px 0 10px; gap: 7px; } .g3 .tray .part small { font-size: 12px; }
-  .g3 .tray .tool { width: 48px; height: 48px; } .g3 .tray .tool img { width: 42px; } .g3 .go { bottom: 4px; width: 78px; } .g3 .speed { height: 46px; font-size: 14px; gap: 9px; padding: 0 14px; width: 46vw; margin-left: 84px; } .g3 .wave { left: 10px; bottom: 4px; padding: 4px 8px; font-size: 13px; }
+  .g3 .tray .part { height: 46px; padding: 3px 10px; } .g3 .tray .part img { width: 42px !important; } .g3 .coins { height: 44px; font-size: 20px; padding: 0 10px 0 7px; } .g3 .coins img { width: 24px !important; } .g3 .coins small { font-size: 12px; } .g3 .tray .tool { width: 48px; height: 48px; } .g3 .tray .tool img { width: 42px; } .g3 .go { bottom: 4px; width: 78px; }
 }
 .g3 .end small { font-size: 19px; color: #3a5375; }
 @media (max-height: 500px) { .g3 .end small { font-size: 15px; } .g3 .end .stars { font-size: 48px; } .g3 .end h2 { font-size: 26px; } .g3 .end .btns { margin-top: 4px; } }

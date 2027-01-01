@@ -27,3 +27,6 @@ Vercel 프로젝트 science-playground 의 Production Branch 는 `claude/project
 
 ## 달 착륙(games/02, 2차시)
 25단계. 착륙하면 통과, 점수는 별 수에 따라 10·16·26·40점. `node tools/check-lander.mjs` 가 정해진 연료로 별 3개까지 되는지 확인한다. `tools/trial/lander.html` 은 게임만 따로 해 보는 시험 화면이다.
+
+### 3차시 다리 건설 (games/03, 시험판: 1·6·7·12단계)
+이음매에서 끌어 막대를 놓고, 버스·물탱크·몬스터가 지나가거나 올라가도 버티게 짓는다. 놓는 자리는 정해 두지 않는다. 버티면 통과, 돈을 정한 만큼 남기면 별, 1.5배 무거운 손님까지 버티면 별. `sim.js` 가 무게 계산, `levels.js` 가 단계 자료다. `node tools/check-bridge.mjs [단계]` 가 교과서 모양이 통과하는지, 가장 싼 답이 얼마인지, 아무렇게나 지은 다리가 통과하지 않는지 확인한다(`tools/bridge-solutions.json` 이 예시 답). `tools/trial/bridge.html` 은 게임만 따로 해 보는 시험 화면이다(저장소 맨 위 경로에 index.html로 두고 연다). 학생 앱에는 아직 연결하지 않았다.
