@@ -35,7 +35,7 @@
 .g4 .go { position: absolute; right: 20px; bottom: max(10px, env(safe-area-inset-bottom)); width: clamp(84px, 11vw, 134px); padding: 0; background: none; }
 .g4 .go img { display: block; width: 100%; pointer-events: none; }
 .g4 .go:active { transform: translateY(3px); }
-.g4 .go[hidden], .g4 .tray > [hidden], .g4 .hint[hidden] { display: none; }
+.g4 .go[hidden], .g4 .tray > [hidden], .g4 .hint[hidden] { display: none !important; }
 .g4.busy .tray button { opacity: .45; pointer-events: none; }
 .g4 .end small { font-size: 19px; color: #3a5375; }
 .g4 .end { background: #f3f9fdd8; }
@@ -63,6 +63,14 @@
 .g4.telling .tray, .g4.telling .go { visibility: hidden; }
 .g4 .help .help-card .again { grid-column: 1; justify-self: start; background: none; color: #4a5f78; font-size: 16px; padding: 8px 4px; text-decoration: underline; }
 .g4 .end .faces { --w: clamp(16px, calc(78vw / var(--m, 22)), 44px); margin: 6px 0; } .g4 .end .faces > b { font-size: 40px; min-width: 50px; } .g4 .end .faces > div { padding-bottom: 24px; }
+.g4 .tray em { font-style: normal; font-size: 17px; color: #4a5f78; white-space: nowrap; } .g4 .clock { gap: 10px; } .g4 .tray .clock { width: 270px; }
+.g4 .tray .undo { width: auto; display: flex; align-items: center; gap: 6px; padding: 0 18px 0 12px; border-radius: 20px; font-size: 17px; } .g4 .tray .undo svg { width: 28px; height: 28px; }
+.g4 .more em ~ em + svg { width: 30px; height: 30px; } .g4 .more em ~ em { margin-left: 8px; }
+/* 시작 단추: 무엇을 하는 단추인지 말풍선으로 알려 주고, 눌러야 할 때 천천히 커졌다 작아진다 */
+.g4 .call { position: absolute; right: 0; bottom: calc(100% + 12px); background: #1d3350; color: #fff; font-size: 20px; line-height: 1.3; white-space: nowrap; padding: 9px 16px; border-radius: 16px; pointer-events: none; }
+.g4 .call::after { content: ''; position: absolute; right: 46px; top: 100%; border: 9px solid transparent; border-top-color: #1d3350; border-bottom: 0; }
+.g4 .go img { animation: g4beat 1.3s ease-in-out infinite; } @keyframes g4beat { 50% { transform: scale(1.09); } } .g4 .go.nudge { animation: g4nudge .4s; } @keyframes g4nudge { 25% { transform: translateX(-9px); } 75% { transform: translateX(9px); } }
+.g4.telling.showgo .go { visibility: visible; }
 @media (max-height: 500px) {
   .g4 .faces { --w: clamp(13px, calc((100vw - 330px) / 23), 24px); gap: 5px; } .g4 .faces > b { font-size: 18px; min-width: 22px; } .g4 .faces > div { padding-bottom: 13px; } .g4 .faces u svg { width: 14px; height: 14px; } .g4 .faces u { margin-right: -7px; } .g4 .faces u em { font-size: 10px; }
   .g4 .story { bottom: 8px; padding: 7px 14px 8px; border-radius: 18px; } .g4 .story p { font-size: 18px; margin-top: 3px; } .g4 .story small { font-size: 13px; margin-top: 1px; } .g4 .story { grid-template-columns: 62px 1fr 78px; } .g4 .story .main, .g4 .story .before { font-size: 15px; padding: 9px 0; } .g4 .story .jump { font-size: 13px; }
@@ -77,5 +85,7 @@
   .g4 .stock { font-size: 18px; padding: 0 12px 0 8px; } .g4 .stock img { height: 32px; } .g4 .stock.fence img { height: 24px; } .g4 .goal { font-size: 14px; padding: 0 12px; gap: 7px; } .g4 .goal b { font-size: 18px; } .g4 .tray .redo { font-size: 14px; padding: 0 12px; }
   .g4 .more { font-size: 14px; padding: 0 10px; gap: 3px; } .g4 .more svg { width: 22px; height: 22px; } .g4 .more svg:first-of-type { width: 34px; height: 34px; padding: 4px; } .g4 .more img { height: 26px; }
   .g4 .go { width: 76px; bottom: 4px; } .g4 .end small { font-size: 15px; } .g4 .end .stars { font-size: 36px; } .g4 .end h2 { font-size: 26px; } .g4 .end .btns { margin-top: 4px; }
+  .g4 .call { font-size: 13px; padding: 5px 10px; border-radius: 10px; bottom: calc(100% + 8px); } .g4 .call::after { right: 28px; } .g4.telling.showgo .go { bottom: 82px; }
+  .g4 .tray em { font-size: 12px; } .g4 .stock em, .g4 .tray .undo span { display: none; } .g4 .tray .undo { width: 42px; padding: 10px; } .g4 .tray .undo svg { width: 22px; height: 22px; } .g4 .tray .clock { width: 104px; height: 40px; flex-direction: column; align-items: stretch; justify-content: center; gap: 3px; } .g4 .tray .clock i { flex: none; height: 9px; } .g4 .more { max-width: 124px; } .g4 .more svg { width: 18px; height: 18px; } .g4 .more em:first-child { flex-basis: 100%; margin: 0; } .g4 .more em ~ em + svg { width: 18px; height: 18px; } .g4 .more svg:first-of-type { width: 28px; height: 28px; } .g4 .more em ~ em { display: none; }
 }
 body:has(.g4 .help) #fs { display: none; } /* 좁은 화면에서 전체화면 단추가 목표를 가리지 않게 */
