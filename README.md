@@ -35,6 +35,6 @@ Vercel 프로젝트 science-playground 의 Production Branch 는 `claude/project
 본 힌트 수는 기기와 `stats.h`(서버)에 함께 남긴다. 학번 끝자리가 홀수면 좌우가 뒤집혀 보인다.
 
 ## 감염병 막기(games/04, 4차시, 시험판)
-아직 학생 앱에 연결하지 않았다. 18단계 가운데 1 길목 지키기, 4 광장에 금 긋기, 9 자리 바꾸기, 17 간호사만 있다. 운은 쓰지 않아 같은 수에는 늘 같은 결과가 나온다.
+아직 학생 앱에 연결하지 않았다. 모두 18단계다. 운은 쓰지 않아 같은 수에는 늘 같은 결과가 나온다.
 
-`rules.js` 가 번지는 규칙(마을 `vac`, 교실 `class`, 광장 `plaza`), `levels.js` 가 단계 자료, `help.js` 가 그림 설명 창이다. 별은 지킨 수로 정한다(`best` 셋, `two` 둘, `pass` 하나). `node tools/check-epidemic.mjs` 가 단계마다 가장 좋은 답과 아무렇게나 했을 때의 통과율을 잰다. 게임만 따로 해 볼 때는 `tools/trial/epidemic.html` 을 맨 위 폴더에 두고 연다.
+`rules.js` 가 번지는 규칙(차례대로 두는 마을 `vac`, 미리 놓고 지켜보는 마을 `plan`, 첫 환자 찾기 `find`, 교실 `class`, 광장 `plaza`), `levels.js` 가 단계 자료, `help.js` 가 그림 설명 창이다. 별은 지킨 수로 정한다(`best` 셋, `two` 둘, `pass` 하나). `node tools/check-epidemic.mjs [단계…]` 가 단계마다 가장 좋은 답과 아무렇게나 했을 때의 통과율을 잰다. 게임만 따로 해 볼 때는 `tools/trial/epidemic.html` 을 맨 위 폴더에 두고 연다.

@@ -3,8 +3,13 @@
 .g4 canvas { left: 0; top: 0; transform: none; width: 100%; height: 100%; }
 .g4 .top .q { position: absolute; top: 8px; right: 122px; font: 700 24px/1 system-ui; color: #3a5375; padding: 0; }
 .g4 .hint { position: absolute; top: 60px; left: 0; right: 0; text-align: center; pointer-events: none; }
-.g4 .hint span { display: inline-block; background: #ffffffe0; border-radius: 22px; padding: 7px 20px; font-size: 18px; }
-.g4 .hint span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f5a92e; margin-right: 9px; vertical-align: 2px; }
+.g4 .hint > div { display: inline-block; background: #ffffffe6; border-radius: 22px; padding: 7px 22px; line-height: 1.35; max-width: 92vw; }
+.g4 .hint b { display: block; font-weight: 700; font-size: 20px; color: #b8472a; }
+.g4 .hint span { display: block; font-size: 17px; } .g4 .hint span[hidden] { display: none; }
+.g4 .aim { background: #fff4dc; border-radius: 16px; padding: 10px 18px; margin-bottom: 8px; }
+.g4 .aim p { margin: 0; font-size: clamp(16px, 3.8vh, 28px); color: #1d3350; } .g4 .aim p b { background: #b8472a; color: #fff; border-radius: 10px; padding: 2px 12px; margin-right: 10px; font-weight: 400; }
+.g4 .aim div { margin-top: 5px; display: flex; justify-content: center; gap: 24px; font-size: clamp(13px, 2.6vh, 20px); } .g4 .aim i { font-style: normal; color: #f0a020; margin-right: 6px; }
+.g4 .help-card { word-break: keep-all; padding-top: 14px; } .g4 .help-card h3 { margin: 0 0 8px; font-size: clamp(15px, 3.4vh, 26px); } .g4 .help-card figure { width: min(428px, 42vw, calc((100vh - 310px) * 1.19)); } .g4 .help-card figcaption { font-size: clamp(13px, 2.8vh, 21px); }
 .g4 .tray { position: absolute; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 12px; pointer-events: none; transition: opacity .2s; }
 .g4 .tray > * { background: #ffffffe8; height: 58px; border-radius: 20px; }
 .g4 .tray button { pointer-events: auto; }
@@ -20,6 +25,11 @@
 .g4 .tray .undo { width: 58px; padding: 15px; border-radius: 50%; }
 .g4 .tray .undo svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .g4 .tray .redo { padding: 0 18px; font-size: 17px; }
+.g4 .more { display: flex; align-items: center; gap: 6px; padding: 0 16px; font-size: 18px; }
+.g4 .more em { font-style: normal; margin-right: 4px; }
+.g4 .more svg { width: 30px; height: 30px; fill: none; stroke: #8fa3b5; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.g4 .more svg:first-of-type { width: 46px; height: 46px; padding: 6px; border-radius: 50%; background: #f5a92e; stroke: #fff; }
+.g4 .more img { height: 38px; }
 .g4 .clock { width: 190px; padding: 0 16px; display: flex; align-items: center; }
 .g4 .clock i { display: block; flex: 1; height: 12px; border-radius: 6px; background: #d5dde4; overflow: hidden; }
 .g4 .clock u { display: block; height: 100%; background: #38a169; }
@@ -34,8 +44,14 @@
 .g4 .map .cards em { font-style: normal; font-size: clamp(13px, 1.15vw, 18px); color: #3a5375; white-space: nowrap; }
 .g4 .map .cards .next em { color: #fff; } .g4 .map .cards .lock em { opacity: .6; }
 @media (max-height: 500px) {
-  .g4 .hint { top: 52px; } .g4 .hint span { font-size: 13px; padding: 4px 12px; }
-  .g4 .tray { gap: 7px; bottom: 4px; } .g4 .tray > * { height: 42px; border-radius: 14px; } .g4 .tray .undo { width: 42px; padding: 10px; }
-  .g4 .stock { font-size: 18px; padding: 0 12px 0 8px; } .g4 .stock img { height: 32px; } .g4 .stock.fence img { height: 24px; } .g4 .goal { font-size: 14px; padding: 0 12px; gap: 7px; } .g4 .goal b { font-size: 18px; } .g4 .tray .redo { font-size: 14px; padding: 0 12px; } .g4 .clock { width: 120px; }
+  .g4 .hint { top: 6px; padding: 0 138px 0 92px; } .g4 .got { display: none; } .g4 .hint > div { padding: 3px 12px; border-radius: 14px; line-height: 1.25; } .g4 .hint b { font-size: 13px; } .g4 .hint span { font-size: 12px; }
+  .g4 .aim { padding: 3px 10px; margin-bottom: 3px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 14px; } .g4 .aim div { margin: 0; gap: 10px; } .g4 .help-card { padding-top: 6px; } .g4 .help-card h3 { margin: 0 0 3px; } .g4 .help-card figure { width: 42vw; } .g4 .help-card figure > div { width: min(38vw, calc((100vh - 152px) * 1.19)); margin: 0 auto; } .g4 .help-card figcaption { font-size: 12px; }
+.g4 .back span { display: none; }
+  /* 휴대전화: 아래 줄이 맨 아랫집을 가리므로 왼쪽에 세로로 세운다 */
+  .g4 .tray { left: max(6px, env(safe-area-inset-left)); right: auto; top: 50px; bottom: 4px; flex-direction: column; align-items: flex-start; justify-content: center; }
+  .g4 .goal > :nth-child(n + 3) { display: none; } .g4 .more { max-width: 104px; box-sizing: border-box; flex-wrap: wrap; height: auto !important; padding: 4px 8px !important; } .g4 .tray .clock { width: 96px; height: 26px; padding: 0 10px; }
+  .g4 .tray { gap: 6px; } .g4 .tray > * { height: 38px; border-radius: 14px; } .g4 .tray .undo { width: 42px; padding: 10px; }
+  .g4 .stock { font-size: 18px; padding: 0 12px 0 8px; } .g4 .stock img { height: 32px; } .g4 .stock.fence img { height: 24px; } .g4 .goal { font-size: 14px; padding: 0 12px; gap: 7px; } .g4 .goal b { font-size: 18px; } .g4 .tray .redo { font-size: 14px; padding: 0 12px; }
+  .g4 .more { font-size: 14px; padding: 0 10px; gap: 3px; } .g4 .more svg { width: 22px; height: 22px; } .g4 .more svg:first-of-type { width: 34px; height: 34px; padding: 4px; } .g4 .more img { height: 26px; }
   .g4 .go { width: 76px; bottom: 4px; } .g4 .end small { font-size: 15px; } .g4 .end .stars { font-size: 48px; } .g4 .end h2 { font-size: 26px; } .g4 .end .btns { margin-top: 4px; }
 }
