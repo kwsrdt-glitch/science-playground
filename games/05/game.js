@@ -214,7 +214,7 @@ export async function mount(root, ctx) {
   }
   const readyGo = () => phase !== 'play' ? false : level.kind === 'cond' ? !S.seen && Array.from({ length: S.c.n }, (_, t) => t).every(wired) : level.kind === 'night' ? true : level.kind === 'box' ? S.pick >= 0 : false;
   function todo() {
-    const k = level.kind; if (phase === 'show') return ''; if (k === 'cond') return S.why ? S.why + '. 고쳐서 다시 확인하세요' : readyGo() ? '다 이었으면 오른쪽 아래 확인을 누르세요' : S.w.length ? '전선을 적게 쓸수록 점수가 높아요' : '동그라미끼리 끌어서 이으세요';
+    const k = level.kind; if (phase === 'show') return ''; if (k === 'cond') { const rest = Array.from({ length: S.c.n }, (_, t) => t).filter(t => !wired(t)).length; return S.w.length && rest ? `남은 동그라미 ${rest}개를 이으면 확인할 수 있어요. 전선은 적을수록 좋아요` : S.why ? S.why + '. 고쳐서 다시 확인하세요' : readyGo() ? '다 이었으면 오른쪽 아래 확인을 누르세요' : '동그라미끼리 끌어서 이으세요'; }
     if (k === 'night') return phase === 'play' ? '오른쪽 아래 스위치를 누르면 몬스터가 걷기 시작해요' : S.n.stop === 'ahead' ? '다음 방이 어두워 멈췄어요. 반짝이는 방을 누르세요' : S.n.stop ? '어두워서 멈췄어요. 몬스터가 있는 방을 켜세요' : S.n.on.filter(Boolean).length > 2 ? '지나온 방을 눌러 불을 끄세요' : '몬스터가 갈 방을 눌러 불을 켜세요';
     if (k === 'herd') return S.h.n ? `심술쟁이를 우리로 모세요. ${level.limit - S.h.n}번 더 누를 수 있어요` : '아래 스위치를 눌러 심술쟁이를 우리로 모세요';
     return `${S.found + 1}번째 상자. ` + (S.pick >= 0 ? '이 그림이 맞으면 오른쪽 아래 단추를 누르세요' : S.log.length >= level.tests ? '세 번 다 뺐어요. 맞는 그림을 고르세요' : S.log.length ? `맞는 그림을 고르세요. ${level.tests - S.log.length}번 더 빼 볼 수 있어요` : '전구를 눌러 하나를 빼 보세요');
