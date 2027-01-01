@@ -18,6 +18,7 @@ select{padding:8px;border-radius:10px;border:1px solid #c6d0da;background:#fff}
 .stat{padding:14px 20px}.stat small{color:var(--mute);font-weight:700}.stat div{font-size:30px;font-weight:800}.stat i{font-style:normal;font-size:15px;color:var(--mute)}
 .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 10px}.bar h2{margin:0 auto 0 0;font-size:18px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{padding:10px 14px;text-align:left;border-bottom:1px solid #eef2f5;white-space:nowrap;font-variant-numeric:tabular-nums}th{font-size:13px;color:var(--mute)}
+td.pin,th.pin{position:sticky;left:0;background:#fff;box-shadow:1px 0 0 #eef2f5}td small{color:var(--mute)}
 input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
 .pg{display:inline-block;width:150px;height:9px;border-radius:9px;background:#e6ebef;margin-right:10px}.pg i{display:block;height:100%;border-radius:9px;background:var(--blue)}
 .st{color:#d98c0b;font-weight:800}.tag{display:inline-block;border-radius:20px;padding:2px 11px;font-size:13px;font-weight:700;background:#eef2f5;color:var(--mute)}.tag.on{background:#e3f3ea;color:#27784f}.tag.warn{background:#fbe9e4;color:#b8472a}
@@ -39,7 +40,7 @@ button.sw{position:relative;flex:none;width:70px;height:32px;padding:0;border:0;
 <section id="t-class">
   <div class="top"><div class="card stat"><small>들어온 학생</small><div id="s-in">-</div></div><div class="card stat"><small>평균 통과 단계</small><div id="s-avg">-</div></div></div>
   <div class="bar"><h2>학생 현황</h2><select id="pick" aria-label="차시"></select><button id="xls">엑셀 내려받기</button></div>
-  <div class="card scroll"><table><thead><tr><th>학번</th><th>이름</th><th>상태</th><th>통과 단계</th><th>별</th><th>점수</th><th>도전</th><th>관리</th></tr></thead><tbody id="list"></tbody></table></div>
+  <div class="card scroll"><table><thead id="head"><tr><th>학번</th><th>이름</th><th>상태</th><th>통과 단계</th><th>별</th><th>점수</th><th>도전</th><th>관리</th></tr></thead><tbody id="list"></tbody></table></div>
 </section>
 <section id="t-open" hidden><div class="card all"><b>전체 차시</b><span id="allsw"></span></div><div id="games"></div></section>
 <section id="t-users" hidden>
@@ -83,10 +84,28 @@ const sw=(on,label,f)=>{const b=el('button',null,'sw');b.type='button';b.setAttr
 const row=cells=>{const tr=el('tr');cells.forEach(x=>{const td=el('td');td.append(x);tr.append(td)});return tr};
 const empty=(body,n,t)=>{if(body.children.length)return;const td=el('td',t,'empty');td.colSpan=n;const tr=el('tr');tr.append(td);body.append(tr)};
 const prog=(id,g)=>S.progress.find(p=>p.id===id&&p.game===g);
-const passed=p=>Object.keys(p&&p.stages||{}).filter(k=>k[0]==='m'&&p.stages[k].ok).length;
+const passed=p=>Object.keys(p&&p.stages||{}).filter(k=>k!=='bonus'&&!/^p\d/.test(k)&&p.stages[k].ok).length;
 const stat=(id,v,unit)=>$(id).replaceChildren(v+' ',el('i',unit));
+// 전체 차시: 학생 한 줄에 차시마다 통과 단계와 점수. 기록이 있는 차시만 칸을 만든다
+const recs=id=>S.progress.filter(p=>p.id===id);
+const total=id=>recs(id).reduce((a,p)=>a+(Number(p.total)||0),0);
+function drawAll(){
+  const used=GAMES.map((_,i)=>i+1).filter(n=>S.progress.some(p=>p.game===n&&S.students.some(s=>s.id===p.id)));
+  const th=el('tr');th.append(el('th','학생','pin'),el('th','총점'));used.forEach(n=>th.append(el('th',n+'차시 '+GAMES[n-1])));$('head').replaceChildren(th);
+  let came=0,sum=0;
+  $('list').replaceChildren(...S.students.map(s=>{
+    if(recs(s.id).some(p=>Date.now()-p.at<3*3600e3)||Object.values(s.came).some(t=>Date.now()-t<3*3600e3))came++;
+    sum+=recs(s.id).reduce((a,p)=>a+passed(p),0);
+    const name=el('span');name.append(el('b',s.name),el('small',' '+s.id));
+    const tr=row([name,total(s.id)+'점',...used.map(n=>{const p=prog(s.id,n);return p?passed(p)+'단계 · '+p.total+'점':'-'})]);tr.firstChild.className='pin';return tr}));
+  empty($('list'),2+used.length,'아직 가입한 학생 없음');
+  stat('s-in',came,'/ '+S.students.length+'명');stat('s-avg',S.students.length?Math.round(sum/S.students.length):0,'단계');
+}
+const oneHead=$('head').innerHTML;
 function drawClass(){
   const g=+$('pick').value;
+  if(!g)return drawAll();
+  $('head').innerHTML=oneHead;
   let came=0,sum=0,n=0;
   $('list').replaceChildren(...S.students.map(s=>{
     const p=prog(s.id,g),al=s.allow[g]>Date.now(),live=p&&Date.now()-p.at<300000,here=live||Date.now()-(s.came[g]||0)<3*3600e3;
@@ -150,7 +169,7 @@ function drawRec(){
   $('facts').replaceChildren(...(cards.length?cards:[el('div','해결한 기록 없음','card empty')]));
 }
 function draw(){drawClass();drawOpen();drawUsers();drawRec()}
-GAMES.forEach((t,i)=>{const o=el('option',(i+1)+'차시 '+t);o.value=i+1;$('pick').append(o)});$('pick').onchange=draw;
+['전체 차시',...GAMES.map((t,i)=>(i+1)+'차시 '+t)].forEach((t,i)=>{const o=el('option',t);o.value=i;$('pick').append(o)});$('pick').onchange=draw;
 $('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;for(const b of $('nav').children){b.classList.toggle('on',b===e.target);$('t-'+b.dataset.t).hidden=b.dataset.t!==t}};
 
 // ── 엑셀(xlsx) 만들기: 외부 도구 없이 압축 없는 zip 으로 묶는다 ──
@@ -194,7 +213,12 @@ $('xrec').onclick=async()=>{const r=await act('state');if(!r)return;const d=new 
   const rows=S.students.flatMap(s=>S.progress.filter(p=>p.id===s.id).sort((a,b)=>a.game-b.game).flatMap(p=>solved(p).map(x=>[s.id,s.name,`${p.game}차시 ${GAMES[p.game-1]}`,x[0],x[3]||'',x[4]||'',x[5]||'',x[8]||'',x[2]||''])));
   a.href=URL.createObjectURL(xlsx([{name:'생활기록부 자료',w:[9,10,20,8,36,24,42,40,8],rows:[['학번','이름','차시','단계','문제 상황','관련 힘','쓴 방법','바꾼 것','시도'],...rows]}]));
   a.download=`과학놀이터_생활기록부_${d.getMonth()+1}월${d.getDate()}일.xlsx`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
-$('xls').onclick=async()=>{const g=+$('pick').value,r=await act('export',{game:g});if(!r)return;const d=new Date(),a=el('a');a.href=URL.createObjectURL(book(g,r.log));a.download=`과학놀이터_${g}차시_${d.getMonth()+1}월${d.getDate()}일.xlsx`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
+// 전체 차시 엑셀: 학생마다 총점과 18차시의 통과 단계·점수
+async function allBook(){if(!await act('state'))return;const d=new Date(),a=el('a');
+  const rows=S.students.map(s=>[s.id,s.name,total(s.id),...GAMES.flatMap((_,i)=>{const p=prog(s.id,i+1);return p?[passed(p),Number(p.total)||0]:['','']})]);
+  a.href=URL.createObjectURL(xlsx([{name:'전체 차시',w:[9,10,8],rows:[['학번','이름','총점',...GAMES.flatMap((_,i)=>[(i+1)+'차시 단계',(i+1)+'차시 점수'])],...rows]}]));
+  a.download=`과학놀이터_전체_${d.getMonth()+1}월${d.getDate()}일.xlsx`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+$('xls').onclick=async()=>{if(!+$('pick').value)return allBook();const g=+$('pick').value,r=await act('export',{game:g});if(!r)return;const d=new Date(),a=el('a');a.href=URL.createObjectURL(book(g,r.log));a.download=`과학놀이터_${g}차시_${d.getMonth()+1}월${d.getDate()}일.xlsx`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
 function start(){act('state');setInterval(()=>{if(!busy&&!document.hidden&&!document.querySelector('[data-sure],details[open]'))act('state')},60000)}
 // 구글 안(진짜 시트)은 구글이 막아 준다. 사이트에서 열면 선생님 구글 로그인을 확인한다
 if(window.google&&google.script)start();
