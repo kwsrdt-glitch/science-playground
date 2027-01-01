@@ -5,7 +5,7 @@ let seed = 7, bad = 0; const R = () => (seed = seed * 1664525 + 1013904223 >>> 0
 const must = (ok, t) => { console.log(ok ? '  통과' : '  틀림', t); if (!ok) bad++; };
 const run = { // 놀이마다 점검
   cond(l) { // 단자를 묶는 모든 방법을 해 본다. 묶음 하나는 전선 (단자 수 - 1)가닥
-    const c = G.circuit(l), all = w => l.cond.every(q => G.test(c, l, w, q).ok); must(all(l.sol) && l.sol.length <= l.max, `본보기 답 ${l.sol.length}가닥이 맞음 (쓸 수 있는 전선 ${l.max}가닥)`); const net = Array(c.n).fill(0); let good = 0, tot = 0, least = 99;
+    const c = G.circuit(l), all = w => l.cond.every(q => G.test(c, l, w, q).ok); must(all(l.sol) && l.sol.length <= l.max, `본보기 답 ${l.sol.length}가닥이 맞음 (꼭 필요한 전선 ${l.max}가닥)`); const net = Array(c.n).fill(0); let good = 0, tot = 0, least = 99;
     const go = (i, k) => { if (i === c.n) { const used = c.n - k; if (used > l.max) return; tot++; const first = [], w = []; net.forEach((m, v) => { if (first[m] == null) first[m] = v; else w.push([first[m], v]); }); if (all(w)) { good++; least = Math.min(least, used); } return; } for (let m = 0; m <= k; m++) { net[i] = m; if (i === 1 && m === 0) continue; go(i + 1, Math.max(k, m + 1)); } }; go(0, 0);
     must(least === l.max, `가장 적은 가닥 ${least}`); must(good / tot < .15, `마구 이어서 맞을 확률 ${pc(good / tot)}`); must(l.cond.some(q => q.want.every(v => !v)) || l.cond.length > 1, '조건 ' + l.cond.length + '개');
   },

@@ -80,7 +80,7 @@ export async function mount(root, ctx) {
   const wired = t => S.w.some(a => a.includes(t)), nearRing = (x, y, r = 40) => { let b = -1, m = r; for (let t = 0; t < S.c.n; t++) { const [a, c] = ring(t), d = Math.hypot(a - x, c - y); if (d < m) { m = d; b = t; } } return b; };
   const curve = (p, dp, q, dq) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]), c = clamp(d * .42, 26, 150), out = []; for (let i = 0; i <= 24; i++) { const t = i / 24, u = 1 - t, a = u * u * u, b = 3 * u * u * t, e = 3 * u * t * t, f = t * t * t; out.push([a * p[0] + b * (p[0] + dp * c) + e * (q[0] + dq * c) + f * q[0], a * p[1] + b * (p[1] + 14) + e * (q[1] + 14) + f * q[1]]); } return out; };
   const cable = ([a, b]) => curve(ring(a), dirOf(a), ring(b), dirOf(b)), far = (pts, x, y) => Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y)));
-  function link(a, b) { if (a === b) return; if (S.w.some(w => w.includes(a) && w.includes(b))) return say('이미 이어져 있어요'); if (S.w.length >= level.max) return say('전선을 다 썼어요. 필요 없는 전선을 톡 눌러 빼세요'); S.hist.push(snap()); S.w.push(a < b ? [a, b] : [b, a]); stale(); touched = true; tone(620, 0, .1, 'triangle', .16); keepWire(); }
+  function link(a, b) { if (a === b) return; if (S.w.some(w => w.includes(a) && w.includes(b))) return say('이미 이어져 있어요'); S.hist.push(snap()); S.w.push(a < b ? [a, b] : [b, a]); stale(); touched = true; tone(620, 0, .1, 'triangle', .16); keepWire(); }
   const rowAt = (x, y) => { const [x0, y0, w, h] = PANEL(); return x > x0 && x < x0 + w && y > y0 + 40 && y < y0 + 40 + h * level.cond.length ? (y - y0 - 40) / h | 0 : -1; };
   const condAct = {
     down(x, y) { const r = rowAt(x, y); if (r >= 0) { if (S.seen) { S.live = { k: r, t: 0, run: S.seen[r] }; tone(480, 0, .08); } else say('이은 다음 확인을 누르면 이 조건들을 차례로 해 봐요'); return; } S.live = null;
@@ -206,7 +206,7 @@ export async function mount(root, ctx) {
   }
   const readyGo = () => phase !== 'play' ? false : level.kind === 'cond' ? !S.seen && Array.from({ length: S.c.n }, (_, t) => t).every(wired) : level.kind === 'night' ? true : level.kind === 'box' ? S.pick >= 0 : false;
   function todo() {
-    const k = level.kind; if (phase === 'show') return ''; if (k === 'cond') { const left = level.max - S.w.length; return S.why ? S.why + '. 고쳐서 다시 확인하세요' : readyGo() ? '다 이었으면 오른쪽 아래 확인을 누르세요' : left ? `동그라미끼리 끌어서 이으세요. 전선 ${left}가닥 남음` : '안 이은 동그라미가 있어요. 전선을 톡 눌러 빼고 다시 이으세요'; }
+    const k = level.kind; if (phase === 'show') return ''; if (k === 'cond') return S.why ? S.why + '. 고쳐서 다시 확인하세요' : readyGo() ? '다 이었으면 오른쪽 아래 확인을 누르세요' : S.w.length ? '전선을 적게 쓸수록 점수가 높아요' : '동그라미끼리 끌어서 이으세요';
     if (k === 'night') return phase === 'play' ? '오른쪽 아래 스위치를 누르면 몬스터가 걷기 시작해요' : S.n.stop === 'ahead' ? '다음 방이 어두워 멈췄어요. 반짝이는 방을 누르세요' : S.n.stop ? '어두워서 멈췄어요. 몬스터가 있는 방을 켜세요' : S.n.on.filter(Boolean).length > 2 ? '지나온 방을 눌러 불을 끄세요' : '몬스터가 갈 방을 눌러 불을 켜세요';
     if (k === 'herd') return S.h.n ? `심술쟁이를 우리로 모세요. ${level.limit - S.h.n}번 더 누를 수 있어요` : '아래 스위치를 눌러 심술쟁이를 우리로 모세요';
     return `${S.found + 1}번째 상자. ` + (S.pick >= 0 ? '이 그림이 맞으면 오른쪽 아래 단추를 누르세요' : S.log.length >= level.tests ? '세 번 다 뺐어요. 맞는 그림을 고르세요' : S.log.length ? `맞는 그림을 고르세요. ${level.tests - S.log.length}번 더 빼 볼 수 있어요` : '전구를 눌러 하나를 빼 보세요');
@@ -221,8 +221,9 @@ export async function mount(root, ctx) {
   lamp.onclick = () => { if (tips) return closeTips(); if (phase !== 'play' || end || card || tale) return; if (!(info(level).c > 0)) return say('먼저 한 번 도전해 보세요. 그다음에 힌트가 열려요'); if (seen) hintSay(); else say('힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
     const born = performance.now(), my = tips = el('button', 'tips', el('b', '', `힌트 ${n} 보기`), el('span', '', ['생각할 점', '눈여겨볼 곳', level.third][n - 1]), el('small', '', `${CUT[n] - CUT[seen]}점 깎여요`)); setTimeout(() => { if (tips === my) closeTips(); }, 8000); my.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); hintSay(); }; box.append(my); };
   const cost = (pt, c) => pt ? Math.max(pt / 2, pt - 2 * c) : 0; // 다시 도전할 때마다 2점씩, 절반까지만
+  const WIRE = 2, over = () => Math.max(0, S.w.length - level.max); // 전선 수는 막지 않는다. 꼭 필요한 것보다 더 쓴 가닥마다 2점씩 깎인다(2027-01-01 선생님 결정). 별은 그대로
   function record(r, st, sh) {
-    const key = 'time-' + level.id; ctx.store.set(key, ctx.store.get(key, 0) + Math.round(clock)); if (ctx.replay) { clock = 0; return; } const n = info(level).c || 0, won = r === 'win', did = ctx.store.get('did', {}), ok = won || info(level).ok; got = level.kind === 'cond' ? cutoff(cost(POINTS[st], Math.max(0, n - S.tries))) : cutoff(cost(POINTS[st], n)); if (!st) got = 0; if (seen && sh) sh += `, 힌트 ${seen}개 봄`;
+    const key = 'time-' + level.id; ctx.store.set(key, ctx.store.get(key, 0) + Math.round(clock)); if (ctx.replay) { clock = 0; return; } const n = info(level).c || 0, won = r === 'win', did = ctx.store.get('did', {}), ok = won || info(level).ok; got = level.kind === 'cond' ? cutoff(cost(POINTS[st], Math.max(0, n - S.tries))) : cutoff(cost(POINTS[st], n)); if (!st) got = 0; else if (level.kind === 'cond') got = Math.max(5, got - WIRE * over()); if (seen && sh) sh += `, 힌트 ${seen}개 봄`;
     if (!won && r === 'fail' && sh) did[level.id] = { ...did[level.id], bad: sh }; if (won && !(did[level.id]?.st >= st)) did[level.id] = { ...did[level.id], st, t: `${level.way} (${sh})`, c: did[level.id]?.c || (n ? `${did[level.id]?.bad ? did[level.id].bad + '을 보고 ' : ''}${n}번 고쳐 봄` : '') }; ctx.store.set('did', did);
     const row = (l, c, ok) => [l.no + '단계', ok ? '해결' : '미해결', c + '번', l.problem, l.about, ok ? did[l.id]?.t || '' : '', '', '', '', ok ? did[l.id]?.c || '' : '', ''].join(' | ');
     const facts = ALL.filter(l => l === level || info(l).c).map(l => l === level ? row(l, n + 1, ok) : row(l, info(l).c, info(l).ok));
@@ -235,14 +236,14 @@ export async function mount(root, ctx) {
     const { st, why, left } = result, row = el('div', 'stars'); for (let i = 0; i < st; i++) row.append(el('i', '', '★')); row.append('★'.repeat(3 - st)); const next = st && ALL[ALL.indexOf(level) + 1], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', '다시'), ahead = next && el('button', 'main', '다음'), m = meter(), L = level, M = marks(L);
     const more = st === 3 ? '' : st ? { cond: '확인을 적게 누를수록 별이 많아요', night: '지나온 방을 더 빨리 끄면 별 하나 더', herd: `${M[st] - left}번 덜 누르면 별 하나 더`, box: '덜 틀리면 별 하나 더' }[L.kind] : why;
     out.onclick = () => openMap(); again.onclick = () => { end.remove(); end = null; reset(); say(''); }; if (ahead) ahead.onclick = () => enter(next);
-    end = el('div', 'end', row, el('h2', '', st === 3 ? '완벽해요!' : st ? '성공!' : '아쉬워요'), ...(st ? [...(L.kind === 'cond' ? [] : [m.b]), el('p', '', `${got}점${seen ? ` (힌트 ${seen}개 봄)` : ''}`)] : []), ...(more ? [el('small', '', more)] : []), ...(!st && !seen ? [el('small', 'tipoff', '왼쪽 아래 힌트 단추를 쓸 수 있어요')] : []), el('div', 'btns', out, again, ...(ahead ? [ahead] : []))); box.append(end);
+    end = el('div', 'end', row, el('h2', '', st === 3 ? '완벽해요!' : st ? '성공!' : '아쉬워요'), ...(st ? [...(L.kind === 'cond' ? [] : [m.b]), el('p', '', `${got}점${seen ? ` (힌트 ${seen}개 봄)` : ''}`)] : []), ...(more ? [el('small', '', more)] : []), ...(st && L.kind === 'cond' && over() ? [el('small', '', `전선을 ${over()}가닥 더 써서 ${WIRE * over()}점 깎였어요`)] : []), ...(!st && !seen ? [el('small', 'tipoff', '오른쪽 위 전구를 누르면 힌트를 볼 수 있어요')] : []), el('div', 'btns', out, again, ...(ahead ? [ahead] : []))); box.append(end);
     if (st) { const my = end; let k = 0; const step = () => { if (end !== my || dead) return; k = Math.min(left, k + Math.max(.34, left / 24)); m.draw(L, k); tone(440 + k * 14, 0, .06, 'triangle', .08); if (k < left) setTimeout(step, 50); }; m.draw(L, 0); setTimeout(step, 350); }
   }
   function enter(l = level) {
     stopTale(); level = l; flip = l.kind === 'box' ? 1 : side; map?.remove(); map = null; end?.remove(); end = null; clock = 0; touched = false; seen = hintsOf(l.id); closeTips(); back.replaceChildren(`${l.no}단계`, el('span', '', ' ' + TITLES[l.no - 1])); ask.hidden = lamp.hidden = false; say(''); reset();
     // 새로고침해도 두던 것이 그대로 이어진다. 밤길은 걷던 중에 벗어났으면 한 번 도전한 것으로 센다
     const r = ctx.store.get('run-' + l.id, null);
-    try { if (l.kind === 'cond' && r) { restore({ w: r.w.filter(([a, b]) => a < b && b < S.c.n).slice(0, l.max), at: r.at.length === S.at.length ? r.at : S.at }); } // 확인 횟수는 잇지 않는다. 다시 들어오면 별 세 개부터 새로 시작(2027-01-01 선생님 결정)
+    try { if (l.kind === 'cond' && r) { restore({ w: r.w.filter(([a, b]) => a < b && b < S.c.n), at: r.at.length === S.at.length ? r.at : S.at }); } // 확인 횟수는 잇지 않는다. 다시 들어오면 별 세 개부터 새로 시작(2027-01-01 선생님 결정)
       if (l.kind === 'herd' && r) { for (const k of r) pushKeyQuiet(k); S.p = [...r]; if (S.h.r === l.cage || S.h.n >= l.limit) throw 0; } if (l.kind === 'box' && r) Object.assign(S, { found: r.found, wrong: r.wrong, log: r.log }); if (l.kind === 'night' && r) { ctx.store.set('run-' + l.id, null); record('quit', 0, '하던 중에 화면을 벗어남'); } } catch { reset(); }
     fit(); if (!ctx.store.get('intro-' + (l.tale || '') + l.id, 0)) startTale();
   }
