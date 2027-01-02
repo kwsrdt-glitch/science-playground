@@ -5,7 +5,7 @@ const a = process.argv.slice(2), N = +(a.find(x => x.startsWith('--n='))?.slice(
 export const seedOf = (l, i) => l.no * 1000 + i * 37;
 export function life(l, path, hand, seed, sib = true) { // path: 철마다 고른 번호
   const r = rng(seed * 991 + 5), g = { ever: [], prey: 0, bit: 0, falls: 0 }; let tr = [], eat = 9, out;
-  const live = (i, tr) => { const w = new Season(l.ph[i], tr, seedOf(l, i), { w: SZ[0], h: SZ[1], shut: [[0, SZ[1] - 210, 210, SZ[1]], [0, 0, 390, 155]] }); let t = 0, d = null; while (!w.over) { if ((t -= DT) <= 0) { t = hand.react; d = pilot(w, { ...hand, r }); } w.step(DT, d); } g.prey += w.prey; g.bit += w.bit; eat = w.eat; return w; };
+  const live = (i, tr) => { const w = new Season(l.ph[i], tr, seedOf(l, i), { w: SZ[0], h: SZ[1], shut: [[SZ[0] - 210, SZ[1] - 210, SZ[0], SZ[1]], [0, 0, 390, 155]] }); let t = 0, d = null; while (!w.over) { if ((t -= DT) <= 0) { t = hand.react; d = pilot(w, { ...hand, r }); } w.step(DT, d); } g.prey += w.prey; g.bit += w.bit; eat = w.eat; return w; };
   for (let i = 0; i < l.ph.length; i++) { let kin = []; if (i) { const o = l.of[i - 1].slice(0, litter(eat)), k = Math.min(path[i - 1], o.length - 1); kin = sib ? o.filter((_, j) => j !== k).map(c => child(tr, c)) : []; tr = child(tr, o[k]); g.ever.push(...tr); }
     out = live(i, tr); if (out.over !== 'live' && kin.length) { g.falls++; tr = kin[0]; g.ever.push(...tr); out = live(i, tr); } if (out.over !== 'live') return { ok: false, at: i, why: out.over }; }
   return { ok: true, st: 1 + (g.falls === 0) + !!l.dare.ok(g), g };

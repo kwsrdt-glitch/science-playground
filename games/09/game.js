@@ -60,8 +60,8 @@ export async function mount(root, ctx) {
   const SC = .4, heroSize = tr => SC * (tr.includes('big') ? 1.42 : 1);
   const portrait = (tr, f, up, h = 320) => { const c = el('canvas'); c.width = h * 370 / 470; c.height = h; const p = c.getContext('2d'); p.scale(h / 470, h / 470); p.translate(-30, -170); const s = tr.includes('big') ? 1 : .84; p.translate(210 * (1 - s), 632 * (1 - s)); p.scale(s, s); body(p, tr, f, up); return c; };
 
-  /* 움직이기: 구석에 늘 보이는 조이스틱을 민다. 첫 손가락만 받는다. 조이스틱은 왼쪽이 기본이고 오른쪽으로 옮길 수 있다 */
-  let right = ctx.store.get('hand', 0); const pad = () => { const r = small ? 42 : 68, m = small ? 20 : 34; return { r, x: right ? vw - r - m : r + m, y: vh - r - (small ? 14 : m) }; };
+  /* 움직이기: 구석에 늘 보이는 조이스틱을 민다. 첫 손가락만 받는다. 조이스틱은 오른쪽이 기본이고 왼쪽으로 옮길 수 있다 */
+  let right = ctx.store.get('hand', 1); const pad = () => { const r = small ? 42 : 68, m = small ? 20 : 34; return { r, x: right ? vw - r - m : r + m, y: vh - r - (small ? 14 : m) }; };
   const shut = () => { const p = pad(), r = p.r + 14, h = hud.getBoundingClientRect(), b = box.getBoundingClientRect(), x = h.width ? h.right - b.left : small ? 290 : 350, y = h.height ? h.bottom - b.top : small ? 84 : 142; return [[(p.x - r) / k, (p.y - r) / k, (p.x + r) / k, size.h], [0, 0, x / k, y / k]]; };
   let id = null, stick = null, call = -9; const keys = new Set(), drop = () => { id = null; stick = null; keys.clear(); }, live = () => !map && !end && !card && !tale && !over && !tips && !still && T >= wake;
   const spot = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
