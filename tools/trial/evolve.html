@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>세대 진화 생존 시험판</title>
+<meta name="claude:search" content="세대 진화 생존 게임 시험판. 손가락으로 밀어 움직이며 먹이를 먹고 천적을 피하다가, 철이 바뀔 때 태어난 새끼 하나를 골라 이어 살아가는 게임이다. 네 단계가 들어 있다.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#3d5a34;color-scheme:light}#turn{display:none}@media(orientation:portrait){#turn{display:grid;place-items:center;position:fixed;inset:0;z-index:9;background:#3d5a34;color:#fff;font:700 24px system-ui}}.g1 .map header button{display:none}.g1 .map header b{margin-left:12px}#fs{position:fixed;top:8px;right:70px;z-index:5;width:44px;height:44px;padding:11px;border:0;border-radius:50%;background:#ffffffc8;color:#3a5375}#fs svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}body:has(.map) #fs{top:21px;right:26px}body:has(.map) .g1 .map header{padding-right:80px}#no{position:fixed;top:60px;right:18px;z-index:9;background:#1d3350;color:#fff;border-radius:14px;padding:8px 14px;font:15px system-ui}#no[hidden]{display:none}body:has(.help) #fs { display: none; }
+#fps{position:fixed;right:8px;bottom:6px;z-index:9;border:0;background:#ffffffb0;color:#1d3350;border-radius:10px;padding:3px 9px;font:13px system-ui}@media(max-height:500px){#fps{top:46px;bottom:auto;right:auto;left:12px;font-size:10px;padding:1px 6px}}</style>
+</head>
+<body>
+<main id="game"></main>
+<button id="fs" type="button" aria-label="전체화면"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M4 15v5h5M20 15v5h-5"/></svg></button>
+<div id="no" hidden>여기서는 전체화면을 켤 수 없어요</div>
+<button id="fps" type="button" aria-label="1초에 그리는 화면 수"></button>
+<div id="turn">태블릿을 가로로</div>
+<script type="module">
+// 학생 앱과 따로 도는 시험판. 기록은 이 기기에만 남는다
+import { mount } from './games/09/game.js';
+document.getElementById('fs').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); try { await screen.orientation.lock('landscape'); } catch {} } } catch { const n = document.getElementById('no'); n.hidden = false; setTimeout(() => { n.hidden = true; }, 2500); } };
+// 끊김 확인용: 1초에 그린 화면 수와 그 사이 가장 오래 멈춘 시간. 누르면 사라진다
+{ const f = document.getElementById('fps'); let n = 0, t0 = performance.now(), p = t0, worst = 0; f.onclick = () => { f.hidden = true; }; const go = t => { if (f.hidden) return; n++; worst = Math.max(worst, t - p); p = t; if (t - t0 > 1000) { f.textContent = `1초에 ${Math.round(n * 1000 / (t - t0))}장 · 가장 긴 멈춤 ${Math.round(worst)}ms`; n = worst = 0; t0 = t; } requestAnimationFrame(go); }; requestAnimationFrame(go); }
+const mem = {}, get = (k, d) => { try { const v = localStorage.getItem('evo1-' + k); return v === null ? d : JSON.parse(v); } catch { return mem[k] ?? d; } };
+const set = (k, v) => { mem[k] = v; try { localStorage.setItem('evo1-' + k, JSON.stringify(v)); } catch {} };
+const data = get('data', { stages: {} });
+window.play = await mount(document.getElementById('game'), { teacher: !window.SEED, trial: true, data, store: { get, set }, exit() {}, test: window.TEST, seed: window.SEED,
+  record(e) { const g = data.stages[e.s] ||= { b: 0, sc: 0, c: 0, f: 0, ok: 0 }; g.c++; if (e.r === 'fail') g.f++; if (e.r === 'win') g.ok = 1; g.b = Math.max(g.b, e.st); g.sc = Math.max(g.sc, e.sc); (window.LOG ||= []).push(e); set('data', data); } });
+</script>
+</body>
+</html>

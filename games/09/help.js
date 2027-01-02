@@ -1,0 +1,10 @@
+// ? 를 눌렀을 때 나오는 그림 설명. 428×360 안에 그린다. face(특징): 주인공 그림 주소
+const im = (i, x, y, w, more = '') => i.naturalWidth ? `<image href="${i.src}" x="${x - w / 2}" y="${y - w / 2 * i.naturalHeight / i.naturalWidth}" width="${w}" height="${w * i.naturalHeight / i.naturalWidth}" ${more}/>` : '';
+const go = (x, y, x2, y2) => { const a = Math.atan2(y2 - y, x2 - x), h = d => `L${x2 - 18 * Math.cos(a + d)} ${y2 - 18 * Math.sin(a + d)}`; return `<path d="M${x} ${y}L${x2} ${y2}${h(.6)}M${x2} ${y2}${h(-.6)}" fill="none" stroke="#2b2350" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`; };
+export function help(img, id, hero, bug) {
+  const me = (x, y, w, ...tr) => `<image href="${hero(tr)}" x="${x - w / 2}" y="${y - w * .7}" width="${w}" height="${w * 1.27}"/>`, p = (mark, sky, svg, cap) => ({ mark, sky: img['bg-' + sky].src, svg, cap });
+  return { 'e-winter': { title: '추위와 털', panels: [p('o', 'white', me(150, 170, 200, 'fur') + im(img['i-cold'], 330, 110, 110) + im(img['f-red'], 330, 250, 76), '털이 있으면 추위를 견뎌요'), p('x', 'white', me(150, 170, 200) + im(img['i-cold'], 330, 110, 110) + im(img['f-red'], 330, 250, 50, 'opacity=".45"'), '털이 없으면 배가 훨씬 빨리 고파요')] },
+    'e-herd': { title: '몸집과 먹이', panels: [p(1, 'green', me(120, 190, 170) + go(210, 200, 270, 200) + im(img['s-roll'], 336, 200, 110), '보통 몸은 작은 천적을 쳐내요'), p(2, 'green', me(130, 170, 250, 'big') + im(img['s-flee'], 340, 220, 120), '큰 몸은 작은 천적을 잡아먹어요')] },
+    'e-hide': { title: '몸빛과 땅빛', panels: [p('o', 'green', me(120, 190, 170, 'green') + im(img['b-look'], 320, 190, 170), '땅과 같은 빛깔이면 못 봐요'), p('x', 'white', me(120, 190, 170, 'green') + im(img['b-run'], 320, 190, 190, 'transform="matrix(-1 0 0 1 640 0)"'), '다르면 멀리서도 들켜요')] },
+    'e-bug': { title: '남은 벌레를 닮아요', panels: [p(1, 'green', im(bug.sand, 110, 120, 100) + im(bug.white, 320, 120, 100) + im(bug.green, 215, 260, 100) + '<path d="M62 72L158 168M158 72L62 168" stroke="#d0432f" stroke-width="13" stroke-linecap="round"/>', '잡힌 벌레는 새끼를 못 낳아요'), p(2, 'green', im(bug.white, 100, 180, 110) + go(170, 180, 230, 180) + im(bug.white, 300, 120, 80) + im(bug.white, 340, 250, 80), '남은 벌레를 닮은 새끼가 태어나요')] } }[id];
+}
