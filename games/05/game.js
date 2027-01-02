@@ -248,10 +248,11 @@ export async function mount(root, ctx) {
   const WIRE = 2, over = () => Math.max(0, S.w.length - level.max); // 전선 수는 막지 않는다. 꼭 필요한 것보다 더 쓴 가닥마다 2점씩 깎인다(2027-01-01 선생님 결정). 별은 그대로
   function record(r, st, sh) {
     const key = 'time-' + level.id; ctx.store.set(key, ctx.store.get(key, 0) + Math.round(clock)); if (ctx.replay) { clock = 0; return; } const n = info(level).c || 0, won = r === 'win', did = ctx.store.get('did', {}), ok = won || info(level).ok; got = level.kind === 'cond' ? cutoff(cost(POINTS[st], Math.max(0, n - S.tries))) : cutoff(cost(POINTS[st], n)); if (!st) got = 0; else if (level.kind === 'cond') got = Math.max(5, got - WIRE * over()); if (seen && sh) sh += `, 힌트 ${seen}개 봄`;
+    for (const [k, v] of Object.entries(ctx.data.stats?.w || {})) if (!did[k]?.st || v[0] > did[k].st) did[k] = { ...did[k], st: v[0], t: v[1], c: v[2] }; // 다른 태블릿에서 한 것
     if (!won && r === 'fail' && sh) did[level.id] = { ...did[level.id], bad: sh }; if (won && !(did[level.id]?.st >= st)) did[level.id] = { ...did[level.id], st, t: `${spell(level.way)} (${sh})`, c: did[level.id]?.c || (n ? `${did[level.id]?.bad ? did[level.id].bad + '을 보고 ' : ''}${n}번 고쳐 봄` : '') }; ctx.store.set('did', did);
-    const row = (l, c, ok) => [l.no + '단계', ok ? '해결' : '미해결', c + '번', spell(l.problem, l), l.about, ok ? did[l.id]?.t || '' : '', '', '', '', ok ? did[l.id]?.c || '' : '', ''].join(' | ');
+    const row = (l, c, ok) => [l.no + '단계', ok ? '해결' : '미해결', c + '번', spell(l.problem, l), l.about, ok ? did[l.id]?.t || spell(l.way, l) : '', '', '', '', ok ? did[l.id]?.c || '' : '', ''].join(' | ');
     const facts = ALL.filter(l => l === level || info(l).c).map(l => l === level ? row(l, n + 1, ok) : row(l, info(l).c, info(l).ok));
-    ctx.record({ s: level.id, r, st, sc: got, d: Math.round(clock), l: leaves, sh }, { h: Object.fromEntries(ALL.map(l => [l.id, hintsOf(l.id)]).filter(x => x[1])) }, facts); leaves = 0; clock = 0;
+    ctx.record({ s: level.id, r, st, sc: got, d: Math.round(clock), l: leaves, sh }, { h: Object.fromEntries(ALL.map(l => [l.id, hintsOf(l.id)]).filter(x => x[1])), w: Object.fromEntries(Object.entries(did).filter(([, d]) => d.st).map(([k, d]) => [k, [d.st, d.t, d.c]])) }, facts); leaves = 0; clock = 0;
   }
   function verdict(st, sh, why, wait, quiet) { // 결과가 정해지는 순간 바로 기록해서, 끝 장면에서 새로고침해도 없던 일이 되지 않는다
     phase = 'show'; showT = 0; result = { st, why, wait, left: Math.max(0, leftNow()) }; ctx.store.set('run-' + level.id, null); if (!quiet) { say(st ? { night: '잠자리에 도착했어요', herd: '심술쟁이를 잡았어요' }[level.kind] : why); st ? setTimeout(yay, 100) : setTimeout(boo, 300); } record(st ? 'win' : 'fail', st, sh);
