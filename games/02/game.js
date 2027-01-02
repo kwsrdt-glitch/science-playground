@@ -61,7 +61,9 @@ export async function mount(root, ctx) {
   let story = null; const hand = finger(box);
   const shut = () => { story?.card.close(); story = null; hand.hide(); box.classList.remove('telling'); thrust = false; light(); };
   const startStory = () => { shut(); closeHelp(); release(); restart(); const S = STORY[level.no]; story = { f: '', t: 0 }; box.classList.add('telling');
-    story.card = storyCard(box, { scenes: S.map(([, text, small]) => ({ text, small })), onStep: k => { sim = new Sim(level); thrust = false; hand.hide(); light(); story.f = S[k][0]; story.t = 0; }, onEnd: () => { ctx.store.set('intro-' + level.id, 1); shut(); restart(); } }); };
+    story.card = storyCard(box, { scenes: S.map(([, text, small]) => ({ text, small })), onStep: k => { // 가리키는 것이 화면 위쪽인 장면(6·21단계 둘째)은 글 상자를 아래에 놓는다
+      box.querySelector('.story').classList.toggle('low', k === 1 && (level.no === 6 || level.no === 21));
+      sim = new Sim(level); thrust = false; hand.hide(); light(); story.f = S[k][0]; story.t = 0; }, onEnd: () => { ctx.store.set('intro-' + level.id, 1); shut(); restart(); } }); };
   const enterLevel = () => { restart(); if (!ctx.data.stages[level.id]?.ok && !ctx.store.get('intro-' + level.id, 0)) startStory(); };
   // 단추 시범: 불꽃만, 또는 기울인 뒤 불꽃
   function act() { const k = story.f; if (k !== 'burn' && k !== 'tilt') return; const t = story.t += DT, turn = k === 'tilt' && t > .7 && t < .95, fire = k === 'burn' ? t > .8 && t < 2 : t > 1.4 && t < 2.6, on = turn || k === 'tilt' && t < 1.1 ? 'right' : 'burn', r = pads[on].getBoundingClientRect(), b = box.getBoundingClientRect();
@@ -131,7 +133,8 @@ export async function mount(root, ctx) {
 
   function openMap() {
     closeHelp(); shut(); ask.hidden = true;
-    if (sim) save('quit'); if (crash) { settle(); crash = null; } // 부서지는 중에 단계를 고르면 멈춰 버리던 것 started = false; release(); roar(false); map?.remove(); end?.remove(); end = null;
+    if (sim) save('quit'); if (crash) { settle(); crash = null; } // 부서지는 중에 단계를 고르면 멈춰 버리던 것
+    started = false; release(); roar(false); map?.remove(); end?.remove(); end = null;
     const info = l => ctx.data.stages[l?.id] || { b: 0, sc: 0, c: 0 }, all = Array.from({ length: 25 }, (_, i) => LEVELS.find(l => l.no === i + 1));
     const next = LEVELS.find(l => !info(l).ok), sum = LEVELS.reduce((a, l) => a + info(l).b, 0), total = LEVELS.reduce((a, l) => a + info(l).sc, 0);
     const out = el('button', '', '← 나가기'); out.onclick = () => ctx.exit();
