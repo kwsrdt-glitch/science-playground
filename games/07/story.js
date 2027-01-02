@@ -1,4 +1,4 @@
-// 시작 장면. show: look 욕조, pool 물, dig 흙 파기 시범(답이 아닌 곳), rock 바위, hot·cold 돌에 닿은 물이 바뀌는 모습, crack 틈
+// 시작 장면. show: look 욕조, pool 물, dig 흙 파기 시범(답이 아닌 곳), rock 바위, hot·cold 돌에 닿은 물이 바뀌는 모습, crack 틈, lid 단추와 굴뚝 뚜껑
 export const STORY = {
   'w-flow': [
     { show: 'look', text: '몬스터의 <b>욕조에 물이 없어요</b>', small: '물은 땅속에 갇혀 있어요. 물이 들어가야 씻을 수 있어요' },
@@ -10,6 +10,7 @@ export const STORY = {
     { show: 'look', text: '이번 욕조는 <b>물보다 높은 곳</b>에 있어요', small: '물은 위로 흐르지 못해요' },
     { show: 'hot', text: '<b>뜨거운 돌</b>에 닿은 물은 수증기가 돼요', small: '수증기는 위로 올라가요' },
     { show: 'cold', text: '<b>찬 돌</b>에 닿은 수증기는 다시 물이 돼요', small: '물이 되면 다시 아래로 흘러요' },
+    { show: 'lid', text: '굴뚝이 열려 있으면 <b>수증기가 날아가요</b>', small: '노란 단추에 물이 차면 노란 뚜껑이 닫혀요. 한 번 닫히면 그대로예요' },
   ],
   'w-mud': [
     { show: 'pool', text: '이번 물은 <b>흙탕물</b>이에요', small: '흙탕물이 욕조에 들어가면 실패예요' },
