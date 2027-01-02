@@ -19,9 +19,10 @@ export class Season {
     this.rad = this.big ? BIGR : R; this.speed = 165 * (has('legs') ? 1.35 : 1) * (this.thorn ? .86 : 1) * (this.big ? .92 : 1);
     this.drain = (s.drain || 3.2) + tr.filter(x => !SKIN.includes(x)).length * .9 + (this.big ? 1.2 : 0); this.bad = s.cold && !this.fur ? 'cold' : s.heat && this.fur ? 'heat' : ''; if (this.bad) this.drain *= 2.3;
     this.x = size.w / 2; this.y = size.h / 2; this.vx = this.vy = 0; this.hp = HP; this.en = 55; this.eat = 0; this.prey = 0; this.bit = 0; this.inv = 0; this.tail = 0; this.still = 0; this.over = ''; this.food = []; this.foes = []; this.ev = []; this.cf = this.cs = this.cb = 0; this.id = 0;
+    this.shut = size.shut || []; // 조이스틱과 배고픔 막대가 덮는 네모들. 여기에는 열매가 나지 않는다
     for (let i = 0; i < (s.food ?? .9) * 7; i++) this.grow();
   }
-  grow() { const f = this.rf, s = this.s, tall = f() < (s.tall || 0), x = s.water && f() < .8 ? W / 2 - 230 + f() * 460 : 70 + f() * (W - 140), y = 120 + f() * (H - 210); this.food.push({ id: this.id++, x: (this.mir ? W - x : x) + this.ox, y: y + this.oy, tall, t: this.t }); }
+  grow() { const f = this.rf, s = this.s, tall = f() < (s.tall || 0), x = s.water && f() < .8 ? W / 2 - 230 + f() * 460 : 70 + f() * (W - 140), y = 120 + f() * (H - 210); let X = (this.mir ? W - x : x) + this.ox; const Y = y + this.oy; if (this.shut.some(([a, b, c, d]) => X > a - 25 && X < c + 25 && Y > b - 25 && Y < d + 35)) X = this.w - X; if (this.shut.some(([a, b, c, d]) => X > a - 25 && X < c + 25 && Y > b - 25 && Y < d + 35)) X = this.w / 2; this.food.push({ id: this.id++, x: X, y: Y, tall, t: this.t }); }
   come(k) { const a = this.r(), b = this.r(), p = a < .32 ? [-30, b * this.h] : a < .64 ? [this.w + 30, b * this.h] : a < .82 ? [b * this.w, -30] : [b * this.w, this.h + 30]; if (this.mir) p[0] = this.w - p[0]; this.foes.push({ id: this.id++, k, x: p[0], y: p[1], r: k === 's' ? SR : BR, st: 'walk', t: 0, a: Math.atan2(this.h / 2 - p[1], this.w / 2 - p[0]), fx: 1 }); }
   // 전체화면을 켜고 끄면 마당이 넓어지거나 좁아진다. 모두 가운데를 기준으로 옮긴다
   resize(w, h) { const dx = (w - this.w) / 2, dy = (h - this.h) / 2; if (!dx && !dy) return; this.w = w; this.h = h; this.ox += dx; this.oy += dy; for (const o of [this, ...this.food, ...this.foes]) { o.x += dx; o.y += dy; } }

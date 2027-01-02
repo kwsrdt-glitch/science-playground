@@ -3,7 +3,7 @@
 const grass = { ground: 'green', food: .9 };
 export const STORY = {
   'e-winter': [
-    { run: { ph: { ...grass }, tr: [], hand: 1 }, text: '손가락을 대고 <b>가고 싶은 쪽으로 밀면</b> 움직여요', small: '가만히 있어도 배가 고파져요. 열매에 닿으면 먹어요' },
+    { run: { ph: { ...grass }, tr: [], hand: 1 }, text: '<b>조이스틱</b>을 가고 싶은 쪽으로 밀면 움직여요', small: '가만히 있어도 배가 고파져요. 열매에 닿으면 먹어요' },
     { run: { ph: { ...grass, small: 1, large: .15 }, tr: [], hand: 1 }, text: '<b>작은 천적</b>은 꼬리가 저절로 쳐내요', small: '큰 천적은 못 쳐내니 달아나세요. 달려들고 나면 잠깐 쉬어요' },
     { nest: 1, text: '철이 바뀌면 <b>새끼가 태어나요</b>', small: '하나를 골라 이어서 살아가요. 새끼는 부모를 닮고 한 가지만 달라요' },
     { pills: 1, text: '위쪽에 <b>다음에 올 철</b>이 보여요', small: '겨울에는 추워서 배가 훨씬 빨리 고파요. 미리 준비하세요' },
