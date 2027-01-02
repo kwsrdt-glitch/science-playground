@@ -1,11 +1,13 @@
 // ? 를 눌렀을 때 나오는 그림 설명. 428×360 안에 그린다. 열쇠는 levels.js 의 help
 const u = (img, n, x, y, w) => { const i = img[n], h = w * i.naturalHeight / i.naturalWidth; return `<image href="${i.src}" x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}"/>`; };
-const way = (d, w = 62) => `<path d="${d}" fill="none" stroke="#5a3318" stroke-width="${w + 8}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#e5cdaa" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const way = (d, w = 62) => `<path d="${d}" fill="none" stroke="#f4bf86" stroke-width="${w + 10}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#1d434b" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const wet = (d, c = '#42a0e8', w = 26) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const puff = (...a) => a.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".85"/>`).join('');
-const stone = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#7d7a88" stroke="#55525f" stroke-width="4"/>`, ice = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#d5f3ff" stroke="#8fcbe6" stroke-width="4"/>`;
-const tub = (img, m, x, y) => u(img, m, x, y - 34, 78) + u(img, 'tub', x, y + 16, 118), MUD = '#94622f';
-export const help = (img, sky) => ({
+const stone = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#767a97" stroke="#2a2238" stroke-width="4"/>`, ice = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#d5f3ff" stroke="#8fcbe6" stroke-width="4"/>`;
+const tub = (img, m, x, y) => u(img, m, x, y - 34, 78) + u(img, 'tub', x, y + 16, 118), MUD = '#b2783b';
+const LAND = '<rect y="84" width="428" height="276" fill="#b87443"/><path d="M0 190q110-22 214 0t214 0V360H0z" fill="#a5633a"/><path d="M0 300q110 18 214 0t214 0V360H0z" fill="#98582f"/>'; // 게임 화면과 같은 흙색
+export const help = (img, sky) => { const all = pages(img, sky); for (const k in all) for (const p of all[k].panels) p.svg = LAND + p.svg; return all; };
+const pages = (img, sky) => ({
   dig: { title: '흙을 파면 물이 아래로 흘러요', panels: [
     { mark: 'o', sky, svg: way('M70 110L330 230') + wet('M70 122L330 244') + tub(img, 'drink', 350, 270), cap: '아래로 이어지게 파면 물이 흘러요' },
     { mark: 'x', sky, svg: way('M70 110L190 280L330 210') + wet('M150 250L190 292L240 268', '#42a0e8', 30) + tub(img, 'wait', 360, 220), cap: '길이 다시 올라가면 물이 고여서 멈춰요' }] },
@@ -16,6 +18,6 @@ export const help = (img, sky) => ({
     { mark: 'o', sky, svg: way('M80 270H330M240 270V70') + wet('M80 284H200', MUD) + puff([245, 225, 24], [232, 175, 22], [248, 120, 20], [238, 75, 18]) + u(img, 'hot-stone', 250, 328, 160), cap: '수증기에는 흙이 없어서 식으면 깨끗한 물이 돼요' },
     { mark: 'x', sky, svg: way('M60 110L320 220') + wet('M60 122L320 234', MUD) + tub(img, 'muddy', 350, 270), cap: '흙탕물이 욕조에 들어가면 실패예요' }] },
   ice: { title: '찬 돌에 닿은 물은 얼어요', panels: [
-    { mark: '1', sky, svg: way('M60 130H370') + stone(70, 175, 120, 180) + stone(238, 175, 120, 180) + `<rect x="190" y="160" width="48" height="200" fill="#e5cdaa"/>` + wet('M60 146H214V340'), cap: '보통 바위틈으로는 물이 계속 빠져요' },
-    { mark: '2', sky, svg: way('M60 130H370') + `<rect x="190" y="160" width="48" height="200" fill="#e5cdaa"/>` + ice(194, 176, 40, 120) + u(img, 'cold-stone', 125, 225, 140) + u(img, 'cold-stone', 303, 225, 140), cap: '찬 돌에 닿은 물은 얼음이 돼요' }] },
+    { mark: '1', sky, svg: way('M60 130H370') + stone(70, 175, 120, 180) + stone(238, 175, 120, 180) + `<rect x="190" y="160" width="48" height="200" fill="#1d434b"/>` + wet('M60 146H214V340'), cap: '보통 바위틈으로는 물이 계속 빠져요' },
+    { mark: '2', sky, svg: way('M60 130H370') + `<rect x="190" y="160" width="48" height="200" fill="#1d434b"/>` + ice(194, 176, 40, 120) + u(img, 'cold-stone', 125, 225, 140) + u(img, 'cold-stone', 303, 225, 140), cap: '찬 돌에 닿은 물은 얼음이 돼요' }] },
 });

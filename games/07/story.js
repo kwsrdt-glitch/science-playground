@@ -17,6 +17,6 @@ export const STORY = {
   ],
   'w-ice': [
     { show: 'crack', text: '돌 사이에 <b>틈</b>이 있어요', small: '틈으로 빠진 물은 다시 쓸 수 없어요' },
-    { show: 'ice', text: '<b>찬 돌</b>에 닿은 물은 얼음이 돼요', small: '얼음은 흐르지 않아요' },
+    { show: 'ice', text: '<b>찬 돌</b>에 닿은 물은 얼음이 돼요', small: '얼음은 흐르지 않아요. 깨끗한 물은 넉넉하지 않으니 아껴 쓰세요' },
   ],
 };

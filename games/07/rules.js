@@ -11,7 +11,7 @@ export class Sim {
     this.l = l; const g = this.g = new Uint8Array(GW * GH).fill(DIRT), put = (t, [x, y, w, h]) => { for (let j = Math.round(y * 2); j < (y + h) * 2; j++) for (let i = Math.round(x * 2); i < (x + w) * 2; i++) if (i >= 0 && j >= 0 && i < GW && j < GH) g[j * GW + i] = t; };
     put(EDGE, [0, 0, 80, 8]); put(ROCK, [0, 8, 2, 37]); put(ROCK, [78, 8, 2, 37]); put(ROCK, [0, 40, 80, 5]);
     for (const a of l.rock) put(ROCK, a); for (const a of [...l.air, ...l.pool]) put(AIR, a); for (const a of l.hot) put(HOT, a); for (const a of l.cold) put(COLD, a);
-    if (l.tub) { const [x, y] = l.tub; put(AIR, [x, y, 10, 8]); put(EDGE, [x - 1, y + 4, 1, 5]); put(EDGE, [x + 10, y + 4, 1, 5]); put(EDGE, [x - 1, y + 8, 12, 1]); }
+    if (l.tub) { const [x, y] = l.tub; put(AIR, [x, y - 2, 10, 10]); put(EDGE, [x - 1, y + 4, 1, 5]); put(EDGE, [x + 10, y + 4, 1, 5]); put(EDGE, [x - 1, y + 8, 12, 1]); }
     this.x = F(); this.y = F(); this.vx = F(); this.vy = F(); this.s = new Uint8Array(N); this.m = new Uint8Array(N); this.c = new Int16Array(N); this.a = new Int16Array(N); this.n = 0; this.t = 0; this.got = 0; this.bad = 0; this.dug = 0; this.ev = [];
     this.star = l.star.map(([x, y]) => ({ x: x * U, y: y * U, got: 0 })); this.iced = 0; this.boiled = 0; this.cooled = 0; this.lost = 0;
     for (const [x, y, w, h, m, gas] of l.pool) for (let b = y * U + 6; b < (y + h) * U - 3; b += 10.5) for (let k = 0; ; k++) { const d = 10.5 * (k + .5); if (d > w * U / 2 - 4) break; for (const a of [(x + w / 2) * U - d, (x + w / 2) * U + d]) if (this.n < N) { const i = this.n++; this.x[i] = a; this.y[i] = b; this.m[i] = m ? 1 : 0; this.s[i] = gas ? 1 : 0; } }
@@ -47,5 +47,5 @@ export class Sim {
   stars() { return this.star.filter(q => q.got >= FULL).length; }
   won() { return this.got >= this.l.need; }
   // 왜 실패했는지: 흙탕물이 들어감, 남은 물로는 모자람
-  dead() { if (this.bad > 2) return 'mud'; let k = this.got; const boil = this.l.hot.length; for (let i = 0; i < this.n; i++) if (this.s[i] !== 2 && (!this.m[i] || boil)) k++; return k < this.l.need ? 'dry' : ''; }
+  dead() { if (this.bad > 7) return 'mud'; let k = this.got; const boil = this.l.hot.length; for (let i = 0; i < this.n; i++) if (this.s[i] !== 2 && (!this.m[i] || boil)) k++; return k < this.l.need ? 'dry' : ''; }
 }

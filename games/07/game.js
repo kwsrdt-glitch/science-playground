@@ -2,11 +2,12 @@ import { LEVELS, CUT } from './levels.js';
 import { Sim, W, H, U, DIG, FULL } from './rules.js';
 import { STORY } from './story.js';
 import { help } from './help.js';
+import { lump, wall, soilOf, groove, rockOf, frameOf as plate, RIM } from './ground.js';
 import { storyCard, finger } from '../../shared/story.js';
 import { helpCard } from '../../shared/help.js';
 
 const here = p => new URL(p, import.meta.url).href;
-const NAMES = ['thirsty', 'wait', 'drink', 'joy', 'muddy', 'sad', 'hot-stone', 'cold-stone', 'tub', 'bg-dirt', 'bg-rock'];
+const NAMES = ['thirsty', 'wait', 'drink', 'joy', 'muddy', 'sad', 'hot-stone', 'cold-stone', 'tub', 'bg-dirt'];
 const POINTS = [10, 16, 26, 40];
 const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z', star = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg>`, starPath = new Path2D(STAR);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
@@ -44,27 +45,26 @@ export async function mount(root, ctx) {
   box.append(cv, el('div', 'top', back, speaker, ask, lamp), hint, tools); root.append(box); const hand = finger(box);
 
   /* 자리: S 배율, (BX, BY) 판의 왼쪽 위. 하늘(위 96)은 위쪽 단추 뒤로 들어간다 */
-  let ratio = 1, sharp = 1.5, vw = 1, vh = 1, S = 1, BX = 0, BY = 0, small = false, rear = null, soil = null, shade = null, rocks = null;
+  let ratio = 1, sharp = 1.5, vw = 1, vh = 1, S = 1, BX = 0, BY = 0, small = false, rear = null, soil = null, shade = null, lip = null, rocks = null, land = null, stale = true;
   const X = x => BX + (side ? W - x : x) * S, Y = y => BY + y * S, LX = (x, w = 0) => side ? W - x - w : x;
   const fit = () => {
     vw = box.clientWidth || 1; vh = box.clientHeight || 1; small = vh < 500; ratio = Math.min(devicePixelRatio || 1, sharp); const w = Math.round(vw * ratio), h = Math.round(vh * ratio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const c = phase === 'intro' && box.querySelector('.story'), top = c ? c.offsetTop + c.offsetHeight + 4 : small ? 50 : 84; S = Math.min(vw / W, (vh - top) / (H - 96 - (small ? 30 : 0))); BX = (vw - S * W) / 2; BY = vh - S * (H - (small ? 30 : 0)); paint(); };
   const sheet = () => { const c = el('canvas'); c.width = cv.width; c.height = cv.height; const q = c.getContext('2d'); q.setTransform(ratio * S, 0, 0, ratio * S, ratio * BX, ratio * BY); q.lineCap = q.lineJoin = 'round'; return q; };
   const wide = () => [-BX / S - 2, vw / S + 4]; // 판 좌표로 본 화면의 왼쪽 끝과 너비
-  const airs = () => [...level.air, ...level.pool, ...(level.tub ? [[level.tub[0] + 1, level.tub[1], 8, 6]] : [])].map(a => [LX(a[0] * U, a[2] * U), a[1] * U, a[2] * U, a[3] * U]);
-  function carve(q, x0, y0, x1, y1, rim) { q.beginPath(); q.moveTo(LX(x0), y0); q.lineTo(LX(x1) + .01, y1); if (rim) { q.globalCompositeOperation = 'source-atop'; q.strokeStyle = '#5d3719'; q.lineWidth = DIG * 2 + 7; q.stroke(); } q.globalCompositeOperation = 'destination-out'; q.strokeStyle = '#000'; q.lineWidth = DIG * 2 + 1; q.stroke(); q.globalCompositeOperation = 'source-over'; }
+  const rect = a => [LX(a[0] * U, a[2] * U), a[1] * U, a[2] * U, a[3] * U];
+  const caves = (q, e = 0) => { for (const a of [...level.air, ...level.pool]) { const [x, y, w, h] = rect(a), thin = Math.min(w, h) < 40; lump(q, x - 2 - e, y - 2 - e, w + 4 + e * 2, h + 4 + e * 2, thin ? 4 : 15, thin ? 1 : 3); q.fill(); } if (level.tub) { const x = LX(level.tub[0] * U, 120), y = level.tub[1] * U; q.beginPath(); q.ellipse(x + 60, y + 42, 84 + e, 80 + e, 0, Math.PI, 0); q.lineTo(x + 144 - 8 + e, y + 92 + e); q.lineTo(x - 16 - e, y + 92 + e); q.closePath(); q.fill(); } };
+  const carve = (x0, y0, x1, y1) => { const a = [LX(x0), y0, LX(x1) + .01, y1]; groove(soil, ...a, 4.5); groove(lip, ...a); groove(shade, ...a); stale = true; };
+  // 흙, 밝은 테두리, 바위는 바뀔 때만 한 장으로 합친다
+  const merge = () => { stale = false; const q = land; q.save(); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, cv.width, cv.height); for (const c of [lip, soil, rocks]) q.drawImage(c.canvas, 0, 0); q.restore(); };
   function paint() {
-    const [L, Z] = wide(), dirt = q => q.drawImage(img['bg-dirt'], 0, 0, 1344, 756, L, -43, Z, H + 43), bottom = H + 4;
-    let q = rear = sheet(); q.fillStyle = '#dcecf0'; q.fillRect(L, -400, Z, 500); dirt(q); q.fillStyle = '#f7e8d0b8'; q.fillRect(L, 90, Z, bottom);
-    const hole = q => { for (const [x, y, w, h] of airs()) { q.beginPath(); q.roundRect(x - 2, y - 2, w + 4, h + 4, 11); q.fill(); } };
-    q = soil = sheet(); q.save(); q.beginPath(); q.rect(L, 74, Z, bottom); q.clip(); dirt(q); q.restore(); q.globalCompositeOperation = 'source-atop'; q.strokeStyle = '#5d3719'; q.lineWidth = 8; for (const [x, y, w, h] of airs()) { q.beginPath(); q.roundRect(x - 2, y - 2, w + 4, h + 4, 11); q.stroke(); } q.globalCompositeOperation = 'destination-out'; hole(q); q.globalCompositeOperation = 'source-over';
-    q = shade = sheet(); q.fillStyle = '#4a2812'; q.fillRect(L, 74, Z, bottom); q.globalCompositeOperation = 'destination-out'; hole(q); q.globalCompositeOperation = 'source-over';
-    for (const c of cuts) { carve(soil, ...c, 1); carve(shade, ...c); }
-    const t = sheet(); t.fillStyle = '#000'; for (const [x, y, w, h] of [[-90, 480, W + 180, 90], [-999, 102, 999 + 27, 500], [W - 27, 102, 999, 500], ...level.rock.map(a => [LX(a[0] * U, a[2] * U), a[1] * U, a[2] * U, a[3] * U])]) { t.beginPath(); t.roundRect(x - 1, y - 1, w + 2, h + 2, 9); t.fill(); }
-    t.globalCompositeOperation = 'destination-out'; for (const a of level.air) { t.beginPath(); t.roundRect(LX(a[0] * U, a[2] * U) - 1, a[1] * U - 1, a[2] * U + 2, a[3] * U + 2, 5); t.fill(); } t.globalCompositeOperation = 'source-in'; t.drawImage(img['bg-rock'], L, 0, Z, Math.max(H + 4, Z * .5625));
-    q = rocks = sheet(); q.save(); q.setTransform(1, 0, 0, 1, 0, 0); q.shadowColor = '#281e2d99'; q.shadowBlur = 7 * ratio; q.shadowOffsetY = 3 * ratio; q.drawImage(t.canvas, 0, 0); q.restore();
+    const [L, Z] = wide(), px = ratio * S; let q = rear = sheet(); q.fillStyle = '#dcecf0'; q.fillRect(L, -400, Z, 500); q.drawImage(img['bg-dirt'], 0, 0, 1344, 756, L, -43, Z, H + 43); wall(q, L, Z);
+    const open = (q, e) => { q.globalCompositeOperation = 'destination-out'; caves(q, e); q.globalCompositeOperation = 'source-over'; }; q = soil = sheet(); soilOf(q, L, Z); open(q, 4.5); q = lip = sheet(); q.fillStyle = RIM; q.fillRect(L, 78, Z, H); open(q); land = sheet();
+    q = shade = sheet(); q.fillStyle = '#04141a'; q.fillRect(L, 74, Z, H); open(q);
+    for (const c of cuts) carve(...c); stale = true;
+    q = rocks = rockOf(sheet, m => { for (const [x, y, w, h] of [[-999, 484, W + 1998, 200], [-999, 108, 999 + 22, 600], [W - 22, 108, 999, 600], ...level.rock.map(rect)]) { lump(m, x - 1, y - 1, w + 2, h + 2, 10, 1.6); m.fill(); } m.globalCompositeOperation = 'destination-out'; for (const a of level.air) { const [x, y, w, h] = rect(a); m.beginPath(); m.roundRect(x + 2, y + (h > 30 ? 2 : -4), w - 4, h + 4, 4); m.fill(); } m.globalCompositeOperation = 'source-over'; }, L, Z, px);
     q.drawImage(img['bg-dirt'], 0, 60, 1344, 104, L, 10, Z, 84); // 풀밭은 맨 위에
-    for (const [k, n] of [['hot', 'hot-stone'], ['cold', 'cold-stone']]) for (const [x, y, w, h] of level[k]) { const cx = LX((x + w / 2) * U), cy = (y + h / 2) * U; q.save(); q.translate(cx, cy); let a = w * U, b = h * U; if (h > w) { q.rotate((LX(x * U, w * U) < LX(mid(level[k])) ? 1 : -1) * Math.PI / 2); [a, b] = [b, a]; } q.drawImage(img[n], -a / 2 - 3, -b / 2 - (k === 'hot' ? 5 : 3), a + 6, b + (k === 'hot' ? 8 : h > w ? 6 : 11)); q.restore(); }
+    for (const [k, n] of [['hot', 'hot-stone'], ['cold', 'cold-stone']]) for (const r of level[k]) { const [x, y, w, h] = rect(r), up = h > w; plate(q, x, y, w, h); q.save(); q.translate(x + w / 2, y + h / 2); let a = w, b = h; if (up) { q.rotate((x < LX(mid(level[k])) ? 1 : -1) * Math.PI / 2); [a, b] = [b, a]; } q.drawImage(img[n], -a / 2 - 2, -b / 2 - (k === 'hot' ? 5 : 3), a + 4, b + (k === 'hot' ? 8 : up ? 6 : 10)); q.restore(); }
   }
   const mid = a => a.reduce((s, q) => s + q[0] + q[2] / 2, 0) / a.length * U;
   addEventListener('resize', fit);
@@ -81,7 +81,7 @@ export async function mount(root, ctx) {
     if (d < b) { box0 = null; pq.clearRect(0, 0, FW, FH); return; }
     for (let y = b; y <= d; y++) for (let x = a, i = y * FW + a; x <= c; x++, i++) { const w = fw[i], ic = fi[i], st = fs[i]; let r = 0, gg = 0, bb = 0, al = 0;
       if (st > .14) { al = Math.min(.82, (st - .14) * 1.1); r = gg = bb = 255; }
-      if (w > .34) { const k = Math.min(1, (w - .34) * 7), m = fm[i] / w, in1 = Math.min(1, Math.max(0, (w - .5) * 5)), li = in1 * Math.min(1, Math.max(0, ((y > 3 ? fw[i - FW * 3] : 0) - .75) * -2)); let wr = 28 + 38 * in1 + 90 * li, wg = 104 + 56 * in1 + 55 * li, wb = 178 + 54 * in1 + 20 * li; if (m > .02) { const q = Math.min(1, m * 1.2); wr += (84 + 64 * in1 + 40 * li - wr) * q; wg += (50 + 48 * in1 + 42 * li - wg) * q; wb += (20 + 27 * in1 + 36 * li - wb) * q; } r += (wr - r) * k; gg += (wg - gg) * k; bb += (wb - bb) * k; al = Math.max(al, k); }
+      if (w > .34) { const k = Math.min(1, (w - .34) * 7), m = fm[i] / w, in1 = Math.min(1, Math.max(0, (w - .5) * 5)), li = in1 * Math.min(1, Math.max(0, ((y > 3 ? fw[i - FW * 3] : 0) - .75) * -2)); let wr = 28 + 38 * in1 + 90 * li, wg = 104 + 56 * in1 + 55 * li, wb = 178 + 54 * in1 + 20 * li; if (m > .02) { const q = Math.min(1, m * 1.2); wr += (112 + 66 * in1 + 44 * li - wr) * q; wg += (68 + 52 * in1 + 46 * li - wg) * q; wb += (28 + 32 * in1 + 40 * li - wb) * q; } r += (wr - r) * k; gg += (wg - gg) * k; bb += (wb - bb) * k; al = Math.max(al, k); }
       if (ic > .3) { const k = Math.min(1, (ic - .3) * 7), edge = ic < .55, sh = (x + y) % 23 < 4; r += ((edge ? 122 : sh ? 255 : 206) - r) * k; gg += ((edge ? 190 : sh ? 255 : 240) - gg) * k; bb += ((edge ? 222 : 255) - bb) * k; al = Math.max(al, k); }
       px[i] = al ? al * 255 << 24 | bb << 16 | gg << 8 | r : 0; }
     box0 = [a, b, c, d]; pq.putImageData(pic, 0, 0);
@@ -92,12 +92,12 @@ export async function mount(root, ctx) {
   const ring = (x, y, r, c = '#ffcf4d', lw = 5) => { g.beginPath(); g.arc(LX(x), y, r, 0, 7); g.strokeStyle = c; g.lineWidth = lw; g.stroke(); };
   const mood = () => phase === 'show' ? 'joy' : phase === 'lost' ? why === 'mud' ? 'muddy' : 'sad' : T - gulpT < .5 ? 'drink' : dug ? 'wait' : 'thirsty';
   function draw() {
-    const s = demo?.sim || sim; g.setTransform(1, 0, 0, 1, 0, 0); blit(rear); g.save(); g.globalAlpha = .38; g.translate(0, 6 * S * ratio); blit(shade); g.restore(); water(s); const base = () => g.setTransform(ratio * S, 0, 0, ratio * S, ratio * BX, ratio * BY);
+    const s = demo?.sim || sim; g.setTransform(1, 0, 0, 1, 0, 0); blit(rear); g.save(); g.globalAlpha = .5; g.translate(0, 9 * S * ratio); blit(shade); g.restore(); water(s); const base = () => g.setTransform(ratio * S, 0, 0, ratio * S, ratio * BX, ratio * BY);
     base(); g.imageSmoothingEnabled = true; g.drawImage(pool, 0, 0, W, H);
-    g.setTransform(1, 0, 0, 1, 0, 0); blit(soil); blit(rocks); base();
-    for (const h of level.hot) { const a = .1 + .05 * Math.sin(T * 3); g.fillStyle = `rgba(255,140,50,${a})`; for (let k = 0; k < 3; k++) g.fillRect(LX(h[0] * U, h[2] * U), h[1] * U - 8 - k * 7, h[2] * U, 8 + k * 7); }
+    for (const h of level.hot) { const y = h[1] * U, b = g.createLinearGradient(0, y, 0, y - 46); b.addColorStop(0, `rgba(255,120,40,${.42 + .1 * Math.sin(T * 3)})`); b.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = b; g.fillRect(LX(h[0] * U, h[2] * U), y - 46, h[2] * U, 46); }
+    g.setTransform(1, 0, 0, 1, 0, 0); if (stale) merge(); blit(land); base();
     if (level.tub) tubs();
-    s.star.forEach((q, i) => { const on = q.got >= FULL, k = on ? 1 + .9 * Math.max(0, 1 - (T - (starT[i] ?? -9)) * 2.4) : 1 + .04 * Math.sin(T * 3 + i), z = 32 * k; g.save(); g.translate(LX(q.x) - z / 2, q.y - z / 2); g.scale(z / 100, z / 100); g.fillStyle = on ? '#ffb52e' : '#fff6e078'; g.strokeStyle = on ? '#fff1c8' : '#ffe3a6'; g.lineWidth = 7; g.fill(starPath); g.stroke(starPath); g.restore(); });
+    s.star.forEach((q, i) => { const on = q.got >= FULL, k = on ? 1 + .9 * Math.max(0, 1 - (T - (starT[i] ?? -9)) * 2.4) : 1 + .04 * Math.sin(T * 3 + i), z = 32 * k; if (on) { const b = g.createRadialGradient(LX(q.x), q.y, 4, LX(q.x), q.y, 34); b.addColorStop(0, '#ffd97099'); b.addColorStop(1, '#ffd97000'); g.fillStyle = b; g.fillRect(LX(q.x) - 34, q.y - 34, 68, 68); } g.save(); g.translate(LX(q.x) - z / 2, q.y - z / 2); g.scale(z / 100, z / 100); g.fillStyle = on ? '#ffb52e' : '#f0c98a'; g.strokeStyle = on ? '#fff1c8' : '#5d3417'; g.lineWidth = on ? 7 : 9; g.fill(starPath); g.stroke(starPath); g.restore(); });
     for (const c of crumbs) { g.globalAlpha = clamp(c.life * 2.5, 0, 1); g.fillStyle = c.c; g.beginPath(); g.arc(c.x, c.y, c.r, 0, 7); g.fill(); } g.globalAlpha = 1;
     if (phase === 'play' && seen > 1) ring(level.mark[0] * U, level.mark[1] * U, 30 + Math.sin(T * 4) * 3);
     if (phase === 'play' && seen > 2) for (const w of level.sol.slice(0, level.show)) { g.save(); g.setLineDash([11, 10]); g.lineCap = 'round'; g.beginPath(); (level.part ? w.slice(0, level.part) : w).forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](LX(x * U), y * U)); g.lineWidth = 8; g.strokeStyle = '#5d3719'; g.stroke(); g.lineWidth = 5; g.strokeStyle = '#ffe27a'; g.stroke(); g.restore(); }
@@ -154,7 +154,7 @@ export async function mount(root, ctx) {
   }
   function stopTale() { tale?.close(); tale = null; demo = null; held = null; hand.hide(); box.classList.remove('telling'); }
   // 돌 앞에 물이나 수증기를 조금 놓고 바뀌는 모습만 보여 준다. 길은 보여 주지 않는다
-  function sample(k) { const a = k === 'hot' ? level.hot[0] : k === 'cold' ? level.cold[0] : null; if (a) return new Sim({ ...level, pool: [k === 'hot' ? [a[0] + 2, a[1] - 2, a[2] - 4, 2, level.pool[0][4]] : [a[0] + 1, a[1] + 4, a[2] - 2, 2, 0, 1]], tub: null }); if (k === 'ice') return new Sim({ ...level, pool: [[38, 27, 8, 4]] }); return new Sim(level); }
+  function sample(k) { const a = k === 'hot' ? level.hot[0] : k === 'cold' ? level.cold[0] : null; if (a) return new Sim({ ...level, pool: [k === 'hot' ? [a[0] + 2, a[1] - 2, a[2] - 4, 2, level.pool[0][4]] : [a[0] + 1, a[1] + 4, a[2] - 2, 2, 0, 1]], tub: null }); if (k === 'ice') return new Sim({ ...level, pool: [[38, 28, 8, 3]] }); return new Sim(level); }
   const DEMO = {
     dig() { const t = demo.t % 4, w = level.demo, u = clamp((t - .7) / 1.6, 0, 1) * (w.length - 1), i = Math.min(w.length - 2, u | 0), f = u - i, x = (w[i][0] + (w[i + 1][0] - w[i][0]) * f) * U, y = (w[i][1] + (w[i + 1][1] - w[i][1]) * f) * U; if (t < .1 && cuts.length) { cuts = []; demo.p = null; paint(); } if (t > .7 && t < 2.4) { const p = demo.p || [x, y]; cut(...p, x, y); demo.p = [x, y]; } if (t < 2.9) hand.at(X(x), Y(y), t > .7 && t < 2.4); else hand.hide(); },
     again() { if (demo.t > 5) { demo.t = 0; demo.sim = sample(demo.show); } },
@@ -170,7 +170,7 @@ export async function mount(root, ctx) {
 
   /* 파기: 손가락 하나만 받는다 */
   const live = () => phase === 'play' && !map && !end && !card && !tale && T >= wake;
-  const cut = (x0, y0, x1, y1) => { const c = [x0, y0, x1, y1]; cuts.push(c); carve(soil, ...c, 1); carve(shade, ...c); };
+  const cut = (x0, y0, x1, y1) => { const c = [x0, y0, x1, y1]; cuts.push(c); carve(...c); };
   function scrape(x, y) { const p = from || [x, y], n = sim.dig(p[0], p[1], x, y); from = [x, y]; if (!n) return; begun(); hits += n; still = 0; was = null; cut(p[0], Math.max(p[1], 96), x, Math.max(y, 96)); every('dig', .07, () => hiss(500 + Math.random() * 300, .09, .16)); for (let i = 0; i < 3 && crumbs.length < 70; i++) crumbs.push({ x: LX(x) + (Math.random() - .5) * 24, y: y + (Math.random() - .5) * 20, vx: (Math.random() - .5) * 110, vy: -60 - Math.random() * 90, r: 2 + Math.random() * 3.5, life: .6 + Math.random() * .3, c: ['#8a5a35', '#70431f', '#a9774a'][i] }); }
   cv.onpointerdown = e => { if (!live() || id !== null) return; if (tips) closeTips(); id = e.pointerId; try { cv.setPointerCapture(id); } catch {} from = null; hits = 0; scrape(...at(e)); };
   cv.onpointermove = e => { if (e.pointerId !== id) return; if (!live()) { id = null; return; } const list = e.getCoalescedEvents?.() || []; for (const q of list.length ? list : [e]) scrape(...at(q)); };
