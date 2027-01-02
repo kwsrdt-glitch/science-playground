@@ -8,7 +8,7 @@ import { helpCard } from '../../shared/help.js';
 const here = p => new URL(p, import.meta.url).href;
 const FACES = ['rest', 'fly', 'wow', 'dizzy', 'joy'], NAMES = [...FACES.flatMap(f => ['p-' + f, 'm-' + f]), 'bulb-off', 'bulb-on', 'sling', 'cat-sleep', 'cat-peek', 'cat-wake', 'bg-town-off'];
 const BY = .4; // 전구 그림에서 유리알 가운데의 높이
-const POINTS = [0, 16, 26, 40], ARROWS = 3, EXTRA = 260; // EXTRA: 아주 긴 화면에서 마당이 양옆으로 넓어지는 한도
+const POINTS = [0, 16, 26, 40], ARROWS = 3, EXTRA = 260, TALL = 105; // TALL: 위아래로 넓어지는 한도(네모난 화면은 위아래에 테두리가 생긴다). EXTRA: 아주 긴 화면에서 마당이 양옆으로 넓어지는 한도
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const css = (path, k) => new Promise(ok => { if (document.querySelector(`link[data-${k}]`)) return ok(); const l = el('link'); l.rel = 'stylesheet'; l.href = here(path); l.dataset[k] = 1; l.onload = l.onerror = ok; document.head.append(l); });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => 1 - (1 - clamp(t, 0, 1)) ** 3, mix = (a, b, t) => a + (b - a) * t;
@@ -48,7 +48,7 @@ export async function mount(root, ctx) {
   const X = x => OX + x * k, Y = y => OY + y * k;
   const fit = () => {
     vw = box.clientWidth || 1; vh = box.clientHeight || 1; small = vh < 500; ratio = Math.min(devicePixelRatio || 1, sharp); const w = Math.round(vw * ratio), h = Math.round(vh * ratio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    const b = small ? 6 : 11; k = Math.min((vw - b * 2) / W, (vh - b * 2) / H); ex = Math.min(EXTRA, Math.round(((vw - b * 2) / k - W) / 2)); ey = Math.min(EXTRA, Math.round(((vh - b * 2) / k - H) / 2)); OX = (vw - W * k) / 2; OY = (vh - H * k) / 2 + (phase === 'intro' && small ? 22 : 0); off = paint(0); on = paint(1); };
+    const b = small ? 6 : 11; k = Math.min((vw - b * 2) / W, (vh - b * 2) / H); ex = Math.min(EXTRA, Math.round(((vw - b * 2) / k - W) / 2)); ey = Math.min(TALL, Math.round(((vh - b * 2) / k - H) / 2)); OX = (vw - W * k) / 2; OY = (vh - H * k) / 2 + (phase === 'intro' && small ? 22 : 0); off = paint(0); on = paint(1); };
   const yard = a => ({ ...a, ex, ey, q: a.q.map(c => { const d = c.big ? BIG : R; return { ...c, x: clamp(c.x, d - ex, W + ex - d), y: clamp(c.y, d - ey, H + ey - d) }; }) }); // 화면 모양에 맞춘 마당에서 쏜다
   const full = () => small ? 105 : 150, stretch = () => Math.min(200, full() / k); // 끝까지 당기는 손가락 거리(화면)와 그때 새총이 늘어나는 길이(마당). 새총이 안쪽에 있어 손이 화면 밖으로 나가지 않는다
   // 마당은 화면을 여백 없이 채운다. 둘레와 안쪽 돌담은 모두 곧고 매끈하다. 그려진 면이 곧 튕기는 면이다
@@ -68,7 +68,8 @@ export async function mount(root, ctx) {
   // 힌트 2·3 으로 보여 줄 발. 마지막 발은 스스로 찾게 두고, 앞 발이 본보기와 비슷하게 되었을 때만 다음 발을 보여 준다
   const next = () => { const n = level.once ? 0 : used; if (n && n >= level.par - 1) return null; let a = n ? yard(st) : model(); const rest = level.sol.slice(n), from = a; for (const [x, p, s, ph] of rest) { const o = shoot(ph !== undefined ? { ...a, ph } : a, x, p, s); if (o.cat) return null; if (!o.left) return { sol: level.sol[n], from, n }; a = o.st; } return n ? null : { sol: level.sol[0], from, n }; };
   const canWin = n => n <= level.par ? 3 : n === level.par + 1 ? 2 : 1;
-  const keep = () => ctx.store.set('run-' + level.id, used ? { q: st.q, on: st.lamps.map(l => l[2]), used, ...(st.ammo ? { ammo: st.ammo } : {}) } : null);
+  const sig = l => l.q.map(c => [c.x, c.y]).join(); // 배치가 바뀐 단계의 쏘던 판은 이어 하지 않는다
+  const keep = () => ctx.store.set('run-' + level.id, used ? { q: st.q, g: sig(level), on: st.lamps.map(l => l[2]), used, ...(st.ammo ? { ammo: st.ammo } : {}) } : null);
   function fire(ang, pow) {
     if (phase !== 'aim' || used >= level.max) return; if (!has(pick)) return say(`${pick > 0 ? '+전하' : '−전하'}는 다 썼어요. 다른 전하를 고르세요`, 4); if (st.ammo) st = { ...st, ammo: st.ammo.map((n, i) => i === (pick > 0 ? 0 : 1) ? n - 1 : n) }; const rec = { f: [], ev: [] }, before = used, o = shoot(yard(st), ang, pow, pick, rec); used++; shots++; begun = true; note = ''; closeTips(); ctx.store.set('mv-' + level.id, shots); ctx.store.set('begun-' + level.id, 1);
     const done = !o.left && !o.cat; result = { win: done, cat: o.cat, out: !done && (o.cat || used >= level.max), left: o.left, again: !done && !o.cat && level.once && used < level.max, st: canWin(used), lit: o.lit, lamps: o.st.lamps };
@@ -78,9 +79,10 @@ export async function mount(root, ctx) {
   }
   function burst(x, y, c, n, v) { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random(), s = v * (.4 + Math.random() * .6); sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, c, l: .5 + Math.random() * .4, r: 4 + Math.random() * 6 }); } }
   function event([, kind, x, y, n], quiet) {
-    if (demo && (kind === 'lamp' || kind === 'no')) { if (kind === 'lamp') { (demo.lit ||= {})[n] = T; burst(x, y, '#ffe27a', 16, 420); } return; } // 예시 판의 전구는 따로 센다
+    if (demo && (kind === 'lamp' || kind === 'no' || kind === 'wait')) { if (kind === 'lamp') { (demo.lit ||= {})[n] = T; burst(x, y, '#ffe27a', 16, 420); } return; } // 예시 판의 전구는 따로 센다
     if (kind === 'lamp') { lit[n] = 1; reveal[n] = T; if (quiet) return; run.got++; burst(x, y, '#ffe27a', 16, 420); tone(700 + run.got * 130, 0, .16); tone(1050 + run.got * 195, .07, .25); if (run.got > 1) words.push({ x, y: y - 74, t: 0, s: `한 발에 ${run.got}개!` }); }
-    if (quiet) return; if (kind === 'no') { const c = st.lamps[n]?.[3]; tone(190, 0, .12, 'square', .08, 120); if (c) say(`${c > 0 ? '+' : '−'} 전구는 ${c > 0 ? '+전하' : '−전하'}가 닿아야 켜져요`, 2.4); } if (kind === 'boom') { burst(x, y, '#ff8a82', 11, 620); burst(x, y, '#7db8ff', 11, 620); sparks.push({ x, y, ring: 1, t: 0, l: .45 }); shake = 1; run.hold = .07; tone(150, 0, .35, 'sawtooth', .2, 45); tone(900, 0, .08, 'square', .08, 200); }
+    if (quiet) return; if (kind === 'no') { const c = st.lamps[n]?.[3]; tone(190, 0, .12, 'square', .08, 120); if (c) say(`${c > 0 ? '+' : '−'} 전구는 ${c > 0 ? '+전하' : '−전하'}가 닿아야 켜져요`, 2.4); } if (kind === 'wait') { const i = lit.findIndex(v => !v) + 1; tone(190, 0, .12, 'square', .08, 120); say(`${i}번 전구부터 켜야 해요`, 2.4); }
+    if (kind === 'boom') { burst(x, y, '#ff8a82', 11, 620); burst(x, y, '#7db8ff', 11, 620); sparks.push({ x, y, ring: 1, t: 0, l: .45 }); shake = 1; run.hold = .07; tone(150, 0, .35, 'sawtooth', .2, 45); tone(900, 0, .08, 'square', .08, 200); }
     if (kind === 'ring') { burst(x, y, '#ff8a82', 7, 300); burst(x, y, '#7db8ff', 7, 300); tone(500, 0, .12, 'sine', .16, 1000); } if (kind === 'hit') tone(260, 0, .06, 'sine', .14); if (kind === 'wall') { burst(x, y, '#e8c596', 5, 200); tone(160, 0, .06, 'sine', .12); } if (kind === 'cat') { shake = .8; tone(700, 0, .3, 'sawtooth', .12, 300); }
   }
   function play(dt) { const r = run; r.t += dt; if (r.hold > 0) { r.hold -= dt; return; } r.i += dt / DT; while (r.e < r.rec.ev.length && r.rec.ev[r.e][0] <= r.i) event(r.rec.ev[r.e++], r.demo); return r.i >= r.rec.f.length - 1; }
@@ -118,7 +120,7 @@ export async function mount(root, ctx) {
     g.setTransform(1, 0, 0, 1, 0, 0); if (off) g.drawImage(off, 0, 0); g.setTransform(ratio, 0, 0, ratio, 0, 0); shake = Math.max(0, shake - .05); if (shake) g.translate(Math.sin(T * 90) * 7 * shake * k, Math.cos(T * 77) * 7 * shake * k);
     const B = demo?.st || (run ? run.from : st), L = B.lamps, all = !demo && lit.length && lit.every(Boolean);
     const want = demo ? 0 : all ? 1 : lit.filter(Boolean).length / lit.length * .6; town += (want - town) * .05; if (town > .01) { g.globalAlpha = town; g.drawImage(on, 0, 0, vw, vh); g.globalAlpha = 1; }
-    B.walls.forEach(stone); if (level.place && (demo ? demo.show === 'place' : !used && phase === 'aim')) level.place.forEach(zone); for (const c of B.q) if (c.rail) rail(c); else if (c.fix) plate(c.x, c.y); (B.rings || []).forEach(hoop);
+    B.walls.forEach(stone); if (level.place && (demo ? demo.show === 'place' : (!used || level.once) && phase === 'aim')) level.place.forEach(zone); for (const c of B.q) if (c.rail) rail(c); else if (c.fix) plate(c.x, c.y); (B.rings || []).forEach(hoop);
     const F = run && run.rec.f.length ? run.rec.f[clamp(Math.floor(run.i), 0, run.rec.f.length - 1)] : null;
     B.cats.forEach((c, i) => { const woke = result?.cat && (phase === 'spot' || phase === 'over' || run && run.rec.ev.some(v => v[1] === 'cat' && v[0] <= run.i && v[4] === i)), close = F && F.some(q => q[4] > 30 && Math.hypot(q[1] - c[0], q[2] - c[1]) < 190); pic(woke ? 'cat-wake' : close ? 'cat-peek' : 'cat-sleep', X(c[0]), Y(c[1]) - (woke ? Math.abs(Math.sin(T * 12)) * 10 * k : 0), 128 * k); if (!woke && !close) for (let z = 0; z < 2; z++) { const u = (T * .5 + z * .5 + i * .3) % 1; g.globalAlpha = Math.sin(u * 3.14); word('z', X(c[0] + 46 + u * 26), Y(c[1] - 40 - u * 46), (20 + u * 16) * Math.max(k, .5)); g.globalAlpha = 1; } });
     L.forEach((l, i) => { const v = demo ? demo.lit?.[i] : lit[i], x = X(l[0]), y = Y(l[1]), pop = v ? 1 + .35 * Math.max(0, 1 - (T - (reveal[i] ?? -9)) * 3) : 1; if (v) glow(GLOW, x, y, 190 * k, .8 + .1 * Math.sin(T * 3)); pic(bulbs[l[3] || 0][v ? 1 : 0], x, y + 16 * k, 84 * k * pop); if (B.order && !demo?.st?.plain) { const bx = x + 34 * k, by = y - 30 * k, br = Math.max(9, 21 * k); g.beginPath(); g.arc(bx, by, br, 0, 7); const turn = !v && L.every((_, j) => j >= i || (demo ? 0 : lit[j])); g.fillStyle = v || turn ? '#ffd766' : '#e8eefc'; g.fill(); g.strokeStyle = '#141e3c'; g.lineWidth = Math.max(1.5, 4 * k); g.stroke(); word(String(i + 1), bx, by + 1, br * 1.4, '#141e3c'); } });
@@ -183,7 +185,7 @@ export async function mount(root, ctx) {
   }
   function enter(l = level) {
     stopTale(); level = l; map?.remove(); map = null; end?.remove(); end = null; clock = 0; seen = hintsOf(l.id); shots = ctx.store.get('mv-' + l.id, 0); begun = !!ctx.store.get('begun-' + l.id, 0); closeTips(); back.replaceChildren(`${l.no}단계`); ask.hidden = lamp.hidden = false; say(''); phase = 'aim'; spot = null; if (l.place) { const a = ctx.store.get('place-' + l.id, null); if (Array.isArray(a) && a.length === l.place.length) spot = l.place.map((z, j) => Array.isArray(a[j]) && a[j].every(Number.isFinite) ? [clamp(a[j][0], z.x0, z.x1), clamp(a[j][1], z.y0, z.y1)] : null); } hold = null; st = deal(); used = 0; pull = run = result = guide = path = null; trail = {}; sparks = []; words = []; reveal = []; pick = ctx.store.get('pick-' + l.id, side ? -1 : 1) < 0 ? -1 : 1;
-    const s = ctx.store.get('run-' + l.id, null); if (s && s.used > 0 && s.used < l.max && Array.isArray(s.q) && s.on?.length === l.lamps.length) { used = s.used; st = { ...st, ...(l.ammo && s.ammo?.length === 2 ? { ammo: s.ammo } : {}), ...(l.once ? {} : { q: s.q }), lamps: st.lamps.map((a, i) => [a[0], a[1], s.on[i] ? 1 : 0, a[3]]) }; } // 새로고침해도 쏘던 판이 그대로 이어진다
+    const s = ctx.store.get('run-' + l.id, null); if (s && s.g === sig(l) && s.used > 0 && s.used < l.max && Array.isArray(s.q) && s.on?.length === l.lamps.length) { used = s.used; st = { ...st, ...(l.ammo && s.ammo?.length === 2 ? { ammo: s.ammo } : {}), ...(l.once ? {} : { q: s.q }), lamps: st.lamps.map((a, i) => [a[0], a[1], s.on[i] ? 1 : 0, a[3]]) }; } // 새로고침해도 쏘던 판이 그대로 이어진다
     if (!has(pick)) pick = -pick; lit = st.lamps.map(a => a[2]); fit(); guide = null; wake = T + .4; if (!ctx.store.get('intro-' + l.id, 0)) startTale();
   }
 
