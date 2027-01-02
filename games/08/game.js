@@ -43,8 +43,8 @@ export async function mount(root, ctx) {
   const X = x => OX + x * k, Y = y => OY + y * k;
   const fit = () => {
     vw = box.clientWidth || 1; vh = box.clientHeight || 1; small = vh < 500; ratio = Math.min(devicePixelRatio || 1, sharp); const w = Math.round(vw * ratio), h = Math.round(vh * ratio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    const c = phase === 'intro' && box.querySelector('.story'), top = c ? c.offsetTop + c.offsetHeight + 6 : small ? 50 : 84, bot = phase === 'intro' && demo?.show !== 'pull' ? 10 : small ? 46 : 92;
-    k = Math.min(vw / (W + FENCE * 2 + 18), (vh - top - bot) / (BOT - TOP + FENCE * 2)); OX = (vw - W * k) / 2; OY = top + (vh - top - bot - (BOT - TOP) * k) / 2 - TOP * k; off = paint('bg-town-off'); on = paint('bg-town-on'); };
+    const c = phase === 'intro' && box.querySelector('.story'), top = c ? c.offsetTop + c.offsetHeight + 6 : small ? 27 : 84, L = small ? 82 : 0, room = vw - L - (small ? 50 : 0), bot = small ? 3 : phase === 'intro' && demo?.show !== 'pull' ? 10 : 92;
+    k = Math.min(room / (W + FENCE * 2 + 18), (vh - top - bot) / (BOT - TOP + FENCE * 2)); OX = L + (room - W * k) / 2; OY = top + (vh - top - bot - (BOT - TOP) * k) / 2 - TOP * k; off = paint('bg-town-off'); on = paint('bg-town-on'); };
   function paint(n) { const c = el('canvas'), i = img[n]; c.width = cv.width; c.height = cv.height; const q = c.getContext('2d'); q.scale(ratio, ratio); q.fillStyle = '#22325a'; q.fillRect(0, 0, vw, vh); const bw = Math.max(vw, W * k), y = Math.min(0, OY), h = Math.max(vh, OY + H * k) - y; if (i.naturalWidth) q.drawImage(i, (vw - bw) / 2, y, bw, h); fence(q); return c; }
   // 마당 둘레 울타리: 안쪽 면이 전하가 튕기는 자리와 꼭 맞는다
   function fence(q) { const f = FENCE * k, x = X(0), y = Y(TOP), w = W * k, h = (BOT - TOP) * k, bar = (a, b, c, d, r, col) => { q.beginPath(); q.roundRect(a, b, c, d, r); q.fillStyle = col; q.fill(); q.strokeStyle = '#2b1d18'; q.lineWidth = Math.max(1, 3 * k); q.stroke(); };
@@ -114,7 +114,7 @@ export async function mount(root, ctx) {
     if (phase === 'spot') { const u = ease(spotT / .4), P = new Path2D(); P.rect(-50, -50, vw + 100, vh + 100); for (const c of result.cat ? B.cats.filter((c, i) => i === result.who) : B.lamps.filter((_, i) => !lit[i])) { const r = (100 + 400 * (1 - u)) * k; P.moveTo(X(c[0]) + r, Y(c[1])); P.arc(X(c[0]), Y(c[1]), r, 0, 7); } g.fillStyle = `rgba(8,13,32,${.72 * u})`; g.fill(P, 'evenodd'); }
   }
   const lastLamp = () => reveal.reduce((a, t, i) => lit[i] && t > (reveal[a] ?? -99) ? i : a, 0);
-  function overlay() { const p = ['look', 'cat', 'big'].includes(demo.show) ? demo.show === 'look' ? level.lamps : demo.show === 'cat' ? level.cats : level.q.filter(q => q.big).map(q => [q.x, q.y]) : []; for (const c of p) ring(X(c[0]), Y(c[1]), (76 + 6 * Math.sin(demo.t * 4)) * k, '#ffd766', Math.max(2.5, 7 * k)); if (demo.st && demo.st !== st) { const w = small ? 44 : 64, h = small ? 20 : 30, x = vw - w - 14, y = Y(TOP) + 4; g.fillStyle = '#ffffffd8'; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); word('예시', x + w / 2, y + h / 2 + 1, small ? 12 : 18, '#3a5375'); } }
+  function overlay() { const p = ['look', 'cat', 'big'].includes(demo.show) ? demo.show === 'look' ? level.lamps : demo.show === 'cat' ? level.cats : level.q.filter(q => q.big).map(q => [q.x, q.y]) : []; for (const c of p) ring(X(c[0]), Y(c[1]), (76 + 6 * Math.sin(demo.t * 4)) * k, '#ffd766', Math.max(2.5, 7 * k)); if (demo.st && demo.st !== st) { const w = small ? 44 : 64, h = small ? 20 : 30, x = X(W) - w - 10, y = Y(TOP) + 6; g.fillStyle = '#ffffffd8'; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); word('예시', x + w / 2, y + h / 2 + 1, small ? 12 : 18, '#3a5375'); } }
 
   /* 위아래 글과 단추: 바뀔 때만 고친다 */
   function todo() {
