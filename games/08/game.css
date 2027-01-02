@@ -1,0 +1,41 @@
+/* 단계 고르기·끝 화면·위 단추는 1차시(games/01/game.css)와 같은 모양을 그대로 쓴다 */
+.g8 { background: #22325a; word-break: keep-all; }
+.g8 canvas { left: 0; top: 0; transform: none; width: 100%; height: 100%; }
+.g8 [hidden] { display: none !important; }
+.g8 .top button { background: #ffffffe6; }
+.g8 .hint { position: absolute; top: 8px; left: 0; right: 0; text-align: center; pointer-events: none; }
+.g8 .hint > div { display: inline-flex; align-items: center; gap: 14px; min-height: 44px; background: #fffffff2; border-radius: 24px; padding: 4px 22px; max-width: calc(100vw - 480px); box-sizing: border-box; }
+.g8 .hint .tip { font-size: 20px; line-height: 1.25; color: #1d3350; }
+.g8 .goal { display: flex; align-items: center; gap: 6px; } .g8 .goal img { height: 34px; width: auto; }
+.g8 .tools { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); }
+.g8 .tools button { height: 48px; padding: 0 20px; border-radius: 24px; background: #ffffffe8; font-size: 18px; } .g8 .tools button:disabled { opacity: .5; cursor: default; }
+.g8 .tray { position: absolute; left: 50%; bottom: max(6px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #0e1a36e8; border-radius: 30px; padding: 5px 24px 5px 10px; color: #e8eefc; }
+.g8 .pick { position: relative; width: 78px; height: 82px; padding: 0; border-radius: 22px; background: none; color: #e8eefc; border: 3px solid transparent !important; box-sizing: border-box; } .g8 .pick.on { border-color: #ffd766 !important; background: #ffffff14; }
+.g8 .pick span { position: relative; display: block; width: 46px; height: 50px; margin: 5px auto 0; } .g8 .pick img { position: absolute; left: -1%; top: -3px; width: 102%; } .g8 .pick svg { position: absolute; left: 0; top: 5px; width: 46px; height: 46px; fill: none; stroke: #fff; stroke-width: 10; stroke-linecap: round; }
+.g8 .pick small { display: block; font-size: 15px; line-height: 20px; } .g8 .tray.busy .pick { opacity: .6; } .g8 .tray.call .pick { animation: g8call 1.5s ease-in-out infinite; } @keyframes g8call { 50% { background: #ffd76640; } }
+.g8 .info { margin-left: 8px; min-width: 150px; } .g8 .info em { display: block; font-style: normal; font-size: 21px; } .g8 .worth { margin-top: 3px; font-size: 16px; color: #c3cfee; white-space: nowrap; } .g8 .worth u { text-decoration: none; color: #ffd766; } .g8 .worth s { text-decoration: none; color: #5c6a92; }
+.g8.telling .tools, .g8.telling .tray, .g8.telling .hint, .g8.telling .top .lamp { visibility: hidden; }
+.g8.telling.showtray .tray { visibility: visible; pointer-events: none; }
+.g8 .story p b.plus, .g8 .story small b.plus { color: #c93636; } .g8 .story p b.minus, .g8 .story small b.minus { color: #2464ab; }
+.g8 .aim { background: #fff4dc; border-radius: 16px; padding: 10px 18px; margin-bottom: 8px; }
+.g8 .aim p { margin: 0; font-size: clamp(16px, 3.4vh, 26px); color: #1d3350; } .g8 .aim p b { background: #b8472a; color: #fff; border-radius: 10px; padding: 2px 12px; margin-right: 10px; font-weight: 400; }
+.g8 .aim div { margin-top: 5px; display: flex; justify-content: center; gap: 24px; font-size: clamp(13px, 2.5vh, 19px); } .g8 .aim i { font-style: normal; color: #e0930f; margin-right: 6px; }
+.g8 .help-card { padding-top: 14px; } .g8 .help-card h3 { margin: 0 0 8px; font-size: clamp(15px, 3.4vh, 26px); } .g8 .help-card figure { width: min(428px, 42vw, calc((100vh - 310px) * 1.19)); } .g8 .help-card figcaption { font-size: clamp(13px, 2.8vh, 21px); }
+.g8 .help .help-card .again { grid-column: 1; justify-self: start; background: none; color: #4a5f78; font-size: 16px; padding: 8px 4px; text-decoration: underline; }
+.g8 .end { background: #f3f9fdde; text-align: center; } .g8 .end small { font-size: 20px; color: #3a5375; font-weight: 500; }
+.g8 .map .cards { flex: none; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: max(118px, calc((100vh - 130px) / 4)); }
+@media (min-height: 501px) { .g8 .story { width: min(760px, 92vw); padding: 8px 16px 11px; grid-template-columns: 84px 1fr 100px; } .g8 .story p { font-size: 23px; } .g8 .story small { font-size: 18px; margin-top: 1px; } .g8 .story button { font-size: 18px; padding: 10px 0; } .g8 .story .jump { font-size: 15px; } }
+/* 힌트: 다른 차시와 같은 자리, 같은 크기 */
+.g8 .top .lamp { position: absolute; top: 8px; right: 174px; color: #b87400; }
+.g8 .tips { position: absolute; z-index: 3; top: 66px; right: 40px; min-width: 150px; padding: 9px 18px; border-radius: 16px; background: #fff; color: #1d3350; text-align: center; box-shadow: 0 3px 12px #1d2d4040; }
+.g8 .tips b { display: block; font-size: 18px; margin-bottom: 8px; } .g8 .tips button { padding: 10px 20px; border: 0; border-radius: 14px; background: #b8472a; color: #fff; font: 700 18px 'Gowun Dodum', system-ui, sans-serif; cursor: pointer; }
+@media (max-height: 500px) {
+  .g8 .tips { top: 56px; right: 122px; min-width: 120px; padding: 6px 14px; } .g8 .tips b { font-size: 14px; margin-bottom: 5px; } .g8 .tips button { padding: 8px 14px; font-size: 14px; }
+  .g8 .hint { top: 5px; padding: 0 226px 0 122px; } .g8 .hint > div { max-width: 100%; min-height: 38px; padding: 2px 12px; border-radius: 16px; gap: 8px; } .g8 .hint .tip { font-size: 13px; } .g8 .goal { gap: 3px; } .g8 .goal img { height: 22px; }
+  .g8 .tools { left: 10px; bottom: 7px; } .g8 .tools button { height: 32px; padding: 0 14px; font-size: 13px; }
+  .g8 .tray { bottom: 2px; padding: 1px 14px 1px 6px; gap: 6px; border-radius: 18px; } .g8 .pick { width: 84px; height: 38px; border-radius: 14px; border-width: 2px !important; display: flex; align-items: center; justify-content: center; gap: 4px; } .g8 .pick span { width: 26px; height: 29px; margin: 0; } .g8 .pick img { top: -1px; } .g8 .pick svg { width: 26px; height: 26px; top: 3px; } .g8 .pick small { font-size: 12px; }
+  .g8 .info { min-width: 122px; margin-left: 2px; } .g8 .info em { font-size: 13px; line-height: 16px; } .g8 .worth { margin: 0; font-size: 12px; line-height: 16px; }
+  .g8 .map .cards { grid-auto-rows: 118px; gap: 6px; }
+  .g8 .end .stars { font-size: 44px; } .g8 .end h2 { font-size: 26px; } .g8 .end p { font-size: 19px; } .g8 .end small { font-size: 15px; } .g8 .end .btns { margin-top: 6px; }
+  .g8 .aim { padding: 5px 12px; margin-bottom: 4px; } .g8 .help-card { padding-top: 8px; } .g8 .help-card figure { width: min(42vw, 250px); } .g8 .help-card figure > div { width: min(100%, calc((100vh - 186px) * 1.19)); margin: 0 auto; } .g8 .help .help-card .again { font-size: 13px; }
+}

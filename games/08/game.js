@@ -1,0 +1,195 @@
+import { LEVELS, CUT } from './levels.js';
+import { W, H, TOP, BOT, R, BIG, SL, DT, shoot, flip, fresh } from './rules.js';
+import { STORY } from './story.js';
+import { help } from './help.js';
+import { storyCard, finger } from '../../shared/story.js';
+import { helpCard } from '../../shared/help.js';
+
+const here = p => new URL(p, import.meta.url).href;
+const FACES = ['rest', 'fly', 'wow', 'dizzy', 'joy'], NAMES = [...FACES.flatMap(f => ['p-' + f, 'm-' + f]), 'bulb-off', 'bulb-on', 'sling', 'rock', 'cat-sleep', 'cat-peek', 'cat-wake', 'bg-town-off', 'bg-town-on'];
+const POINTS = [0, 16, 26, 40], PULL = 115; // PULL: 새총이 늘어나 보이는 길이
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
+const css = (path, k) => new Promise(ok => { if (document.querySelector(`link[data-${k}]`)) return ok(); const l = el('link'); l.rel = 'stylesheet'; l.href = here(path); l.dataset[k] = 1; l.onload = l.onerror = ok; document.head.append(l); });
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => 1 - (1 - clamp(t, 0, 1)) ** 3, mix = (a, b, t) => a + (b - a) * t;
+
+export async function mount(root, ctx) {
+  await css('../01/game.css', 'g1'); await css('game.css', 'g8');
+  const img = {}; await Promise.all(NAMES.map(n => new Promise(ok => { const i = img[n] = new Image(); i.onload = i.onerror = ok; i.src = here(`img/${n}.webp`); })));
+  const side = !ctx.teacher && (+String(ctx.seed || '').slice(-1) || 0) % 2, ALL = LEVELS.map(l => side ? flip(l) : l); // 학번 홀짝으로 위아래와 +·− 가 뒤집힌 판을 받는다
+  const sign = s => (side ? -s : s) > 0 ? '+전하' : '−전하', tok = (t, tag = 1) => t.replace(/\{([+-])\}/g, (_, c) => { const s = c === '+' ? 1 : -1, n = sign(s); return tag ? `<b class="${n[0] === '+' ? 'plus' : 'minus'}">${n}</b>` : n; });
+  const info = l => ctx.data.stages[l?.id] || { b: 0, sc: 0, c: 0 }, wins = l => Math.max(0, (info(l).c || 0) - (info(l).f || 0));
+  let level = ALL[0], map = null, end = null, card = null, tale = null, dead = false, raf, last = 0, T = 0, clock = 0, leaves = 0, got = 0, wake = 0;
+  /* phase: aim(겨누기) fly(쏜 것을 보여 주는 중) spot(왜 안 됐는지 비추기) over(끝 화면) intro(시작 장면) */
+  let phase = 'aim', st = fresh(level), used = 0, pick = 1, pull = null, run = null, lit = level.lamps.map(() => 0), result = null, spotT = 0, note = '', noteT = -9, noteL = 2.8, shots = 0, demo = null, trail = {}, sparks = [], words = [], shake = 0, reveal = [], begun = false;
+  const box = el('div', 'g1 g8'), cv = el('canvas'), g = cv.getContext('2d');
+
+  // 소리: 기본은 끔
+  let sound = ctx.store.get('sound', false), ac;
+  const tone = (f, at = 0, dur = .15, wave = 'triangle', vol = .15, to) => { if (!sound) return; try { ac ||= new AudioContext(); const t = ac.currentTime + at, o = ac.createOscillator(), v = ac.createGain(); o.type = wave; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur); v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(v).connect(ac.destination); o.start(t); o.stop(t + dur); } catch {} };
+  const yay = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .1, .22, 'triangle', .18));
+  const speaker = el('button', 'ico'), icon = () => { speaker.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3.5L12 5v14l-4.5-4H4z${sound ? 'M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11' : 'M16 9.5l5 5M21 9.5l-5 5'}"/></svg>`; speaker.setAttribute('aria-label', sound ? '소리 끄기' : '소리 켜기'); };
+  speaker.onclick = () => { sound = !sound; ctx.store.set('sound', sound); icon(); tone(660); }; icon();
+
+  // 위쪽: 지금 할 일 한 줄과 켜야 할 전구. 아래쪽: 처음부터, 전하 고르기, 남은 발수와 지금 받을 수 있는 별
+  const tip = el('span', 'tip'), goal = el('div', 'goal'), hint = el('div', 'hint', el('div', '', tip, goal)), say = (t, long = 2.8) => { note = t; noteT = T; noteL = long; };
+  const back = el('button', 'back'), ask = el('button', 'ico ask', '?'), lamp = el('button', 'ico lamp'); back.onclick = () => openMap(); back.setAttribute('aria-label', '단계 고르기'); ask.setAttribute('aria-label', '설명 다시 보기');
+  lamp.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M9 17.5c0-2.2-3-3.6-3-7.5a6 6 0 0 1 12 0c0 3.9-3 5.3-3 7.5"/></svg>'; lamp.setAttribute('aria-label', '힌트 보기');
+  const redo = el('button', '', '처음부터'), tools = el('div', 'tools', redo), face = s => { const b = el('button', 'pick ' + (s > 0 ? 'p' : 'm')); b.innerHTML = `<span><img src="${img[(s > 0 ? 'p' : 'm') + '-rest'].src}" alt=""><svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="M-16 -23H16${s > 0 ? 'M0 -39V-7' : ''}"/></svg></span><small>${s > 0 ? '+전하' : '−전하'}</small>`; b.onclick = () => { if (phase !== 'aim' || !live()) return; drop(); pick = s; ctx.store.set('pick-' + level.id, s); tone(s > 0 ? 620 : 420, 0, .08); }; return b; };
+  const pb = face(1), mb = face(-1), left = el('em'), worth = el('div', 'worth'), tray = el('div', 'tray', pb, mb, el('div', 'info', left, worth));
+  box.append(cv, el('div', 'top', back, speaker, ask, lamp), hint, tools, tray); root.append(box); const hand = finger(box);
+
+  /* 자리: k 한 칸 크기, (OX, OY) 마당의 왼쪽 위 */
+  let ratio = 1, sharp = 1.5, vw = 1, vh = 1, k = 1, OX = 0, OY = 0, small = false, off = null, on = null;
+  const X = x => OX + x * k, Y = y => OY + y * k;
+  const fit = () => {
+    vw = box.clientWidth || 1; vh = box.clientHeight || 1; small = vh < 500; ratio = Math.min(devicePixelRatio || 1, sharp); const w = Math.round(vw * ratio), h = Math.round(vh * ratio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const c = phase === 'intro' && box.querySelector('.story'), top = c ? c.offsetTop + c.offsetHeight + 6 : small ? 50 : 84, bot = phase === 'intro' && demo?.show !== 'pull' ? 10 : small ? 46 : 92;
+    k = Math.min(vw / W, (vh - top - bot) / (BOT - TOP)); OX = (vw - W * k) / 2; OY = top + (vh - top - bot - (BOT - TOP) * k) / 2 - TOP * k; off = paint('bg-town-off'); on = paint('bg-town-on'); };
+  function paint(n) { const c = el('canvas'), i = img[n]; c.width = cv.width; c.height = cv.height; const q = c.getContext('2d'); q.scale(ratio, ratio); q.fillStyle = '#22325a'; q.fillRect(0, 0, vw, vh); const bw = Math.max(vw, W * k), y = Math.min(0, OY), h = Math.max(vh, OY + H * k) - y; if (i.naturalWidth) q.drawImage(i, (vw - bw) / 2, y, bw, h); return c; }
+  addEventListener('resize', fit);
+  const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const light = (r, c) => { const s = el('canvas'); s.width = s.height = 128; const q = s.getContext('2d'), a = q.createRadialGradient(64, 64, 0, 64, 64, 64); a.addColorStop(0, c + 'b0'); a.addColorStop(.45, c + '48'); a.addColorStop(1, c + '00'); q.fillStyle = a; q.fillRect(0, 0, 128, 128); return s; }, GLOW = light(0, '#ffdf7a'), FLASH = light(0, '#ffffff');
+
+  /* 발사: 놓는 순간 끝까지 계산해 저장하고, 그다음에 보여 준다(새로고침해도 결과는 그대로) */
+  const canWin = n => n <= level.par ? 3 : n === level.par + 1 ? 2 : 1;
+  const keep = () => ctx.store.set('run-' + level.id, used ? { q: st.q, on: st.lamps.map(l => l[2]), used } : null);
+  function fire(ang, pow) {
+    if (phase !== 'aim' || used >= level.max) return; const rec = { f: [], ev: [] }, before = used, o = shoot(st, ang, pow, pick, rec); used++; shots++; begun = true; note = ''; closeTips(); ctx.store.set('mv-' + level.id, shots); ctx.store.set('begun-' + level.id, 1);
+    const done = !o.left && !o.cat; result = { win: done, cat: o.cat, out: !done && (o.cat || used >= level.max), left: o.left, again: !done && !o.cat && level.once && used < level.max, st: canWin(used), lit: o.lit, lamps: o.st.lamps };
+    trail[before] = rec.f.filter((_, i) => i % 7 === 0).map(F => F.find(c => c[5])).filter(Boolean).map(c => [c[1], c[2]]); run = { rec, i: 0, e: 0, hold: 0, got: 0, t: 0, fast: 1, end: done ? rec.ev.findLast(v => v[1] === 'lamp')[0] : 0, from: st };
+    if (done) { record('win', result.st); ctx.store.set('run-' + level.id, null); } else if (result.out) { record('fail'); ctx.store.set('run-' + level.id, null); } else { st = level.once ? fresh(level) : o.st; keep(); }
+    if (done || result.out) st = o.st; phase = 'fly'; tone(180, 0, .18, 'sine', .25, 620);
+  }
+  function burst(x, y, c, n, v) { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random(), s = v * (.4 + Math.random() * .6); sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, c, l: .5 + Math.random() * .4, r: 4 + Math.random() * 6 }); } }
+  function event([, kind, x, y, n], quiet) {
+    if (kind === 'lamp') { lit[n] = 1; reveal[n] = T; if (quiet) return; run.got++; burst(x, y, '#ffe27a', 16, 420); tone(700 + run.got * 130, 0, .16); tone(1050 + run.got * 195, .07, .25); if (run.got > 1) words.push({ x, y: y - 74, t: 0, s: `한 발에 ${run.got}개!` }); }
+    if (quiet) return; if (kind === 'boom') { burst(x, y, '#ff8a82', 11, 620); burst(x, y, '#7db8ff', 11, 620); sparks.push({ x, y, ring: 1, t: 0, l: .45 }); shake = 1; run.hold = .07; tone(150, 0, .35, 'sawtooth', .2, 45); tone(900, 0, .08, 'square', .08, 200); }
+    if (kind === 'hit') tone(260, 0, .06, 'sine', .14); if (kind === 'wall') tone(160, 0, .06, 'sine', .12); if (kind === 'cat') { shake = .8; tone(700, 0, .3, 'sawtooth', .12, 300); }
+  }
+  function play(dt) { const r = run; r.t += dt; if (r.hold > 0) { r.hold -= dt; return; } const near = r.end && r.end - r.i < 34 && r.i < r.end; r.i += dt / DT * r.fast * (near ? .3 : 1); while (r.e < r.rec.ev.length && r.rec.ev[r.e][0] <= r.i) event(r.rec.ev[r.e++], r.demo); return r.i >= r.rec.f.length - 1; }
+  function settle() { // 다 보여 준 뒤
+    const r = result; if (r.win) { if (run.t < (run.stop ||= run.t + 1.9)) return; run = null; phase = 'over'; return finish(); }
+    run = null; if (r.out) { phase = 'spot'; spotT = 0; tone(300, 0, .3, 'sine', .15, 140); return; }
+    phase = 'aim'; wake = T + .2; if (r.again) { lit = st.lamps.map(() => 0); say(`${level.lamps.length - r.left}개 켰어요. 한 발로 모두 켜야 해서 판이 처음으로 돌아갔어요`, 5); }
+  }
+
+  /* 그리기 */
+  const pic = (n, x, y, w, rot = 0, a = 1, fx) => { const i = img[n]; if (!i?.naturalWidth) return; const h = w * i.naturalHeight / i.naturalWidth; g.save(); g.translate(x, y); if (rot) g.rotate(rot); if (fx) g.scale(-1, 1); g.globalAlpha *= a; g.drawImage(i, -w / 2, -h / 2, w, h); g.restore(); };
+  const word = (t, x, y, size, c = '#fff', edge) => { g.font = `${size}px 'Gowun Dodum', system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; if (edge) { g.lineWidth = size * .22; g.lineJoin = 'round'; g.strokeStyle = edge; g.strokeText(t, x, y); } g.fillStyle = c; g.fillText(t, x, y); };
+  const glow = (s, x, y, r, a = 1) => { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a; g.drawImage(s, x - r, y - r, r * 2, r * 2); g.restore(); };
+  const ring = (x, y, r, c, lw, a = 1) => { g.save(); g.globalAlpha = a; g.beginPath(); g.arc(x, y, r, 0, 7); g.strokeStyle = c; g.lineWidth = lw; g.stroke(); g.restore(); };
+  function charge(x, y, s, f, r = R, tilt = 0, a = 1) { const w = r * 2 * k, n = (s > 0 ? 'p-' : 'm-') + f, i = img[n]; g.save(); g.translate(X(x), Y(y)); if (tilt) g.rotate(tilt); g.globalAlpha = a; if (i?.naturalWidth) g.drawImage(i, -w * .515, -w * .69, w * 1.03, w * 1.03 * i.naturalHeight / i.naturalWidth); else { g.beginPath(); g.arc(0, 0, w / 2, 0, 7); g.fillStyle = s > 0 ? '#ef4b4b' : '#4b93e0'; g.fill(); }
+    g.beginPath(); g.moveTo(-w * .15, -w * .24); g.lineTo(w * .15, -w * .24); if (s > 0) { g.moveTo(0, -w * .39); g.lineTo(0, -w * .09); } g.strokeStyle = '#fff'; g.lineWidth = w * .1; g.lineCap = 'round'; g.stroke(); g.restore(); }
+  const dots = (pts, c, r, a0, a1) => pts.forEach(([x, y], i) => { g.globalAlpha = mix(a0, a1, i / Math.max(1, pts.length - 1)); g.beginPath(); g.arc(X(x), Y(y), Math.max(1.3, r * k), 0, 7); g.fillStyle = c; g.fill(); g.globalAlpha = 1; });
+  // 둘 사이의 힘: 밀어내면 바깥쪽 화살표, 끌어당기면 안쪽 화살표
+  function forces(F) { g.save(); g.strokeStyle = '#fff'; g.lineCap = g.lineJoin = 'round'; g.lineWidth = Math.max(1.5, 5 * k); for (let n = 0; n < F.length; n++) for (let j = n + 1; j < F.length; j++) { const a = F[n], b = F[j]; if (a[4] + b[4] < 20) continue; const dx = b[1] - a[1], dy = b[2] - a[2], d = Math.hypot(dx, dy); if (d > 300 || d < 80) continue; const ux = dx / d, uy = dy / d, same = a[3] === b[3]; g.globalAlpha = .75 * (1 - d / 300) + .1;
+    for (const [c, m] of [[a, -1], [b, 1]]) { const r = (c[6] ? BIG : R) + 18, dir = same ? m : -m, px = c[1] + ux * (same ? m : -m) * r, py = c[2] + uy * (same ? m : -m) * r, s = 13 + 3 * Math.sin(T * 14); g.beginPath(); for (const q of [0, 14]) { const ex = px + ux * dir * (s + q), ey = py + uy * dir * (s + q); g.moveTo(X(ex - ux * dir * 12 - uy * 12), Y(ey - uy * dir * 12 + ux * 12)); g.lineTo(X(ex), Y(ey)); g.lineTo(X(ex - ux * dir * 12 + uy * 12), Y(ey - uy * dir * 12 - ux * 12)); } g.stroke(); } } g.restore(); }
+  function sling(p, s) { // p: [x, y] 당긴 전하의 자리, 없으면 빈 새총
+    const tips = [[SL[0] - 33, SL[1] - 30], [SL[0] + 35, SL[1] - 30]], line = (a, b) => { g.beginPath(); g.moveTo(X(a[0]), Y(a[1])); g.lineTo(X(b[0]), Y(b[1])); g.stroke(); }; g.lineCap = 'round'; g.lineWidth = Math.max(3, 11 * k); const hold = p && [p[0] - (p[2] || 0) * 22, p[1] - (p[3] || 0) * 22]; g.strokeStyle = '#7a3b2a'; if (hold) line(tips[1], hold); else line(...tips);
+    const i = img.sling; if (i?.naturalWidth) { const h = 205 * k, w = h * i.naturalWidth / i.naturalHeight; g.drawImage(i, X(SL[0]) - w / 2, Y(SL[1] - 52), w, h); } if (p) { g.strokeStyle = '#8d4633'; g.lineWidth = Math.max(3, 11 * k); line(tips[0], hold); charge(p[0], p[1], s, p[4] || 'rest'); } }
+  let path = null; // 겨눌 때 보여 주는 앞길(아주 짧게)
+  const aimOf = () => { if (!pull) return null; const dx = pull.x0 - pull.x, dy = pull.y0 - pull.y, d = Math.hypot(dx, dy), full = small ? 120 : 200; if (d < 18) return null; const a = Math.atan2(dy, dx); return Math.abs(a) > 1.5 ? null : { a, p: clamp((d - 18) / (full - 18), 0, 1) }; };
+  function draw() {
+    g.setTransform(1, 0, 0, 1, 0, 0); if (off) g.drawImage(off, 0, 0); g.setTransform(ratio, 0, 0, ratio, 0, 0); shake = Math.max(0, shake - .05); if (shake) g.translate(Math.sin(T * 90) * 7 * shake * k, Math.cos(T * 77) * 7 * shake * k);
+    const B = demo?.st || (run ? run.from : st), L = B.lamps, all = !demo && lit.length && lit.every(Boolean);
+    lit.forEach((v, i) => { if (!v || !L[i] || demo) return; const r = all && i === lastLamp() ? 340 + 1700 * ease((T - reveal[i]) / 1.2) : 340 * ease((T - (reveal[i] ?? -9)) / .5); g.save(); g.beginPath(); g.arc(X(L[i][0]), Y(L[i][1]), r * k, 0, 7); g.clip(); g.drawImage(on, 0, 0, vw, vh); g.restore(); });
+    B.walls.forEach((w, i) => pic('rock', X(w[0]), Y(w[1]), w[2] * 2.4 * k, 0, 1, i % 2));
+    const F = run && run.rec.f.length ? run.rec.f[clamp(Math.floor(run.i), 0, run.rec.f.length - 1)] : null;
+    B.cats.forEach((c, i) => { const woke = result?.cat && (phase === 'spot' || phase === 'over' || run && run.rec.ev.some(v => v[1] === 'cat' && v[0] <= run.i && v[4] === i)), close = F && F.some(q => q[4] > 30 && Math.hypot(q[1] - c[0], q[2] - c[1]) < 190); pic(woke ? 'cat-wake' : close ? 'cat-peek' : 'cat-sleep', X(c[0]), Y(c[1]) - (woke ? Math.abs(Math.sin(T * 12)) * 10 * k : 0), 128 * k); if (!woke && !close) for (let z = 0; z < 2; z++) { const u = (T * .5 + z * .5 + i * .3) % 1; g.globalAlpha = Math.sin(u * 3.14); word('z', X(c[0] + 46 + u * 26), Y(c[1] - 40 - u * 46), (20 + u * 16) * Math.max(k, .5)); g.globalAlpha = 1; } });
+    L.forEach((l, i) => { const v = demo ? 0 : lit[i], x = X(l[0]), y = Y(l[1]), pop = v ? 1 + .35 * Math.max(0, 1 - (T - (reveal[i] ?? -9)) * 3) : 1; if (v) glow(GLOW, x, y, 190 * k, .8 + .1 * Math.sin(T * 3)); pic(v ? 'bulb-on' : 'bulb-off', x, y + 16 * k, 84 * k * pop); });
+    if (!F && phase === 'aim' && trail[used] && !demo) dots(trail[used], '#fff', 4.5, .34, .2);
+    const help3 = phase === 'aim' && seen > 1 && !used; if (help3) { const [a, p, s] = level.sol[0]; if (seen > 2) { if (!guide) { const rec = { f: [], ev: [] }; shoot(fresh(level), a, p, s, rec); guide = rec.f.filter((_, i) => i % 9 === 4).map(f => f.find(c => c[5])).filter(Boolean).map(c => [c[1], c[2]]); } dots(guide, '#fff', 7, .9, .5); } else { g.save(); g.setLineDash([10 * k, 12 * k]); g.strokeStyle = '#fff'; g.globalAlpha = .8; g.lineWidth = Math.max(2, 6 * k); g.beginPath(); g.moveTo(X(SL[0] + Math.cos(a) * 70), Y(SL[1] + Math.sin(a) * 70)); g.lineTo(X(SL[0] + Math.cos(a) * 330), Y(SL[1] + Math.sin(a) * 330)); g.stroke(); g.restore(); } }
+    if (F) { sling(demo?.pulled || null, demo?.s); const u = run.i % 1, N = run.rec.f[Math.min(run.rec.f.length - 1, Math.floor(run.i) + 1)]; forces(F); for (const c of F) { const n = N.find(z => z[0] === c[0]) || c, sp = c[4], joy = phase === 'fly' && result?.win && run.i >= run.end; charge(mix(c[1], n[1], u), mix(c[2], n[2], u), c[3], joy ? 'joy' : result?.cat && run.i > run.rec.f.length - 3 ? 'dizzy' : sp > 260 || c[5] && sp > 90 ? 'fly' : sp > 24 ? 'wow' : 'rest', c[6] ? BIG : R, clamp(sp / 2600, 0, .22) * Math.sin(T * 13 + c[0])); } }
+    else { const m = aimOf(), spot = phase === 'spot' || phase === 'over'; for (const c of B.q) charge(c.x, c.y, c.s, spot ? result?.win ? 'joy' : 'dizzy' : 'rest', c.big ? BIG : R);
+      if (demo?.pulled) sling(demo.pulled, demo.s); else if (spot || demo && demo.show !== 'look' && demo.show !== 'cat' && demo.show !== 'big') sling(null); else {
+        if (m) { const c = Math.cos(m.a), s = Math.sin(m.a), d = 30 + (PULL - 30) * m.p; if (!path || path.a !== m.a || path.p !== m.p || path.s !== pick) { const rec = { f: [], ev: [] }; shoot(st, m.a, m.p, pick, rec, 46); path = { a: m.a, p: m.p, s: pick, pts: rec.f.filter((_, i) => i % 5 === 4).map(f => f.find(q => q[5])).filter(Boolean).map(q => [q[1], q[2]]) }; } dots(path.pts, '#fff', 9, 1, .25); sling([SL[0] - c * d, SL[1] - s * d, c, s, 'fly'], pick); word(`세기 ${Math.round(m.p * 100)}`, clamp(X(SL[0]), 46, vw), Y(SL[1] - 120), Math.max(14, 30 * k), '#fff', '#16223f'); }
+        else { if (phase === 'aim' && !begun && !pull) ring(X(SL[0]), Y(SL[1]), (52 + 5 * Math.sin(T * 4)) * k, '#ffd766', Math.max(2, 5 * k), .6 + .3 * Math.sin(T * 4)); sling([SL[0], SL[1]], pick); } } }
+    if (demo) overlay();
+    sparks = sparks.filter(s => s.t < s.l); for (const s of sparks) { const u = s.t / s.l; if (s.ring) { glow(FLASH, X(s.x), Y(s.y), 250 * k * (.4 + u), 1 - u); ring(X(s.x), Y(s.y), (40 + 200 * ease(u)) * k, '#fff', 12 * k * (1 - u) + 1, 1 - u); } else { g.globalAlpha = 1 - u; g.beginPath(); g.arc(X(s.x), Y(s.y), s.r * k, 0, 7); g.fillStyle = s.c; g.fill(); g.globalAlpha = 1; } }
+    words = words.filter(w => w.t < 1.6); for (const w of words) { g.globalAlpha = Math.min(1, (1.6 - w.t) * 2.5); word(w.s, clamp(X(w.x), 90, vw - 90), Math.max(Y(TOP + 30), Y(w.y - 40 * ease(w.t))), Math.max(20, 46 * k) * (1 + .4 * Math.max(0, 1 - w.t * 5)), '#ffe27a', '#16223f'); g.globalAlpha = 1; }
+    if (phase === 'spot') { const u = ease(spotT / .4), P = new Path2D(); P.rect(-50, -50, vw + 100, vh + 100); for (const c of result.cat ? B.cats.filter((c, i) => i === result.who) : B.lamps.filter((_, i) => !lit[i])) { const r = (100 + 400 * (1 - u)) * k; P.moveTo(X(c[0]) + r, Y(c[1])); P.arc(X(c[0]), Y(c[1]), r, 0, 7); } g.fillStyle = `rgba(8,13,32,${.72 * u})`; g.fill(P, 'evenodd'); }
+  }
+  const lastLamp = () => reveal.reduce((a, t, i) => lit[i] && t > (reveal[a] ?? -99) ? i : a, 0);
+  function overlay() { const p = ['look', 'cat', 'big'].includes(demo.show) ? demo.show === 'look' ? level.lamps : demo.show === 'cat' ? level.cats : level.q.filter(q => q.big).map(q => [q.x, q.y]) : []; for (const c of p) ring(X(c[0]), Y(c[1]), (76 + 6 * Math.sin(demo.t * 4)) * k, '#ffd766', Math.max(2.5, 7 * k)); if (demo.st && demo.st !== st) { const w = small ? 44 : 64, h = small ? 20 : 30, x = vw - w - 14, y = Y(TOP) + 4; g.fillStyle = '#ffffffd8'; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); word('예시', x + w / 2, y + h / 2 + 1, small ? 12 : 18, '#3a5375'); } }
+
+  /* 위아래 글과 단추: 바뀔 때만 고친다 */
+  function todo() {
+    if (phase === 'fly') return run?.fast === 1 && run.t > 2.4 && !result.win ? '화면을 누르면 빨리 움직여요' : run?.got ? '불이 켜졌어요' : '전하가 움직이고 있어요'; if (phase !== 'aim') return '';
+    if (pull) return aimOf() ? '손을 떼면 날아가요' : Math.hypot(pull.x - pull.x0, pull.y - pull.y0) < 18 ? '왼쪽으로 당기세요. 이대로 떼면 안 쏴요' : '왼쪽으로 당겨야 날아가요';
+    if (!used) return level.once ? '한 발로 전구를 모두 켜세요' : '전하를 골라 새총을 당기세요'; const n = level.lamps.length - lit.filter(Boolean).length; return level.once ? '한 발로 전구를 모두 켜세요' : `전구 ${n}개가 남았어요`;
+  }
+  const star = '★';
+  function sync() {
+    const now = lit.map(v => v ? 1 : 0).join(''), key = level.id + now; if (goal.dataset.k !== key) { goal.dataset.k = key; goal.replaceChildren(...level.lamps.map((_, i) => { const e = el('img', lit[i] ? 'on' : ''); e.src = img[lit[i] ? 'bulb-on' : 'bulb-off'].src; e.alt = ''; return e; })); }
+    const t = tale || map || end ? '' : note && T - noteT < noteL && !pull ? note : todo(); if (tip.textContent !== t) tip.textContent = t; tip.hidden = !t; const rest = level.max - used, a = `${rest}발 남음`, n = phase === 'fly' ? canWin(used) : rest ? canWin(used + 1) : 0, w = `${n}`; if (left.textContent !== a) left.textContent = a; if (worth.dataset.n !== w) { worth.dataset.n = w; worth.replaceChildren('지금 다 켜면 ', el('u', '', star.repeat(n)), el('s', '', star.repeat(3 - n))); }
+    pb.classList.toggle('on', pick > 0); mb.classList.toggle('on', pick < 0); const call = phase === 'aim' && !begun && !pull; tray.classList.toggle('call', call); tray.classList.toggle('busy', phase !== 'aim'); redo.disabled = phase !== 'aim' || !used;
+  }
+
+  // 힌트: 한 발이라도 쏘아 본 뒤에 열린다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다
+  let seen = 0, tips = null, guide = null; const closeTips = () => { tips?.remove(); tips = null; }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
+  const tell = n => tok(level.hints[n - 1], 0) + (n > 1 && used ? ". '처음부터'를 누르면 보여요" : '');
+  lamp.onclick = () => { drop(); if (tips) return closeTips(); if (phase !== 'aim' || end || card || tale) return; if (!shots && !seen && !wins(level)) return say('먼저 한 발 쏘아 보세요. 그러면 힌트가 열려요'); say(seen ? tell(seen) : '힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
+    const born = performance.now(), my = tips = el('div', 'tips', el('b', '', ['첫 발에 고를 전하', '첫 발을 쏠 방향', '첫 발이 가는 길'][n - 1]), el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`)); setTimeout(() => { if (tips === my) closeTips(); }, 8000); my.lastChild.onclick = () => { if (performance.now() - born < 450 || phase !== 'aim') return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); say(tell(n), 6); }; box.append(my); };
+  const price = (pt, n) => Math.max(5, Math.max(pt / 2, pt - 2 * n) - CUT[seen]); // 다시 할 때마다 2점씩 절반까지, 힌트는 본 만큼
+
+  // r: win 모두 켬, fail 발수를 다 씀·고양이를 깨움·쏜 뒤에 처음부터 함
+  function record(r, stars) {
+    const won = r === 'win', key = 'time-' + level.id; ctx.store.set(key, ctx.store.get(key, 0) + Math.round(clock)); if (won) got = price(POINTS[stars], info(level).c || 0); if (ctx.replay) { clock = 0; return; }
+    const did = ctx.store.get('did', {}); for (const [i, v] of Object.entries(ctx.data.stats?.w || {})) if (!did[i] || v[0] > did[i][0]) did[i] = v; // 다른 태블릿에서 한 것
+    if (won && (!did[level.id] || stars > did[level.id][0])) did[level.id] = [stars, `${level.way} (별 ${stars}개${seen ? `, 힌트 ${seen}개 봄` : ''})`, `${used}발로 전구 ${level.lamps.length}개를 켬`]; ctx.store.set('did', did);
+    const row = l => { const mine = l === level, ok = info(l).ok || mine && won, d = did[l.id]; return [l.no + '단계', ok ? '해결' : '미해결', (info(l).c || 0) + (mine ? 1 : 0) + '번', l.problem, l.about, ok ? d?.[1] || l.way : '', '', '', '', d?.[2] || (mine ? `${used}발 쏘아 봄` : ''), ''].join(' | '); };
+    ctx.record({ s: level.id, r, st: won ? stars : 0, sc: won ? got : 0, d: Math.round(clock), l: leaves, sh: (won ? `${used}발로 켬, 별 ${stars}개` : result?.cat ? `${used}발째 고양이를 깨움` : `${used}발 쏘고 못 켬`) + (seen ? `, 힌트 ${seen}개 봄` : '') }, { h: Object.fromEntries(ALL.map(l => [l.id, hintsOf(l.id)]).filter(x => x[1])), w: did }, ALL.filter(l => l === level || info(l).c).map(row)); leaves = 0; clock = 0;
+  }
+  function restart() { end?.remove(); end = null; st = fresh(level); used = 0; lit = st.lamps.map(() => 0); reveal = []; run = null; result = null; sparks = []; words = []; phase = 'aim'; begun = true; pull = null; id = null; wake = T + .4; say(''); ctx.store.set('run-' + level.id, null); }
+  redo.onclick = () => { drop(); if (phase !== 'aim' || !used || end || card || tale || map) return; result = null; record('fail'); restart(); tone(200, 0, .15); };
+  function finish() {
+    const r = result, row = el('div', 'stars'), next = ALL[ALL.indexOf(level) + 1], out = el('button', '', '단계 고르기'), again = el('button', r.win && next ? '' : 'main', r.win ? r.st < 3 ? '별 더 모으기' : '다시' : '다시 하기'), ahead = r.win && next && el('button', 'main', '다음'); closeTips();
+    if (r.win) { for (let i = 0; i < r.st; i++) row.append(el('i', '', star)); row.append(star.repeat(3 - r.st)); } out.onclick = () => { restart(); openMap(); }; again.onclick = restart; if (ahead) ahead.onclick = () => { restart(); enter(next); };
+    const why = r.cat ? '고양이가 깼어요' : `전구 ${r.left}개를 못 켰어요`, more = r.win ? r.st < 3 ? `${used}발로 켰어요. ${level.par}발로 켜면 별 3개예요` : `${level.par === 1 ? '한' : level.par} 발로 모두 켰어요`.replace(/^(\d) 발/, '$1발') : r.cat ? '고양이를 비켜 가는 길을 찾아보세요' : level.once ? '한 발로 모두 켜야 해요' : `${level.max}발을 모두 썼어요`;
+    end = el('div', r.win ? 'end' : 'end lose', ...(r.win ? [row] : []), el('h2', '', r.win ? r.st === 3 ? '완벽해요!' : '성공!' : why), ...(r.win ? [el('p', '', `${got}점${seen ? ` (힌트 ${seen}개 봄)` : ''}`)] : []), el('small', '', more), el('div', 'btns', out, again, ...(ahead ? [ahead] : []))); box.append(end); if (r.win) yay();
+  }
+  function enter(l = level) {
+    stopTale(); level = l; map?.remove(); map = null; end?.remove(); end = null; clock = 0; seen = hintsOf(l.id); shots = ctx.store.get('mv-' + l.id, 0); begun = !!ctx.store.get('begun-' + l.id, 0); closeTips(); back.replaceChildren(`${l.no}단계`); ask.hidden = lamp.hidden = false; say(''); phase = 'aim'; st = fresh(l); used = 0; pull = run = result = guide = path = null; trail = {}; sparks = []; words = []; reveal = []; pick = ctx.store.get('pick-' + l.id, side ? -1 : 1) < 0 ? -1 : 1;
+    const s = ctx.store.get('run-' + l.id, null); if (s && s.used > 0 && s.used < l.max && Array.isArray(s.q) && s.on?.length === l.lamps.length) { used = s.used; st = { ...st, q: s.q, lamps: st.lamps.map((a, i) => [a[0], a[1], s.on[i] ? 1 : 0]) }; } // 새로고침해도 쏘던 판이 그대로 이어진다
+    lit = st.lamps.map(a => a[2]); fit(); wake = T + .4; if (!ctx.store.get('intro-' + l.id, 0)) startTale();
+  }
+
+  /* 시작 장면 */
+  function startTale() {
+    if (!STORY[level.id]) return; closeHelp(); closeTips(); drop(); box.classList.add('telling'); const scenes = STORY[level.id].map(s => ({ ...s, text: tok(s.text), small: tok(s.small) }));
+    tale = storyCard(box, { scenes, onStep(i) { phase = 'intro'; run = null; hand.hide(); sparks = []; const c = STORY[level.id][i]; demo = { ...c, t: 0 }; if (c.show === 'board' || c.show === 'pull') { const b = { q: c.q || [], lamps: [[-999, 457]], walls: [], cats: [], sol: [c.a || [-.3, .6, 1]] }, f = side ? flip(b) : b; demo.st = fresh(f); demo.sol = f.sol[0]; demo.s = demo.sol[2]; demo.finger = c.show === 'pull'; } box.classList.toggle('showtray', c.show === 'pull'); fit(); }, onEnd() { stopTale(); ctx.store.set('intro-' + level.id, 1); phase = 'aim'; fit(); wake = T + .4; } }); fit();
+  }
+  function stopTale() { if (!tale) return; tale.close(); tale = null; demo = null; run = null; sparks = []; hand.hide(); box.classList.remove('telling', 'showtray'); }
+  function demoStep(dt) { demo.t += dt; if (!demo.sol) return; const [a, p, s] = demo.sol, t = demo.t, c = Math.cos(a), z = Math.sin(a), d = PULL * p * 1.2 * ease((t - .5) / .9);
+    if (t < 1.7) { run = null; demo.pulled = [SL[0] - c * d, SL[1] - z * d, c, z, d > 5 ? 'fly' : 'rest']; if (demo.finger) hand.at(X(demo.pulled[0]), Y(demo.pulled[1]), t > .4); } else { demo.pulled = null; if (!run) { if (demo.done) { if (t > demo.done + 1) { demo.t = 0; demo.done = 0; } return; } const rec = { f: [], ev: [] }; shoot(demo.st, a, p, s, rec); run = { rec, i: 0, e: 0, hold: 0, got: 0, t: 0, fast: 1, end: 0, from: demo.st }; } hand.hide(); if (run.i < 330) { play(dt); if (run.i >= run.rec.f.length - 1) run.i = 330; } else if (!demo.done) demo.done = t; else if (t > demo.done + .9) { demo.t = 0; demo.done = 0; run = null; } } }
+  let closeHelp = () => { card?.remove(); card = null; };
+  function showHelp() {
+    closeHelp(); const l = level, a = el('div', 'aim'), again = el('button', 'again', '처음 장면 다시 보기'); const h = help(img, l.help, side); h.panels.forEach(p => { p.sky = img['bg-town-off'].src; }); card = helpCard(box, { ...h, onClose: () => { card = null; wake = T + .4; } }); card.querySelector('label').remove(); card.querySelector('button').textContent = '닫기';
+    a.innerHTML = `<p><b>목표</b>${l.aim}</p><div><span><i>★★★</i>${l.par}발${l.once ? '째' : ''}</span><span><i>★★</i>${l.par + 1}발${l.once ? '째' : ''}</span><span><i>★</i>${l.par + 2}발${l.once ? '째' : ''}</span></div>`; card.firstChild.prepend(a); card.querySelector('.help-foot').prepend(again); again.onclick = e => { e.stopPropagation(); startTale(); };
+  }
+  ask.onclick = () => { drop(); if (!map && !end && !tale && phase === 'aim') showHelp(); };
+
+  /* 당기기: 화면 어디를 잡고 당겨도 된다. 첫 손가락만 받고, 단추를 누르면 당기던 것은 놓는다(쏘지 않음) */
+  let id = null; const live = () => !map && !end && !card && !tale && T >= wake, drop = () => { pull = null; id = null; path = null; };
+  cv.onpointerdown = e => { if (phase === 'fly' && run && run.t > .5 && !result.win) { run.fast = 3; return; } if (phase === 'spot' && spotT > .5) { spotT = 9; return; } if (!live() || phase !== 'aim' || id !== null) return; if (tips) closeTips(); const [x, y] = at(e); id = e.pointerId; pull = { x0: x, y0: y, x, y }; note = ''; try { cv.setPointerCapture(id); } catch {} };
+  cv.onpointermove = e => { if (e.pointerId !== id || !pull) return; [pull.x, pull.y] = at(e); };
+  cv.onpointerup = e => { if (e.pointerId !== id) return; if (pull) [pull.x, pull.y] = at(e); const m = aimOf(), far = pull && Math.hypot(pull.x - pull.x0, pull.y - pull.y0) >= 18; drop(); if (m) fire(m.a, m.p); else say(far ? '새총은 왼쪽으로 당겨야 해요' : '조금 더 당겼다 놓으세요'); };
+  cv.onpointercancel = e => { if (e.pointerId === id) drop(); };
+
+  function openMap() {
+    drop(); closeHelp(); closeTips(); stopTale(); if (run || phase === 'spot') { const over = result?.win || result?.out; run = null; if (over) restart(); } phase = 'aim'; if (end) restart(); ask.hidden = lamp.hidden = true; map?.remove();
+    const next = ALL.find(l => !info(l).ok), sum = ALL.reduce((a, l) => a + info(l).b, 0), total = ALL.reduce((a, l) => a + info(l).sc, 0), out = el('button', '', '← 나가기'); out.onclick = () => ctx.exit();
+    const cards = ALL.map((l, i) => { const lock = !ctx.teacher && i > 0 && !info(ALL[i - 1]).ok, x = info(l), c = el('button', `k${i % 5} ${lock ? 'lock' : l === next ? 'next' : ''}`, el('b', '', String(l.no))), s = ctx.store.get('time-' + l.id, 0); if (lock) c.append(el('i', 'key')); else { c.append(el('span', 'st', el('u', '', star.repeat(x.b)), star.repeat(3 - x.b))); if (wins(l)) c.append(el('strong', '', `${x.sc}점`), el('small', '', `${wins(l)}번 성공${ctx.trial ? ` · 걸린 시간 ${s >= 60 ? (s / 60 | 0) + '분 ' : ''}${s % 60}초` : ''}`)); else c.append(el('small', '', x.c ? '도전 중' : l === next ? '시작' : '도전 전')); c.onclick = () => enter(l); } c.disabled = lock; c.setAttribute('aria-label', `${l.no}단계${lock ? ' 잠김' : ''}`); return c; });
+    map = el('div', 'map', el('header', '', out, el('b', '', '전하 새총'), el('span', '', `★ ${sum} / ${ALL.length * 3} · 총 ${Math.min(1000, total)}점`)), el('div', 'cards', ...cards)); box.append(map);
+  }
+  let slow = 0, count = 0;
+  function frame(t) { if (dead) return; raf = requestAnimationFrame(frame); const gap = last ? (t - last) / 1000 : 0, dt = Math.min(.05, gap); last = t; T += dt; if (map) { sync(); return; }
+    if (gap && gap < .5) { slow += gap; if (++count === 90) { if (slow / 90 > .026 && sharp > 1) { sharp = 1; fit(); } slow = count = 0; } } // 느린 태블릿에서는 그리는 점을 줄인다
+    for (const s of sparks) { s.t += dt; if (!s.ring) { s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= .95; s.vy *= .95; } } for (const w of words) w.t += dt;
+    if (phase === 'aim' && !card) clock += dt; if (demo) demoStep(dt); else if (phase === 'fly' && run) { if (play(dt)) { if (result.cat) result.who = run.rec.ev.find(v => v[1] === 'cat')?.[4]; settle(); } } else if (phase === 'spot') { spotT += dt; if (spotT > 1.9) { phase = 'over'; finish(); } } draw(); sync(); }
+  const hidden = () => { last = 0; if (document.hidden) { leaves++; drop(); } };
+  document.addEventListener('visibilitychange', hidden);
+  fit(); openMap(); raf = requestAnimationFrame(frame);
+  return { unmount() { dead = true; cancelAnimationFrame(raf); removeEventListener('resize', fit); document.removeEventListener('visibilitychange', hidden); try { ac?.close(); } catch {} },
+    ...(ctx.test ? { state: () => ({ phase, no: level.no, map: !!map, end: end?.innerText, tale: !!tale, tip: tip.textContent, used, shots, seen, got, pick, lit: lit.map(v => v ? 1 : 0), n: st.q.length, k, small, level, result }), full: () => small ? 120 : 200 } : {}) };
+}
