@@ -126,11 +126,11 @@ export async function mount(root, ctx) {
 
   // 힌트: 처음부터 볼 수 있다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다
   let seen = 0, tips = null; const closeTips = () => { tips?.remove(); tips = null; }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
-  // 본 힌트는 모두 전구 아래 창에 남는다. 위쪽 안내 줄에는 힌트를 띄우지 않는다
-  function showTips() {
-    closeTips(); const n = seen + 1, born = performance.now(), kind = ['', '눈여겨볼 곳', '첫 물길'][n - 1], list = level.hints.slice(0, seen).map((t, i) => el('p', '', el('b', '', `힌트 ${i + 1}`), t)), go = n < 4 && el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`);
-    const my = tips = el('div', 'tips', ...(seen ? list : [el('small', '', '점수만 깎이고 별은 그대로예요')]), ...(go ? [...(kind ? [el('small', '', `다음 힌트: ${kind}`)] : []), go] : [])); if (!seen) setTimeout(() => { if (tips === my) closeTips(); }, 8000);
-    if (go) go.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); showTips(); }; box.append(my);
+  // 힌트는 화면 맨 아래 띠에 한 번에 하나만 보여 준다. 번호를 누르면 본 힌트를 다시 보고, 띠 위로도 흙을 팔 수 있다(단추만 눌린다)
+  function showTips(k = Math.max(seen, 1)) {
+    closeTips(); const born = performance.now(), kind = ['점수만 깎이고 별은 그대로예요', '눈여겨볼 곳', '첫 물길'][k - 1], tabs = [1, 2, 3].map(i => { const b = el('button', `no${i === k ? ' on' : ''}`, String(i)); b.disabled = i > seen + 1; b.setAttribute('aria-label', `힌트 ${i}`); b.onclick = () => showTips(i); return b; });
+    const go = k > seen && el('button', 'go', `힌트 ${k} 보기 (-${CUT[k] - CUT[seen]}점)`); if (go) go.onclick = () => { if (performance.now() - born < 450) return; seen = k; ctx.store.set('hint-' + level.id, seen); showTips(k); };
+    tips = el('div', 'tips', el('b', '', '힌트'), ...tabs, el('p', '', go ? kind : level.hints[k - 1]), ...(go ? [go] : [])); box.append(tips);
   }
   lamp.onclick = () => { if (tips) return closeTips(); if (phase === 'play' && !end && !card && !tale) showTips(); };
   const price = (pt, n) => Math.max(5, Math.max(pt / 2, pt - 2 * n) - CUT[seen]); // 다시 팔 때마다 2점씩 절반까지, 힌트는 본 만큼
@@ -178,13 +178,13 @@ export async function mount(root, ctx) {
     a.innerHTML = `<p><b>목표</b>${l.aim}</p><div><span>욕조가 차면 성공</span><span><i>★</i>흙을 적게 팔수록 많이</span></div>`; card.firstChild.prepend(a); card.querySelector('.help-foot').prepend(again); again.style.visibility = STORY[l.id] ? '' : 'hidden'; again.onclick = e => { e.stopPropagation(); startTale(); };
   }
   ask.onclick = () => { if (!map && !end && !tale && phase === 'play') { id = null; closeTips(); showHelp(); } };
-  redo.onclick = () => { if (phase !== 'play' || end || card || tale || !dug) return; closeTips(); fresh(); tone(200, 0, .15); };
+  redo.onclick = () => { if (phase !== 'play' || end || card || tale || !dug) return; fresh(); tone(200, 0, .15); };
 
   /* 파기: 손가락 하나만 받는다 */
   const live = () => phase === 'play' && !map && !end && !card && !tale && T >= wake;
   const cut = (x0, y0, x1, y1) => { const c = [x0, y0, x1, y1]; cuts.push(c); carve(...c); };
   function scrape(x, y) { const p = from || [x, y], n = sim.dig(p[0], p[1], x, y); from = [x, y]; if (!n) return; begun(); hits += n; if (sim.stars() < lit) say(sim.stars() === 2 ? '흙을 많이 파서 별이 두 개로 줄었어요' : '흙을 많이 파서 별이 하나 남았어요'); lit = sim.stars(); still = 0; was = null; cut(p[0], Math.max(p[1], 96), x, Math.max(y, 96)); every('dig', .07, () => hiss(500 + Math.random() * 300, .09, .16)); for (let i = 0; i < 3 && crumbs.length < 70; i++) crumbs.push({ x: LX(x) + (Math.random() - .5) * 24, y: y + (Math.random() - .5) * 20, vx: (Math.random() - .5) * 110, vy: -60 - Math.random() * 90, r: 2 + Math.random() * 3.5, life: .6 + Math.random() * .3, c: ['#8a5a35', '#70431f', '#a9774a'][i] }); }
-  cv.onpointerdown = e => { if (!live() || id !== null) return; if (tips) closeTips(); id = e.pointerId; try { cv.setPointerCapture(id); } catch {} from = null; hits = 0; scrape(...at(e)); };
+  cv.onpointerdown = e => { if (!live() || id !== null) return; id = e.pointerId; try { cv.setPointerCapture(id); } catch {} from = null; hits = 0; scrape(...at(e)); };
   cv.onpointermove = e => { if (e.pointerId !== id) return; if (!live()) { id = null; return; } const list = e.getCoalescedEvents?.() || []; for (const q of list.length ? list : [e]) scrape(...at(q)); };
   const up = e => { if (e.pointerId !== id) return; id = null; if (!hits && live()) { const [x, y] = at(e), k = y < 96 ? 0 : sim.at(x / 6 | 0, y / 6 | 0); if (k === 2) say('바위는 팔 수 없어요'); else if (k === 3) say('뜨거운 돌이에요. 물이 닿으면 수증기가 돼요'); else if (k === 6) say('굴뚝 뚜껑이에요. 노란 단추에 물이 차면 닫혀요'); else if (k === 4) say('찬 돌이에요. 수증기는 물로, 물은 얼음으로 바꿔요'); } };
   cv.onpointerup = up; cv.onpointercancel = up;
