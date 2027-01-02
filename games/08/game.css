@@ -3,7 +3,7 @@
 .g8 canvas { left: 0; top: 0; transform: none; width: 100%; height: 100%; }
 .g8 [hidden] { display: none !important; }
 .g8 .top button { background: #ffffffe6; }
-.g8 .top { padding: 18px 26px; } .g8 .top .ask { top: 18px; right: 130px; } body:has(.g8):not(:has(.g8 .map)) #fs { top: 18px; right: 78px; }
+.g8 .top { padding: 18px 26px; } .g8 .top .ask { top: 18px; right: 130px; } body:has(.g8):not(:has(.g8 .map)) #fs { top: 18px !important; right: 78px !important; }
 .g8 .hint { position: absolute; top: 18px; left: 0; right: 0; text-align: center; pointer-events: none; }
 .g8 .hint > div { display: inline-flex; align-items: center; gap: 14px; min-height: 44px; background: #ffffffd4; border-radius: 24px; padding: 4px 22px; max-width: calc(100vw - 480px); box-sizing: border-box; }
 .g8 .hint .tip { font-size: 20px; line-height: 1.25; color: #1d3350; }
