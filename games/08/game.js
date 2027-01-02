@@ -133,10 +133,10 @@ export async function mount(root, ctx) {
     pb.classList.toggle('on', pick > 0); mb.classList.toggle('on', pick < 0); const call = phase === 'aim' && !begun && !pull; tray.classList.toggle('call', call); tray.classList.toggle('busy', phase !== 'aim'); box.classList.toggle('away', phase === 'fly' || !!aimOf()); redo.disabled = phase !== 'aim' || !used;
   }
 
-  // 힌트: 한 발이라도 쏘아 본 뒤에 열린다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다
+  // 힌트: 쏘기 전에도 볼 수 있다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다
   let seen = 0, tips = null, guide = null; const closeTips = () => { tips?.remove(); tips = null; }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
   const tell = n => tok(level.hints[n - 1], 0) + (n > 1 && used ? ". '처음부터'를 누르면 보여요" : '');
-  lamp.onclick = () => { drop(); if (tips) return closeTips(); if (phase !== 'aim' || end || card || tale) return; if (!shots && !seen && !wins(level)) return say('먼저 한 발 쏘아 보세요. 그러면 힌트가 열려요'); say(seen ? tell(seen) : '힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
+  lamp.onclick = () => { drop(); if (tips) return closeTips(); if (phase !== 'aim' || end || card || tale) return; say(seen ? tell(seen) : '힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
     const born = performance.now(), my = tips = el('div', 'tips', el('b', '', [level.no <= ARROWS ? '첫 발에 고를 전하' : '전하가 움직일 방향', level.no <= ARROWS ? '첫 발을 쏠 방향' : '첫 발에 고를 전하와 방향', '첫 발이 가는 길'][n - 1]), el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`)); setTimeout(() => { if (tips === my) closeTips(); }, 8000); my.lastChild.onclick = () => { if (performance.now() - born < 450 || phase !== 'aim') return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); say(tell(n), 6); }; box.append(my); };
   const price = (pt, n) => Math.max(5, Math.max(pt / 2, pt - 2 * n) - CUT[seen]); // 다시 할 때마다 2점씩 절반까지, 힌트는 본 만큼
 

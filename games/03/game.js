@@ -65,7 +65,7 @@ export async function mount(root, ctx) {
   tools.undo.onclick = () => { if (!past.length || phase !== 'build' || press) return; bars = past.pop(); changed(); tone(300, 0, .08); };
   tools.clear.onclick = () => { if (phase !== 'build' || press) return; const s = level.start || []; if (String(bars) === String(s)) return; edit(() => { bars = copy(s); }); pick(HOME()); say(s.length ? '처음 모양으로 돌아왔어요. 되돌리기를 누르면 되살아나요' : '모두 지웠어요. 되돌리기를 누르면 되살아나요'); tone(200, 0, .2, 'triangle', .2, 110); };
   const HOME = () => ({ cut: 'erase', move: 'move', swap: 'swap' }[level.mode] || (level.own ? 'road' : level.mats[0]));
-  // 힌트: 한 번 출발해 본 뒤에 열린다. 본 힌트는 단계 기록에 남아 새로고침해도 점수가 깎인다
+  // 힌트: 처음부터 볼 수 있다. 본 힌트는 단계 기록에 남아 새로고침해도 점수가 깎인다
   const bulb = el('button', 'ico lamp'); bulb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M9 17.5c0-2.2-3-3.6-3-7.5a6 6 0 0 1 12 0c0 3.9-3 5.3-3 7.5"/></svg>'; bulb.setAttribute('aria-label', '힌트 보기');
   // 본 힌트 수는 기기와 서버 기록에 함께 남아, 다른 태블릿으로 옮겨도 점수가 깎인다
   const hints = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
@@ -74,7 +74,7 @@ export async function mount(root, ctx) {
   // 그림을 가리지 않게 창을 띄우지 않는다. 힌트 글은 위쪽 안내 줄에, 다음 힌트 단추는 전구 바로 밑에 작게 나온다
   const hintSay = () => { why.hidden = true; const H = HINTS[level.no], t = [, H.say, H.ta || '노란 동그라미 자리에 이음매를 만들어 보세요', H.tb || '흐린 선을 따라 지어 보세요'][seen]; say(seen === 3 && ![1, 2, 3, 16, 22].includes(level.no) ? t + '. 별 3개는 더 고민해야 해요' : t); };
   function showTips() {
-    if (tips) return closeTips(); if (phase !== 'build' || demo) return; if (!(ctx.data.stages[level.id]?.c > 0)) return say('먼저 한 번 출발해 보세요. 그다음에 힌트가 열려요');
+    if (tips) return closeTips(); if (phase !== 'build' || demo) return;
     if (seen) hintSay(); else { why.hidden = true; say('힌트를 보면 점수만 깎이고 별은 그대로예요'); } const n = seen + 1; if (n > 3) return;
     // 실수로 누르는 것 막기: 전구를 누르고 단추를 한 번 더 눌러야 열린다. 뜨자마자 누른 것은 무시하고, 안 누르면 저절로 닫힌다
     const born = performance.now(), kind = ['', { cut: '빼도 되는 막대', hang: '쇠공을 매달 만한 다섯 곳', swap: '힘든 막대 다섯 개' }[level.mode] || '이음매 자리', { cut: '빼야 할 막대 모두', hang: '쇠공을 매달 세 곳', swap: '답이 들어 있는 막대 두 개', move: '이음매를 옮긴 모양' }[level.mode] || '본보기 다리 모양'][n - 1]; // 첫 힌트는 한 줄 도움말이라 제목을 붙이지 않는다
