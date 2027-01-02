@@ -36,7 +36,7 @@ export async function mount(root, ctx) {
   speaker.onclick = () => { sound = !sound; ctx.store.set('sound', sound); icon(); tone(660); }; icon();
 
   // 위쪽: 지금 할 일 한 줄과 켜야 할 전구. 아래쪽: 처음부터, 전하 고르기, 남은 발수와 지금 받을 수 있는 별
-  const tip = el('span', 'tip'), goal = el('div', 'goal'), hint = el('div', 'hint', el('div', '', tip, goal)), say = (t, long = 2.8) => { note = t; noteT = T; noteL = long; };
+  const tip = el('span', 'tip'), goal = el('div', 'goal'), hint = el('div', 'hint', el('div', '', tip, goal)), say = (t, long = 2.8) => { if (t) closeTips(); note = t; noteT = T; noteL = long; };
   const back = el('button', 'back'), ask = el('button', 'ico ask', '?'), lamp = el('button', 'ico lamp'); back.onclick = () => openMap(); back.setAttribute('aria-label', '단계 고르기'); ask.setAttribute('aria-label', '설명 다시 보기');
   lamp.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M9 17.5c0-2.2-3-3.6-3-7.5a6 6 0 0 1 12 0c0 3.9-3 5.3-3 7.5"/></svg>'; lamp.setAttribute('aria-label', '힌트 보기');
   const redo = el('button', '', '처음부터'), tools = el('div', 'tools', redo), face = s => { const b = el('button', 'pick ' + (s > 0 ? 'p' : 'm')); b.innerHTML = `<span><img src="${img[(s > 0 ? 'p' : 'm') + '-rest'].src}" alt=""><svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="M-16 -23H16${s > 0 ? 'M0 -39V-7' : ''}"/></svg></span><small>${s > 0 ? '+전하' : '−전하'}</small>`; b.onclick = () => { if (phase !== 'aim' || !live()) return; drop(); if (!has(s)) return say(`${s > 0 ? '+전하' : '−전하'}는 다 썼어요`); pick = s; ctx.store.set('pick-' + level.id, s); tone(s > 0 ? 620 : 420, 0, .08); }; return b; };
@@ -153,12 +153,14 @@ export async function mount(root, ctx) {
   }
 
   // 힌트: 쏘기 전에도 볼 수 있다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다. 본 힌트는 모두 전구 아래 창에 남아 언제든 다시 볼 수 있다. 위쪽 안내 줄에는 힌트를 띄우지 않는다
-  let seen = 0, tips = null, guide = null; const closeTips = () => { tips?.remove(); tips = null; }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
-  const tell = n => tok(level.hints[n - 1], 0) + (n > 1 && used && !next() ? ". '처음부터'를 누르면 보여요" : '');
-  function showTips() {
-    closeTips(); const n = seen + 1, born = performance.now(), kind = [level.no <= ARROWS ? '첫 발에 고를 전하' : '전하가 움직일 방향', level.no <= ARROWS ? '첫 발을 쏠 방향' : level.place ? '전하를 놓을 자리와 쏠 방향' : level.sol[0].length > 3 ? '쏠 때와 방향' : '첫 발에 고를 전하와 방향', '첫 발이 가는 길'][n - 1], list = Array.from({ length: seen }, (_, i) => el('p', '', el('b', '', `힌트 ${i + 1}`), tell(i + 1))), go = n < 4 && el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`);
-    const my = tips = el('div', 'tips', ...(seen ? list : [el('small', '', '점수만 깎이고 별은 그대로예요')]), ...(go ? [...(kind ? [el('small', '', `다음 힌트: ${kind}`)] : []), go] : [])); if (!seen) setTimeout(() => { if (tips === my) closeTips(); }, 8000);
-    if (go) go.onclick = () => { if (performance.now() - born < 450 || phase !== 'aim') return; seen = n; ctx.store.set('hint-' + level.id, seen); showTips(); }; box.append(my); const a = my.getBoundingClientRect(), b = lamp.getBoundingClientRect(); my.style.setProperty('--tail', a.right - b.left - b.width / 2 - 10 + 'px'); // 창의 꼬리가 전구를 가리킨다
+  let seen = 0, tips = null, guide = null; const closeTips = () => { tips?.remove(); tips = null; box.classList.remove('tipping'); }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
+  const tell = n => { if (n > 1 && used && !level.once) { const sight = n > 2 ? '흰 점' : '흰 선'; return !next() ? `'처음부터'를 누르면 ${sight}이 다시 보여요` : n > 2 ? '이번 발도 흰 점을 따라가게 쏘세요' : '이번 발의 전하와 방향을 흰 선이 알려 줘요'; } return tok(level.hints[n - 1], 0); };
+  // 맨 위 띠에 한 번에 하나만. 번호를 누르면 그 힌트만 보인다. 띠가 떠 있어도 쏠 수 있다
+  function showTips(k = Math.max(seen, 1)) {
+    closeTips(); const born = performance.now(), kind = ['별은 안 깎여요', level.no <= ARROWS ? '첫 발을 쏠 방향' : level.place ? '전하를 놓을 자리와 쏠 방향' : level.sol[0].length > 3 ? '쏠 때와 방향' : '첫 발에 고를 전하와 방향', '첫 발이 가는 길'][k - 1], tabs = [1, 2, 3].map(i => { const b = el('button', `no${i === k ? ' on' : ''}`, String(i)); b.disabled = i > seen + 1; b.setAttribute('aria-label', `힌트 ${i}`); b.onclick = () => { drop(); showTips(i); }; return b; });
+    const go = k > seen && el('button', 'see', `힌트 ${k} 보기 (-${CUT[k] - CUT[seen]}점)`); if (go) go.onclick = () => { if (performance.now() - born < 450 || phase !== 'aim') return; drop(); seen = k; ctx.store.set('hint-' + level.id, seen); showTips(k); };
+    tips = el('div', 'tips', el('b', '', '힌트'), ...tabs, go ? el('div', '', el('p', '', kind), go) : el('p', '', tell(k))); box.append(tips); box.classList.add('tipping');
+    const a = box.getBoundingClientRect(), b = back.getBoundingClientRect(), c = lamp.getBoundingClientRect(); tips.style.left = b.right - a.left + 10 + 'px'; tips.style.right = a.right - c.left + 8 + 'px';
   }
   lamp.onclick = () => { drop(); if (tips) return closeTips(); if (phase === 'aim' && !end && !card && !tale) showTips(); };
   const price = (pt, n) => Math.max(5, Math.max(pt / 2, pt - 2 * n) - CUT[seen]); // 다시 할 때마다 2점씩 절반까지, 힌트는 본 만큼
@@ -204,7 +206,7 @@ export async function mount(root, ctx) {
   let id = null; const live = () => !map && !end && !card && !tale && T >= wake, drop = () => { pull = null; id = null; path = null; hold = null; };
   // 전하 옮기기: 쏘기 전에 노란 칸 안에서만. 옮긴 자리는 저장된다
   let hold = null; const slide = (x, y) => { const z = level.place[hold.j]; spot ||= level.place.map(() => null); spot[hold.j] = [Math.round(clamp((x - OX) / k + hold.dx, z.x0, z.x1)), Math.round(clamp((y - OY) / k + hold.dy, z.y0, z.y1))]; st = { ...st, q: put(st.q, spot) }; path = null; };
-  cv.onpointerdown = e => { if (phase === 'spot' && spotT > .5) { spotT = 9; return; } if (!live() || phase !== 'aim' || id !== null) return; if (tips) closeTips(); const [x, y] = at(e); id = e.pointerId; note = ''; const near = (level.place || []).map((z, j) => ({ j, c: st.q[z.i], d: Math.hypot(x - X(st.q[z.i].x), y - Y(st.q[z.i].y)) })).sort((a, b) => a.d - b.d)[0], c = near?.c; if (c && near.d < Math.max(34, 62 * k)) hold = { j: near.j, dx: c.x - (x - OX) / k, dy: c.y - (y - OY) / k }; else pull = { x0: x, y0: y, x, y }; try { cv.setPointerCapture(id); } catch {} };
+  cv.onpointerdown = e => { if (phase === 'spot' && spotT > .5) { spotT = 9; return; } if (!live() || phase !== 'aim' || id !== null) return; const [x, y] = at(e); id = e.pointerId; note = ''; const near = (level.place || []).map((z, j) => ({ j, c: st.q[z.i], d: Math.hypot(x - X(st.q[z.i].x), y - Y(st.q[z.i].y)) })).sort((a, b) => a.d - b.d)[0], c = near?.c; if (c && near.d < Math.max(34, 62 * k)) hold = { j: near.j, dx: c.x - (x - OX) / k, dy: c.y - (y - OY) / k }; else pull = { x0: x, y0: y, x, y }; try { cv.setPointerCapture(id); } catch {} };
   cv.onpointermove = e => { if (e.pointerId !== id) return; if (hold) return slide(...at(e)); if (!pull) return; [pull.x, pull.y] = at(e); };
   cv.onpointerup = e => { if (e.pointerId !== id) return; if (hold) { slide(...at(e)); ctx.store.set('place-' + level.id, spot); tone(520, 0, .08); return drop(); } if (pull) [pull.x, pull.y] = at(e); const m = aimOf(), far = pull && Math.hypot(pull.x - pull.x0, pull.y - pull.y0) >= 18, [x, y] = at(e), out = x < 10 || y < 6 || x > vw - 10 || y > vh - 6; drop(); if (out) say('손이 화면 밖으로 나가서 쏘지 않았어요. 다시 당기세요', 4); else if (m) fire(m.a, m.p); else say(far ? '새총은 왼쪽으로 당겨야 해요' : '조금 더 당겼다 놓으세요'); };
   cv.onpointercancel = e => { if (e.pointerId === id) drop(); };
