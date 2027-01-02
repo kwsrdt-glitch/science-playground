@@ -9,5 +9,6 @@ for (const l of LEVELS) { if (want.length && !want.includes(l.no)) continue; con
   console.log(`${l.no}단계 물 ${a.S.all}\n  답 ${say(a)} 끓음${a.S.boiled} 식음${a.S.cooled} 얼음${a.S.iced} 샘${a.S.lost}\n  ${(l.traps || [l.lure]).map((w, i) => `함정 ${i + 1} ${say(play(l, w))}`).join('\n  ')}\n  모두 파기 ${say(play(l, all, 3600, 2))}`);
   if (l.cold.length) console.log('  찬 돌이 보통 바위라면', say(play({ ...l, rock: [...l.rock, ...l.cold], cold: [] }, l.sol, 3600, l.gaps)));
   console.log('  손이 떨린 답', many(l, () => l.sol.map(w => w.map(([x, y]) => [x + (R() - .5) * 1.6, y + (R() - .5) * 1.6])), l.gaps));
+  if (l.main) console.log('  별 구덩이 없이 손이 떨린 답', many(l, () => l.sol.slice(0, l.main).map(w => w.map(([x, y]) => [x + (R() - .5) * 1.6, y + (R() - .5) * 1.6])), l.gaps));
   console.log('  물에서 이어 긋기', many(l, () => { const a = [[cx, by]]; let [x, y] = a[0]; const way = cx < 40 ? 1 : -1; for (let i = 0; i < 3 + R() * 5; i++) { x = Math.max(3, Math.min(76, x + way * (R() * 26 - 5))); y = Math.max(9, Math.min(39, y + R() * 24 - 9)); a.push([x, y]); } return [a]; }));
   console.log('  아무 데나 긋기', many(l, () => Array.from({ length: 3 + R() * 6 | 0 }, () => { const x = 3 + R() * 74, y = 9 + R() * 30, t = R() * 6.28, d = 8 + R() * 30; return [[x, y], [x + Math.cos(t) * d, y + Math.sin(t) * d]]; }))); }

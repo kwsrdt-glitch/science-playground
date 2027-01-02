@@ -47,5 +47,5 @@ export class Sim {
   stars() { return this.star.filter(q => q.got >= FULL).length; }
   won() { return this.got >= this.l.need; }
   // 왜 실패했는지: 흙탕물이 들어감, 남은 물로는 모자람
-  dead() { if (this.bad > 7) return 'mud'; let k = this.got; const boil = this.l.hot.length; for (let i = 0; i < this.n; i++) if (this.s[i] !== 2 && (!this.m[i] || boil)) k++; return k < this.l.need ? 'dry' : ''; }
+  dead() { if (this.bad > 9) return 'mud'; let k = this.got; const boil = this.l.hot.length; for (let i = 0; i < this.n; i++) if (this.s[i] !== 2 && (!this.m[i] || boil)) k++; return k < this.l.need ? 'dry' : ''; }
 }
