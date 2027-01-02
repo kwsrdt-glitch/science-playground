@@ -2,7 +2,7 @@ import { LEVELS, CUT } from './levels.js';
 import { Sim, W, H, U, DIG } from './rules.js';
 import { STORY } from './story.js';
 import { help } from './help.js';
-import { lump, wall, soilOf, groove, rockOf, frameOf as plate, lidOf, railOf, potOf, RIM } from './ground.js';
+import { lump, wall, soilOf, groove, rockOf, frameOf as plate, lidOf, railOf, potOf, RIM, TINT } from './ground.js';
 import { storyCard, finger } from '../../shared/story.js';
 import { helpCard } from '../../shared/help.js';
 
@@ -26,7 +26,7 @@ export async function mount(root, ctx) {
   let level = ALL[0], map = null, end = null, card = null, tale = null, dead = false, raf, last = 0, T = 0, clock = 0, leaves = 0, got = 0, wake = 0;
   /* phase: play(파는 중) show(욕조가 찬 뒤) lost(실패) intro(시작 장면) */
   let id = null, from = null, hits = 0, lit = 3;
-  let phase = 'play', sim = new Sim(level), cuts = [], dug = false, acc = 0, still = 0, was = null, showT = 0, why = '', note = '', noteT = -9, noteL = 2.8, pending = 0, demo = null, gulpT = -9, mudAt = null, crumbs = [];
+  let phase = 'play', sim = new Sim(level), cuts = [], dug = false, acc = 0, still = 0, was = null, showT = 0, why = '', note = '', noteT = -9, noteL = 2.8, pending = 0, demo = null, gulpT = -9, gulpK = 0, mudAt = null, crumbs = [];
   const box = el('div', 'g1 g7'), cv = el('canvas'), g = cv.getContext('2d');
 
   // 소리: 기본은 끔
@@ -53,7 +53,8 @@ export async function mount(root, ctx) {
   const sheet = () => { const c = el('canvas'); c.width = cv.width; c.height = cv.height; const q = c.getContext('2d'); q.setTransform(ratio * S, 0, 0, ratio * S, ratio * BX, ratio * BY); q.lineCap = q.lineJoin = 'round'; return q; };
   const wide = () => [-BX / S - 2, vw / S + 4]; // 판 좌표로 본 화면의 왼쪽 끝과 너비
   const rect = a => [LX(a[0] * U, a[2] * U), a[1] * U, a[2] * U, a[3] * U];
-  const caves = (q, e = 0) => { for (const a of [...level.air, ...level.pool]) { const [x, y, w, h] = rect(a), thin = Math.min(w, h) < 40; lump(q, x - 2 - e, y - 2 - e, w + 4 + e * 2, h + 4 + e * 2, thin ? 4 : 15, thin ? 1 : 3); q.fill(); } if (level.tub) { const x = LX(level.tub[0] * U, 120), y = level.tub[1] * U; q.beginPath(); q.ellipse(x + 60, y + 42, 84 + e, 80 + e, 0, Math.PI, 0); q.lineTo(x + 144 - 8 + e, y + 92 + e); q.lineTo(x - 16 - e, y + 92 + e); q.closePath(); q.fill(); } };
+  const holes = () => [...level.air, ...level.pool, ...(level.gates || []).map(a => a.at)];
+  const caves = (q, e = 0) => { for (const a of holes()) { const [x, y, w, h] = rect(a), thin = Math.min(w, h) < 40; lump(q, x - 2 - e, y - 2 - e, w + 4 + e * 2, h + 4 + e * 2, thin ? 4 : 15, thin ? 1 : 3); q.fill(); } for (const b of sim.tubs) { const x = LX(b[0] * U, 120), y = b[1] * U; q.beginPath(); q.ellipse(x + 60, y + 42, 84 + e, 80 + e, 0, Math.PI, 0); q.lineTo(x + 144 - 8 + e, y + 92 + e); q.lineTo(x - 16 - e, y + 92 + e); q.closePath(); q.fill(); } };
   const carve = (x0, y0, x1, y1) => { const a = [LX(x0), y0, LX(x1) + .01, y1]; groove(soil, ...a, 4.5); groove(lip, ...a); groove(shade, ...a); stale = true; };
   // 흙, 밝은 테두리, 바위는 바뀔 때만 한 장으로 합친다
   const merge = () => { stale = false; const q = land; q.save(); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, cv.width, cv.height); for (const c of [lip, soil, rocks]) q.drawImage(c.canvas, 0, 0); q.restore(); };
@@ -62,9 +63,10 @@ export async function mount(root, ctx) {
     const open = (q, e) => { q.globalCompositeOperation = 'destination-out'; caves(q, e); q.globalCompositeOperation = 'source-over'; }; q = soil = sheet(); soilOf(q, L, Z); open(q, 4.5); q = lip = sheet(); q.fillStyle = RIM; q.fillRect(L, 78, Z, H); open(q); land = sheet();
     q = shade = sheet(); q.fillStyle = '#04141a'; q.fillRect(L, 74, Z, H); open(q);
     for (const c of cuts) carve(...c); stale = true;
-    q = rocks = rockOf(sheet, m => { for (const [x, y, w, h] of [[-999, 484, W + 1998, 200], [-999, 108, 999 + 22, 600], [W - 22, 108, 999, 600], ...level.rock.map(rect)]) { lump(m, x - 1, y - 1, w + 2, h + 2, 10, 1.6); m.fill(); } m.globalCompositeOperation = 'destination-out'; for (const a of level.air) { const [x, y, w, h] = rect(a); m.beginPath(); m.roundRect(x + 2, y + (h > 30 ? 2 : -4), w - 4, h + 4, 4); m.fill(); } m.globalCompositeOperation = 'source-over'; }, L, Z, px);
+    q = rocks = rockOf(sheet, m => { for (const [x, y, w, h] of [[-999, 484, W + 1998, 200], [-999, 108, 999 + 22, 600], [W - 22, 108, 999, 600], ...level.rock.map(rect)]) { lump(m, x - 1, y - 1, w + 2, h + 2, 10, 1.6); m.fill(); } m.globalCompositeOperation = 'destination-out'; for (const a of holes()) { const [x, y, w, h] = rect(a); m.beginPath(); m.roundRect(x + 2, y + (h > 30 ? 2 : -4), w - 4, h + 4, 4); m.fill(); } m.globalCompositeOperation = 'source-over'; }, L, Z, px);
     q.drawImage(img['bg-dirt'], 0, 60, 1344, 104, L, 10, Z, 84); // 풀밭은 맨 위에
-    if (level.gate) { const [x, y, w, h] = rect(level.gate); railOf(q, side ? x + w : x - w, y, w, h); potOf(q, x, w); }
+    for (const a of level.air) if (!a[1]) potOf(q, rect(a)[0], a[2] * U);
+    for (const { at: [x, y, w, h], d } of level.gates || []) railOf(q, ...rect([x + d[0] * w, y + d[1] * h, w, h]));
     for (const [k, n] of [['hot', 'hot-stone'], ['cold', 'cold-stone']]) for (const r of level[k]) { const [x, y, w, h] = rect(r), up = h > w; plate(q, x, y, w, h); q.save(); q.translate(x + w / 2, y + h / 2); let a = w, b = h; if (up) { q.rotate((x < LX(mid(level[k])) ? 1 : -1) * Math.PI / 2); [a, b] = [b, a]; } q.drawImage(img[n], -a / 2 - 2, -b / 2 - (k === 'hot' ? 5 : 3), a + 4, b + (k === 'hot' ? 8 : up ? 6 : 10)); q.restore(); }
   }
   const mid = a => a.reduce((s, q) => s + q[0] + q[2] / 2, 0) / a.length * U;
@@ -91,33 +93,35 @@ export async function mount(root, ctx) {
   /* 그리기 */
   const blit = q => { if (q) g.drawImage(q.canvas, 0, 0); };
   const ring = (x, y, r, c = '#ffcf4d', lw = 5) => { g.beginPath(); g.arc(LX(x), y, r, 0, 7); g.strokeStyle = c; g.lineWidth = lw; g.stroke(); };
-  const mood = () => phase === 'show' ? 'joy' : phase === 'lost' ? why === 'mud' ? 'muddy' : 'sad' : T - gulpT < .5 ? 'drink' : dug ? 'wait' : 'thirsty';
+  const mood = k => phase === 'show' ? 'joy' : phase === 'lost' ? why === 'mud' ? 'muddy' : 'sad' : T - gulpT < .5 && gulpK === k ? 'drink' : dug ? 'wait' : 'thirsty';
   function draw() {
     const s = demo?.sim || sim; g.setTransform(1, 0, 0, 1, 0, 0); blit(rear); g.save(); g.globalAlpha = .5; g.translate(0, 9 * S * ratio); blit(shade); g.restore(); water(s); const base = () => g.setTransform(ratio * S, 0, 0, ratio * S, ratio * BX, ratio * BY);
     base(); g.imageSmoothingEnabled = true; g.drawImage(pool, 0, 0, W, H);
     for (const h of level.hot) { const y = h[1] * U, b = g.createLinearGradient(0, y, 0, y - 46); b.addColorStop(0, `rgba(255,120,40,${.42 + .1 * Math.sin(T * 3)})`); b.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = b; g.fillRect(LX(h[0] * U, h[2] * U), y - 46, h[2] * U, 46); }
     g.setTransform(1, 0, 0, 1, 0, 0); if (stale) merge(); blit(land); base();
-    if (level.gate) machine(s);
-    if (level.tub) tubs();
+    machines(s); sim.tubs.forEach(tubOf);
     for (const c of crumbs) { g.globalAlpha = clamp(c.life * 2.5, 0, 1); g.fillStyle = c.c; g.beginPath(); g.arc(c.x, c.y, c.r, 0, 7); g.fill(); } g.globalAlpha = 1;
     if (phase === 'play' && seen > 1) ring(level.mark[0] * U, level.mark[1] * U, 30 + Math.sin(T * 4) * 3);
     if (phase === 'play' && seen > 2) for (const w of level.sol.slice(0, level.show)) { g.save(); g.setLineDash([11, 10]); g.lineCap = 'round'; g.beginPath(); (level.part ? w.slice(0, level.part) : w).forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](LX(x * U), y * U)); g.lineWidth = 8; g.strokeStyle = '#5d3719'; g.stroke(); g.lineWidth = 5; g.strokeStyle = '#ffe27a'; g.stroke(); g.restore(); }
     if (phase === 'lost' && mudAt) ring(mudAt[0], mudAt[1], 30 + Math.sin(T * 6) * 4, '#ff5a3c', 6);
     if (demo) overlay();
   }
-  // 뚜껑과 단추. 단추는 물이 찰수록 내려가고, 눌리면 초록불이 켜진다
-  function machine(s) { const [x, y, w, h] = rect(level.gate), d = w * (1 - s.shut) * (side ? 1 : -1), [a, b, c, e] = rect(level.btn), k = clamp(s.btn / level.press, 0, 1), m = a + c / 2, f = b + e; lidOf(g, x + d, y, w, h, s.shut * 9);
-    g.strokeStyle = '#2a2238'; g.lineWidth = 3; g.fillStyle = '#ffd23f'; g.beginPath(); g.roundRect(m - 26, f - 15 + k * 9, 52, 14, 5); g.fill(); g.stroke(); g.fillStyle = '#4a4560'; g.beginPath(); g.roundRect(m - 36, f - 4, 72, 11, 4); g.fill(); g.stroke(); for (const q of [-27, 27]) { g.beginPath(); g.arc(m + q, f + 1.5, 3, 0, 7); g.fillStyle = k < 1 ? '#ff6a4a' : '#6be05a'; g.fill(); } }
-  function tubs() { const [tx, ty] = level.tub, cx = LX((tx + 5) * U), bot = (ty + 9) * U + 2, w = 150, h = w * 190 / 238, x = cx - w / 2, y = bot - h, n = mood(), m = img[n], mh = 108, mw = mh * m.width / m.height, hop = phase === 'show' ? Math.abs(Math.sin(T * 8)) * 12 : n === 'drink' ? Math.sin(T * 16) * 1.5 : 0, full = clamp(sim.got / level.need, 0, 1);
+  // 문과 단추. 단추는 물이 찰수록 내려가고, 눌리면 초록불이 켜진다
+  function machines(s) {
+    s.gates.forEach((q, k) => { const [x, y, w, h] = rect(q.at), t = 1 - s.pos[k]; lidOf(g, x + q.d[0] * w * t * (side ? -1 : 1), y + q.d[1] * h * t, w, h, s.pos[k] * 9, TINT[q.c]); });
+    s.btns.forEach((q, i) => { const [a, b, c, e] = rect(q.at), on = s.on[i], k = on && !q.hold ? 1 : clamp(s.held[i] / q.n, 0, 1), m = a + c / 2 + (q.hold ? c / 4 * (side ? -1 : 1) : 0), f = b + e, z = Math.min(1, c / 90) * (q.hold ? .7 : 1);
+      g.strokeStyle = '#2a2238'; g.lineWidth = 3; g.fillStyle = TINT[i][0]; g.beginPath(); g.roundRect(m - 26 * z, f - 15 + k * 9, 52 * z, 14, 5); g.fill(); g.stroke(); g.fillStyle = '#4a4560'; g.beginPath(); g.roundRect(m - 36 * z, f - 4, 72 * z, 11, 4); g.fill(); g.stroke(); for (const u of [-27 * z, 27 * z]) { g.beginPath(); g.arc(m + u, f + 1.5, 3, 0, 7); g.fillStyle = on ? '#6be05a' : '#ff6a4a'; g.fill(); } });
+  }
+  function tubOf([tx, ty, need], k) { const cx = LX((tx + 5) * U), bot = (ty + 9) * U + 2, w = 150, h = w * 190 / 238, x = cx - w / 2, y = bot - h, done = sim.gots[k] >= need, n = done && phase !== 'lost' ? 'joy' : mood(k), m = img[n], mh = 108, mw = mh * m.width / m.height, hop = phase === 'show' || done && phase === 'play' && T - gulpT < .5 ? Math.abs(Math.sin(T * 8)) * 12 : n === 'drink' ? Math.sin(T * 16) * 1.5 : 0, full = clamp(sim.gots[k] / need, 0, 1);
     g.drawImage(img.tub, x, y, w, h); g.drawImage(m, cx - mw / 2, bot - 34 - mh - hop, mw, mh);
     g.save(); g.beginPath(); g.moveTo(x, y + h * .3); g.quadraticCurveTo(cx, y + h * .62, x + w, y + h * .3); g.lineTo(x + w, y + h + 4); g.lineTo(x, y + h + 4); g.clip(); g.drawImage(img.tub, x, y, w, h); g.restore();
     const r = 23, rx = cx + (cx > W / 2 === Math.abs(cx - W / 2) < 370 ? 84 : -84), ry = bot - 96; g.beginPath(); g.arc(rx, ry, r, 0, 7); g.fillStyle = '#fffffff0'; g.fill(); g.beginPath(); g.moveTo(rx, ry - 14); g.bezierCurveTo(rx + 4, ry - 6, rx + 10, ry, rx + 10, ry + 4); g.arc(rx, ry + 4, 10, 0, Math.PI); g.bezierCurveTo(rx - 10, ry, rx - 4, ry - 6, rx, ry - 14); g.fillStyle = '#42a0e8'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#c9d8e4'; g.beginPath(); g.arc(rx, ry, r, 0, 7); g.stroke(); if (full) { g.strokeStyle = '#2387d6'; g.beginPath(); g.arc(rx, ry, r, -Math.PI / 2, -Math.PI / 2 + full * Math.PI * 2); g.stroke(); } }
   const frameOf = (a, pad = 8) => { g.beginPath(); g.roundRect(LX(a[0] * U, a[2] * U) - pad, a[1] * U - pad, a[2] * U + pad * 2, a[3] * U + pad * 2, 16); g.strokeStyle = '#ffcf4d'; g.lineWidth = 5 + Math.sin(T * 4) * 1.5; g.stroke(); };
-  function overlay() { const k = demo.show, l = level; if (k === 'look') frameOf([l.tub[0] - 2, l.tub[1] - 3, 14, 12]); if (k === 'pool') l.pool.forEach(a => frameOf(a)); if (k === 'rock') l.rock.forEach(a => frameOf(a, 4)); if (k === 'hot') l.hot.forEach(a => frameOf(a, 4)); if (k === 'cold' || k === 'ice') l.cold.forEach(a => frameOf(a, 4)); if (k === 'lid') { frameOf(l.gate, 10); frameOf([l.btn[0], l.btn[1] + 1, l.btn[2], l.btn[3] - 1], 4); } if (k === 'crack') l.crack.forEach(a => frameOf(a, 6)); }
+  function overlay() { const k = demo.show, l = level; if (k === 'look') sim.tubs.forEach(b => frameOf([b[0] - 2, b[1] - 3, 14, 12])); demo.at?.forEach(a => frameOf(a, 6)); if (k === 'pool') l.pool.filter(a => a[4] || !l.pool.some(b => b[4])).forEach(a => frameOf(a)); if (k === 'rock') l.rock.forEach(a => frameOf(a, 4)); if (k === 'hot') l.hot.forEach(a => frameOf(a, 4)); if (k === 'cold' || k === 'ice') l.cold.forEach(a => frameOf(a, 4)); if (k === 'lid') l.gates.forEach(q => { frameOf(q.at, 8); frameOf(l.btns[q.c].at, 4); }); if (k === 'crack') l.crack.forEach(a => frameOf(a, 6)); }
 
   /* 위쪽 글과 단추: 바뀔 때만 고친다 */
-  const cupped = () => { let k = 0; for (let i = 0; i < sim.n; i++) if (sim.inCup(i)) k++; return level.btn && k > level.press * 1.5; };
-  function todo() { if (phase !== 'play') return ''; if (!dug) return '손가락으로 흙을 긁어 물길을 파세요'; if (still >= 3 && cupped()) return '단추에 물을 많이 써서 모자라요. 처음부터 다시 해 보세요'; if (still >= 3) return '물이 멈췄어요. 길을 더 파거나 처음부터 다시 해 보세요'; if (T - gulpT < 1.5) return '욕조에 물이 들어가고 있어요'; if (sim.shut && sim.shut < 1) return '단추가 눌려서 굴뚝 뚜껑이 닫히고 있어요'; let gas = 0; for (let i = 0; i < sim.n; i++) if (sim.s[i] === 1) gas++; if (sim.flew > 3 && gas > 8) return '수증기가 굴뚝으로 날아가고 있어요'; if (gas > 8) return '물이 수증기가 되었어요. 어디로 가는지 보세요'; return sim.got ? '물이 아직 모자라요. 더 들어가게 해 보세요' : '물이 어디로 흐르는지 보세요'; }
+  const cupped = () => sim.btns.some((b, k) => { let c = 0; for (let i = 0; i < sim.n; i++) if (!sim.m[i] && sim.cup(i) === k) c++; return !b.hold && c > b.n * 1.5 + 12; }), lidAt = a => level.air.some(r => !r[1] && r[0] === a.at[0]), moving = () => { const k = sim.pos.findIndex(p => p > 0 && p < 1); if (k < 0) return ''; const q = sim.gates[k], shut = sim.on[q.c] !== !!q.shut; return `${lidAt(q) ? '굴뚝 뚜껑' : '문'}이 ${shut ? '닫히고' : '열리고'} 있어요`; };
+  function todo() { if (phase !== 'play') return ''; if (!dug) return '손가락으로 흙을 긁어 물길을 파세요'; if (still >= 3 && cupped()) return '단추에 물을 많이 써서 모자라요. 처음부터 다시 해 보세요'; if (still >= 3) return '물이 멈췄어요. 길을 더 파거나 처음부터 다시 해 보세요'; if (T - gulpT < 1.5) return '욕조에 물이 들어가고 있어요'; if (moving()) return moving(); let gas = 0; for (let i = 0; i < sim.n; i++) if (sim.s[i] === 1) gas++; if (sim.flew > 3 && gas > 8) return '수증기가 땅 위로 날아가고 있어요'; if (gas > 8) return '물이 수증기가 되었어요. 어디로 가는지 보세요'; if (sim.tubs.length > 1 && sim.gots.some((n, k) => n >= sim.tubs[k][2])) return '한 몬스터는 다 찼어요. 다른 욕조도 채워 주세요'; return sim.got ? '물이 아직 모자라요. 더 들어가게 해 보세요' : '물이 어디로 흐르는지 보세요'; }
   function sync() {
     const st = sim.stars(), key = level.id + st; if (goal.dataset.k !== key) { goal.dataset.k = key; goal.replaceChildren(...[0, 1, 2].map(i => { const s = el('i', i < st ? 'on' : ''); s.innerHTML = star; return s; })); }
     const full = level.soil[1] * 1.15, w = Math.min(100, sim.dug / full * 100).toFixed(1) + '%'; if (meter.firstChild.style.width !== w) meter.firstChild.style.width = w; const at3 = level.soil[0] / full * 100 + '%', at2 = level.soil[1] / full * 100 + '%'; if (meter.dataset.k !== level.id) { meter.dataset.k = level.id; meter.style.setProperty('--a', at3); meter.style.setProperty('--b', at2); }
@@ -151,7 +155,7 @@ export async function mount(root, ctx) {
     out.onclick = () => openMap(); again.onclick = fresh; if (ahead) ahead.onclick = () => enter(next);
     end = el('div', 'end', row, el('h2', '', st === 3 ? '완벽해요!' : '성공!'), el('p', '', `${got}점${seen ? ` (힌트 ${seen}개 봄)` : ''}`), ...(st < 3 ? [el('small', '', '흙을 더 적게 파면 별을 더 받아요')] : []), el('div', 'btns', out, again, ...(ahead ? [ahead] : []))); box.append(end);
   }
-  const LOSE = { mud: ['흙탕물이 욕조에 들어갔어요', '물에서 흙을 떼어 낸 다음에 보내야 해요'], dry: ['남은 물이 모자라요', '물이 바위틈으로 빠져서 욕조를 채울 수 없어요'], fly: ['수증기가 날아가 버렸어요', '굴뚝이 열려 있어서 욕조를 채울 물이 모자라요'], cup: ['남은 물이 모자라요', '단추에 물을 너무 많이 써서 욕조를 채울 수 없어요'] };
+  const LOSE = { mud: ['흙탕물이 욕조에 들어갔어요', '물에서 흙을 떼어 낸 다음에 보내야 해요'], dry: ['남은 물이 모자라요', '물이 바위틈으로 빠져서 욕조를 채울 수 없어요'], fly: ['수증기가 날아가 버렸어요', '땅 위로 열린 곳이 있어서 욕조를 채울 물이 모자라요'], ice: ['남은 물이 모자라요', '물이 너무 많이 얼어서 욕조를 채울 수 없어요'], split: ['남은 물이 모자라요', '한 욕조로 물이 몰려서 다른 욕조를 채울 수 없어요'], shut: ['문이 닫혔어요', '물이 고여서 단추가 눌렸어요'], cup: ['남은 물이 모자라요', '단추에 물을 너무 많이 써서 욕조를 채울 수 없어요'] };
   function lose() { const out = el('button', '', '단계 고르기'), again = el('button', 'main', '다시'); out.onclick = () => openMap(); again.onclick = fresh; end = el('div', 'lost', el('h2', '', LOSE[why][0]), el('p', '', LOSE[why][1]), out, again); box.append(end); }
   function enter(l = level) {
     stopTale(); level = l; map?.remove(); map = null; clock = 0; seen = hintsOf(l.id); closeTips(); pending = 0; back.replaceChildren(`${l.no}단계`); ask.hidden = lamp.hidden = false; fresh(); if (ctx.store.get('open-' + l.id, 0)) record('fail'); // 파다가 새로고침한 것도 한 번 한 것으로 적는다
@@ -166,12 +170,12 @@ export async function mount(root, ctx) {
   }
   function stopTale() { tale?.close(); tale = null; demo = null; held = null; hand.hide(); box.classList.remove('telling'); }
   // 돌 앞에 물이나 수증기를 조금 놓고 바뀌는 모습만 보여 준다. 길은 보여 주지 않는다
-  function sample(k) { const a = k === 'hot' ? level.hot[0] : k === 'cold' ? level.cold[0] : null; if (a) return new Sim({ ...level, pool: [k === 'hot' ? [a[0] + 2, a[1] - 2, a[2] - 4, 2, level.pool[0][4]] : [a[0] + 1, a[1] + 4, a[2] - 2, 2, 0, 1]], tub: null }); if (k === 'lid') return new Sim({ ...level, pool: [[level.btn[0] + 1, level.btn[1], level.btn[2] - 2, level.btn[3] - 2]], gap: 0 }); if (k === 'ice') return new Sim({ ...level, pool: [[38, 28, 8, 3]] }); return new Sim(level); }
+  function sample(k) { const a = k === 'hot' ? level.hot[0] : k === 'cold' ? level.cold[0] : null; if (a) return new Sim({ ...level, pool: [k === 'hot' ? [a[0] + 2, a[1] - 2, a[2] - 4, 2, level.pool[0][4]] : [a[0] + 1, a[1] + 4, a[2] - 2, 2, 0, 1]], tubs: [] }); if (k === 'melt') { const p = level.pool.find(p => p[5] === 2); return new Sim({ ...level, pool: [p, [p[0] + 1, p[1] + p[3] + 1, p[2] - 2, 2, 0, 1]], tubs: [] }); } if (k === 'lid') return new Sim({ ...level, pool: level.btns.map(({ at: [x, y, w, h] }, i) => [x + 1, y, w - 2, h - 1, level.pool.find(p => p[4]) ? 1 : 0]), gap: 9 }); if (k === 'ice') return new Sim({ ...level, pool: [[38, 28, 8, 3]] }); return new Sim(level); }
   const DEMO = {
     dig() { const t = demo.t % 4, w = level.demo, u = clamp((t - .7) / 1.6, 0, 1) * (w.length - 1), i = Math.min(w.length - 2, u | 0), f = u - i, x = (w[i][0] + (w[i + 1][0] - w[i][0]) * f) * U, y = (w[i][1] + (w[i + 1][1] - w[i][1]) * f) * U; if (t < .1 && cuts.length) { cuts = []; demo.p = null; paint(); } if (t > .7 && t < 2.4) { const p = demo.p || [x, y]; cut(...p, x, y); demo.p = [x, y]; } if (t < 2.9) hand.at(X(x), Y(y), t > .7 && t < 2.4); else hand.hide(); },
     again() { if (demo.t > 5) { demo.t = 0; demo.sim = sample(demo.show); } },
   };
-  DEMO.hot = DEMO.cold = DEMO.ice = DEMO.lid = DEMO.again;
+  DEMO.hot = DEMO.cold = DEMO.ice = DEMO.lid = DEMO.melt = DEMO.again;
   let closeHelp = () => { card?.remove(); card = null; };
   function showHelp() {
     closeHelp(); const l = level, a = el('div', 'aim'), again = el('button', 'again', '처음 장면 다시 보기'); card = helpCard(box, { ...help(img, img['bg-dirt'].src)[l.help], onClose: () => { card = null; wake = T + .4; last = 0; } }); card.querySelector('label').remove(); card.querySelector('button').textContent = '닫기';
@@ -186,7 +190,7 @@ export async function mount(root, ctx) {
   function scrape(x, y) { const p = from || [x, y], n = sim.dig(p[0], p[1], x, y); from = [x, y]; if (!n) return; begun(); hits += n; if (sim.stars() < lit) say(sim.stars() === 2 ? '흙을 많이 파서 별이 두 개로 줄었어요' : '흙을 많이 파서 별이 하나 남았어요'); lit = sim.stars(); still = 0; was = null; cut(p[0], Math.max(p[1], 96), x, Math.max(y, 96)); every('dig', .07, () => hiss(500 + Math.random() * 300, .09, .16)); for (let i = 0; i < 3 && crumbs.length < 70; i++) crumbs.push({ x: LX(x) + (Math.random() - .5) * 24, y: y + (Math.random() - .5) * 20, vx: (Math.random() - .5) * 110, vy: -60 - Math.random() * 90, r: 2 + Math.random() * 3.5, life: .6 + Math.random() * .3, c: ['#8a5a35', '#70431f', '#a9774a'][i] }); }
   cv.onpointerdown = e => { if (!live() || id !== null) return; id = e.pointerId; try { cv.setPointerCapture(id); } catch {} from = null; hits = 0; scrape(...at(e)); };
   cv.onpointermove = e => { if (e.pointerId !== id) return; if (!live()) { id = null; return; } const list = e.getCoalescedEvents?.() || []; for (const q of list.length ? list : [e]) scrape(...at(q)); };
-  const up = e => { if (e.pointerId !== id) return; id = null; if (!hits && live()) { const [x, y] = at(e), k = y < 96 ? 0 : sim.at(x / 6 | 0, y / 6 | 0); if (k === 2) say('바위는 팔 수 없어요'); else if (k === 3) say('뜨거운 돌이에요. 물이 닿으면 수증기가 돼요'); else if (k === 6) say('굴뚝 뚜껑이에요. 노란 단추에 물이 차면 닫혀요'); else if (k === 4) say('찬 돌이에요. 수증기는 물로, 물은 얼음으로 바꿔요'); } };
+  const up = e => { if (e.pointerId !== id) return; id = null; if (!hits && live()) { const [x, y] = at(e), k = y < 96 ? 0 : sim.at(x / 6 | 0, y / 6 | 0); if (k === 2) say('바위는 팔 수 없어요'); else if (k === 3) say('뜨거운 돌이에요. 물이 닿으면 수증기가 돼요'); else if (k === 6) say('문이에요. 같은 색 단추에 물이 차면 움직여요'); else if (k === 4) say('찬 돌이에요. 수증기는 물로, 물은 얼음으로 바꿔요'); } };
   cv.onpointerup = up; cv.onpointercancel = up;
 
   function openMap() {
@@ -198,7 +202,7 @@ export async function mount(root, ctx) {
   const giveUpHeld = () => { if (tale) { tale.close(); tale = null; } giveUp(); };
 
   function step() {
-    sim.step(); for (const [k, x, y] of sim.ev) { if (k === 'gulp') { gulpT = T; every('gulp', .09, () => tone(500 + Math.random() * 250, 0, .08, 'sine', .1, 900)); } else if (k === 'mud') { mudAt = [x, y]; tone(160, 0, .2, 'sawtooth', .07, 90); } else if (k === 'boil') every('boil', .12, () => hiss(3200, .22, .06)); else if (k === 'click') { tone(440, 0, .12, 'square', .07); tone(660, .12, .16, 'square', .07); } else if (k === 'fly') { if (crumbs.length < 70) crumbs.push({ x: LX(x) + (Math.random() - .5) * 20, y: 36, vx: (Math.random() - .5) * 26, vy: -26 - Math.random() * 22, r: 8 + Math.random() * 8, life: 1.1, c: '#ffffffc8', up: 1 }); } else if (k === 'ice') every('ice', .1, () => tone(1500, 0, .06, 'sine', .05)); } sim.ev.length = 0;
+    sim.step(); for (const [k, x, y] of sim.ev) { if (k === 'gulp') { gulpT = T; gulpK = sim.tubs.findIndex(b => x > b[0] * U && x < (b[0] + 10) * U); every('gulp', .09, () => tone(500 + Math.random() * 250, 0, .08, 'sine', .1, 900)); } else if (k === 'mud') { mudAt = [x, y]; tone(160, 0, .2, 'sawtooth', .07, 90); } else if (k === 'boil') every('boil', .12, () => hiss(3200, .22, .06)); else if (k === 'click') { tone(440, 0, .12, 'square', .07); tone(660, .12, .16, 'square', .07); } else if (k === 'off') tone(440, 0, .12, 'square', .05, 300); else if (k === 'fly') { if (crumbs.length < 70) crumbs.push({ x: LX(x) + (Math.random() - .5) * 20, y: 36, vx: (Math.random() - .5) * 26, vy: -26 - Math.random() * 22, r: 8 + Math.random() * 8, life: 1.1, c: '#ffffffc8', up: 1 }); } else if (k === 'ice') every('ice', .1, () => tone(1500, 0, .06, 'sine', .05)); } sim.ev.length = 0;
     if (phase !== 'play' || !dug) return; if (sim.won()) { phase = 'show'; showT = 0; id = null; closeTips(); yay(); return; } why = sim.dead(); if (why) { phase = 'lost'; showT = 0; id = null; closeTips(); tone(300, 0, .3, 'sine', .12, 150); return; }
     if (sim.t % 60 === 0) { let far = 0, gas = 0; if (was && was.length === sim.n) { for (let i = 0; i < sim.n; i++) { if (sim.s[i] === 1) gas++; if (Math.abs(sim.x[i] - was[i][0]) + Math.abs(sim.y[i] - was[i][1]) > 14) far++; } still = far < 4 && gas < 4 ? still + 1 : 0; } else still = 0; was = Array.from({ length: sim.n }, (_, i) => [sim.x[i], sim.y[i]]); }
   }

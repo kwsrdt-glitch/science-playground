@@ -38,10 +38,11 @@ export function rockOf(sheet, mask, L, Z, px) {
 }
 // 뜨거운 돌, 찬 돌을 끼우는 쇠틀
 export function frameOf(q, x, y, w, h) { q.beginPath(); q.roundRect(x - 5, y - 1, w + 10, h + 6, 7); q.fillStyle = '#4a4560'; q.fill(); q.strokeStyle = INK; q.lineWidth = 3.5; q.stroke(); for (const a of [x - .5, x + w + .5]) for (const b of [y + 5, y + h]) { q.beginPath(); q.arc(a, b, 2, 0, 7); q.fillStyle = '#b9b6cc'; q.fill(); } }
-// 노란 뚜껑과 단추: 같은 색이라 서로 이어진 장치로 보인다. 톱니가 돌며 미끄러진다
-export function lidOf(q, x, y, w, h, turn) {
-  q.beginPath(); q.roundRect(x + 1.5, y + 1.5, w - 3, h - 3, 6); q.fillStyle = '#ffd23f'; q.fill(); q.strokeStyle = INK; q.lineWidth = 3; q.stroke(); q.fillStyle = '#fff4b8'; q.fillRect(x + 7, y + 5, w - 14, 3);
-  q.save(); q.translate(x + w / 2, y + h / 2 + 1); q.rotate(turn); q.fillStyle = '#a06a12'; q.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 8 : 11; q.lineTo(Math.cos(a - .12) * r, Math.sin(a - .12) * r); q.lineTo(Math.cos(a + .12) * r, Math.sin(a + .12) * r); } q.fill(); q.fillStyle = '#ffd23f'; q.beginPath(); q.arc(0, 0, 4, 0, 7); q.fill(); q.restore(); }
+// 문과 단추: 같은 색끼리 이어진 장치다. 톱니가 돌며 미끄러진다. TINT 는 단추 차례대로 [바탕, 밝은 줄, 톱니]
+export const TINT = [['#ffd23f', '#fff4b8', '#a06a12'], ['#ff8fb8', '#ffdbe8', '#a02a5c']];
+export function lidOf(q, x, y, w, h, turn, [c, lit, deep]) {
+  q.beginPath(); q.roundRect(x + 1.5, y + 1.5, w - 3, h - 3, 6); q.fillStyle = c; q.fill(); q.strokeStyle = INK; q.lineWidth = 3; q.stroke(); q.fillStyle = lit; q.fillRect(x + 7, y + 5, w - 14, 3);
+  q.save(); q.translate(x + w / 2, y + h / 2 + 1); q.rotate(turn); q.fillStyle = deep; q.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 8 : 11; q.lineTo(Math.cos(a - .12) * r, Math.sin(a - .12) * r); q.lineTo(Math.cos(a + .12) * r, Math.sin(a + .12) * r); } q.fill(); q.fillStyle = c; q.beginPath(); q.arc(0, 0, 4, 0, 7); q.fill(); q.restore(); }
 export function railOf(q, x, y, w, h) { q.fillStyle = '#0c2028'; q.beginPath(); q.roundRect(x, y - 2, w, h + 4, 4); q.fill(); q.strokeStyle = INK; q.lineWidth = 3; q.stroke(); q.fillStyle = '#4a8a8c'; for (let a = x + 5; a < x + w - 5; a += 9) q.fillRect(a, y + h - 4, 5, 4); }
 // 땅 위로 나온 굴뚝
 export function potOf(q, x, w) { q.strokeStyle = INK; q.lineWidth = 3.5; q.fillStyle = '#9c5a4a'; q.beginPath(); q.roundRect(x - 9, 48, w + 18, 54, 5); q.fill(); q.stroke(); q.fillStyle = '#b9705c'; for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) q.fillRect(x - 5 + i * (w + 10) / 3 + (j % 2) * 4, 62 + j * 10, (w + 10) / 3 - 6, 6); q.fillStyle = '#c98672'; q.beginPath(); q.roundRect(x - 15, 40, w + 30, 15, 5); q.fill(); q.stroke(); }

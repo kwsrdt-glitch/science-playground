@@ -1,4 +1,4 @@
-// 시작 장면. show: look 욕조, pool 물, dig 흙 파기 시범(답이 아닌 곳), rock 바위, hot·cold 돌에 닿은 물이 바뀌는 모습, crack 틈, lid 단추와 굴뚝 뚜껑
+// 시작 장면. show: look 욕조, pool 물, dig 흙 파기 시범(답이 아닌 곳), rock 바위, hot·cold 돌에 닿은 물이 바뀌는 모습, crack 틈, lid 단추와 문, melt 얼음이 녹는 모습. at 을 주면 그 자리에 테두리를 친다
 export const STORY = {
   'w-flow': [
     { show: 'look', text: '몬스터의 <b>욕조에 물이 없어요</b>', small: '물은 땅속에 갇혀 있어요. 물이 들어가야 씻을 수 있어요' },
@@ -12,12 +12,42 @@ export const STORY = {
     { show: 'cold', text: '<b>찬 돌</b>에 닿은 수증기는 다시 물이 돼요', small: '물이 되면 다시 아래로 흘러요' },
     { show: 'lid', text: '굴뚝이 열려 있으면 <b>수증기가 날아가요</b>', small: '노란 단추에 물이 차면 노란 뚜껑이 닫혀요. 한 번 닫히면 그대로예요' },
   ],
+  'w-hole': [
+    { show: 'crack', text: '굴 바닥에 <b>틈</b>이 있어요', small: '틈으로 빠진 물은 다시 쓸 수 없어요' },
+  ],
+  'w-well': [
+    { show: 'open', at: [[6, 8, 10, 14]], text: '이번 물은 <b>위가 열린 우물</b>에 있어요', small: '수증기가 우물 위로 나가면 다시 쓸 수 없어요' },
+  ],
+  'w-two': [
+    { show: 'look', text: '이번에는 <b>몬스터가 둘</b>이에요', small: '두 욕조를 모두 채워야 성공이에요' },
+  ],
+  'w-dirty': [
+    { show: 'pool', text: '갈색 물은 <b>흙탕물</b>이에요', small: '흙탕물이 욕조에 들어가면 실패예요' },
+    { show: 'lid', text: '단추에 물이 차면 <b>같은 색 문</b>이 움직여요', small: '문이 막고 있으면 물이 지나가지 못해요' },
+  ],
   'w-mud': [
-    { show: 'pool', text: '이번 물은 <b>흙탕물</b>이에요', small: '흙탕물이 욕조에 들어가면 실패예요' },
     { show: 'hot', text: '흙탕물이 끓으면 <b>흙은 남고</b> 수증기만 올라가요', small: '수증기가 식으면 깨끗한 물이 돼요' },
   ],
   'w-ice': [
     { show: 'crack', text: '돌 사이에 <b>틈</b>이 있어요', small: '틈으로 빠진 물은 다시 쓸 수 없어요' },
     { show: 'ice', text: '<b>찬 돌</b>에 닿은 물은 얼음이 돼요', small: '얼음은 흐르지 않아요. 깨끗한 물은 넉넉하지 않으니 아껴 쓰세요' },
+  ],
+  'w-melt': [
+    { show: 'melt', text: '<b>수증기</b>가 얼음에 닿으면 얼음이 녹아요', small: '수증기도 물이 되고 얼음도 물이 돼요' },
+  ],
+  'w-through': [
+    { show: 'lid', text: '이번 단추는 <b>누르면 안 돼요</b>', small: '단추에 물이 차면 욕조로 가는 문이 닫혀요' },
+  ],
+  'w-trap': [
+    { show: 'lid', text: '단추에 물이 차면 <b>바닥문</b>이 닫혀요', small: '문이 닫히기 전에는 지나가던 물이 구멍으로 빠져요' },
+  ],
+  'w-order': [
+    { show: 'lid', text: '단추와 문이 <b>두 가지 색</b>이에요', small: '단추는 같은 색 문만 움직여요' },
+  ],
+  'w-hold': [
+    { show: 'lid', text: '이 단추는 바닥에 <b>틈</b>이 있어요', small: '물이 새어 나가면 단추가 풀리고 문이 다시 닫혀요' },
+  ],
+  'w-timing': [
+    { show: 'lid', text: '단추에 물이 차면 <b>바닥문</b>이 닫혀요', small: '닫힌 문은 다시 열리지 않아요. 언제 닫을지 생각해 보세요' },
   ],
 };
