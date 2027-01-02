@@ -56,7 +56,7 @@ export async function mount(root, ctx) {
   function fire(ang, pow) {
     if (phase !== 'aim' || used >= level.max) return; const rec = { f: [], ev: [] }, before = used, o = shoot(st, ang, pow, pick, rec); used++; shots++; begun = true; note = ''; closeTips(); ctx.store.set('mv-' + level.id, shots); ctx.store.set('begun-' + level.id, 1);
     const done = !o.left && !o.cat; result = { win: done, cat: o.cat, out: !done && (o.cat || used >= level.max), left: o.left, again: !done && !o.cat && level.once && used < level.max, st: canWin(used), lit: o.lit, lamps: o.st.lamps };
-    trail[before] = rec.f.filter((_, i) => i % 7 === 0).map(F => F.find(c => c[5])).filter(Boolean).map(c => [c[1], c[2]]); run = { rec, i: 0, e: 0, hold: 0, got: 0, t: 0, fast: 1, end: done ? rec.ev.findLast(v => v[1] === 'lamp')[0] : 0, from: st };
+    trail[before] = rec.f.filter((_, i) => i % 7 === 0).map(F => F.find(c => c[5])).filter(Boolean).map(c => [c[1], c[2]]); run = { rec, i: 0, e: 0, hold: 0, got: 0, t: 0, end: done ? rec.ev.findLast(v => v[1] === 'lamp')[0] : 0, from: st };
     if (done) { record('win', result.st); ctx.store.set('run-' + level.id, null); } else if (result.out) { record('fail'); ctx.store.set('run-' + level.id, null); } else { st = level.once ? fresh(level) : o.st; keep(); }
     if (done || result.out) st = o.st; phase = 'fly'; tone(180, 0, .18, 'sine', .25, 620);
   }
@@ -66,7 +66,7 @@ export async function mount(root, ctx) {
     if (quiet) return; if (kind === 'boom') { burst(x, y, '#ff8a82', 11, 620); burst(x, y, '#7db8ff', 11, 620); sparks.push({ x, y, ring: 1, t: 0, l: .45 }); shake = 1; run.hold = .07; tone(150, 0, .35, 'sawtooth', .2, 45); tone(900, 0, .08, 'square', .08, 200); }
     if (kind === 'hit') tone(260, 0, .06, 'sine', .14); if (kind === 'wall') tone(160, 0, .06, 'sine', .12); if (kind === 'cat') { shake = .8; tone(700, 0, .3, 'sawtooth', .12, 300); }
   }
-  function play(dt) { const r = run; r.t += dt; if (r.hold > 0) { r.hold -= dt; return; } const near = r.end && r.end - r.i < 34 && r.i < r.end; r.i += dt / DT * r.fast * (near ? .3 : 1); while (r.e < r.rec.ev.length && r.rec.ev[r.e][0] <= r.i) event(r.rec.ev[r.e++], r.demo); return r.i >= r.rec.f.length - 1; }
+  function play(dt) { const r = run; r.t += dt; if (r.hold > 0) { r.hold -= dt; return; } const near = r.end && r.end - r.i < 34 && r.i < r.end; r.i += dt / DT * (near ? .3 : 1); while (r.e < r.rec.ev.length && r.rec.ev[r.e][0] <= r.i) event(r.rec.ev[r.e++], r.demo); return r.i >= r.rec.f.length - 1; }
   function settle() { // 다 보여 준 뒤
     const r = result; if (r.win) { if (run.t < (run.stop ||= run.t + 1.9)) return; run = null; phase = 'over'; return finish(); }
     run = null; if (r.out) { phase = 'spot'; spotT = 0; tone(300, 0, .3, 'sine', .15, 140); return; }
@@ -114,7 +114,7 @@ export async function mount(root, ctx) {
 
   /* 위아래 글과 단추: 바뀔 때만 고친다 */
   function todo() {
-    if (phase === 'fly') return run?.fast === 1 && run.t > 2.4 && !result.win ? '화면을 누르면 빨리 움직여요' : run?.got ? '불이 켜졌어요' : '전하가 움직이고 있어요'; if (phase !== 'aim') return '';
+    if (phase === 'fly') return run?.got ? '불이 켜졌어요' : '전하가 움직이고 있어요'; if (phase !== 'aim') return '';
     if (pull) return aimOf() ? '손을 떼면 날아가요' : Math.hypot(pull.x - pull.x0, pull.y - pull.y0) < 18 ? '왼쪽으로 당기세요. 이대로 떼면 안 쏴요' : '왼쪽으로 당겨야 날아가요';
     if (!used) return level.once ? '한 발로 전구를 모두 켜세요' : '전하를 골라 새총을 당기세요'; const n = level.lamps.length - lit.filter(Boolean).length; return level.once ? '한 발로 전구를 모두 켜세요' : `전구 ${n}개가 남았어요`;
   }
@@ -161,7 +161,7 @@ export async function mount(root, ctx) {
   }
   function stopTale() { if (!tale) return; tale.close(); tale = null; demo = null; run = null; sparks = []; hand.hide(); box.classList.remove('telling', 'showtray'); }
   function demoStep(dt) { demo.t += dt; if (!demo.sol) return; const [a, p, s] = demo.sol, t = demo.t, c = Math.cos(a), z = Math.sin(a), d = PULL * p * 1.2 * ease((t - .5) / .9);
-    if (t < 1.7) { run = null; demo.pulled = [SL[0] - c * d, SL[1] - z * d, c, z, d > 5 ? 'fly' : 'rest']; if (demo.finger) hand.at(X(demo.pulled[0]), Y(demo.pulled[1]), t > .4); } else { demo.pulled = null; if (!run) { if (demo.done) { if (t > demo.done + 1) { demo.t = 0; demo.done = 0; } return; } const rec = { f: [], ev: [] }; shoot(demo.st, a, p, s, rec); run = { rec, i: 0, e: 0, hold: 0, got: 0, t: 0, fast: 1, end: 0, from: demo.st }; } hand.hide(); if (run.i < 330) { play(dt); if (run.i >= run.rec.f.length - 1) run.i = 330; } else if (!demo.done) demo.done = t; else if (t > demo.done + .9) { demo.t = 0; demo.done = 0; run = null; } } }
+    if (t < 1.7) { run = null; demo.pulled = [SL[0] - c * d, SL[1] - z * d, c, z, d > 5 ? 'fly' : 'rest']; if (demo.finger) hand.at(X(demo.pulled[0]), Y(demo.pulled[1]), t > .4); } else { demo.pulled = null; if (!run) { if (demo.done) { if (t > demo.done + 1) { demo.t = 0; demo.done = 0; } return; } const rec = { f: [], ev: [] }; shoot(demo.st, a, p, s, rec); run = { rec, i: 0, e: 0, hold: 0, got: 0, t: 0, end: 0, from: demo.st }; } hand.hide(); if (run.i < 330) { play(dt); if (run.i >= run.rec.f.length - 1) run.i = 330; } else if (!demo.done) demo.done = t; else if (t > demo.done + .9) { demo.t = 0; demo.done = 0; run = null; } } }
   let closeHelp = () => { card?.remove(); card = null; };
   function showHelp() {
     closeHelp(); const l = level, a = el('div', 'aim'), again = el('button', 'again', '처음 장면 다시 보기'); const h = help(img, l.help, side); h.panels.forEach(p => { p.sky = img['bg-town-off'].src; }); card = helpCard(box, { ...h, onClose: () => { card = null; wake = T + .4; } }); card.querySelector('label').remove(); card.querySelector('button').textContent = '닫기';
@@ -171,7 +171,7 @@ export async function mount(root, ctx) {
 
   /* 당기기: 화면 어디를 잡고 당겨도 된다. 첫 손가락만 받고, 단추를 누르면 당기던 것은 놓는다(쏘지 않음) */
   let id = null; const live = () => !map && !end && !card && !tale && T >= wake, drop = () => { pull = null; id = null; path = null; };
-  cv.onpointerdown = e => { if (phase === 'fly' && run && run.t > .5 && !result.win) { run.fast = 3; return; } if (phase === 'spot' && spotT > .5) { spotT = 9; return; } if (!live() || phase !== 'aim' || id !== null) return; if (tips) closeTips(); const [x, y] = at(e); id = e.pointerId; pull = { x0: x, y0: y, x, y }; note = ''; try { cv.setPointerCapture(id); } catch {} };
+  cv.onpointerdown = e => { if (phase === 'spot' && spotT > .5) { spotT = 9; return; } if (!live() || phase !== 'aim' || id !== null) return; if (tips) closeTips(); const [x, y] = at(e); id = e.pointerId; pull = { x0: x, y0: y, x, y }; note = ''; try { cv.setPointerCapture(id); } catch {} };
   cv.onpointermove = e => { if (e.pointerId !== id || !pull) return; [pull.x, pull.y] = at(e); };
   cv.onpointerup = e => { if (e.pointerId !== id) return; if (pull) [pull.x, pull.y] = at(e); const m = aimOf(), far = pull && Math.hypot(pull.x - pull.x0, pull.y - pull.y0) >= 18; drop(); if (m) fire(m.a, m.p); else say(far ? '새총은 왼쪽으로 당겨야 해요' : '조금 더 당겼다 놓으세요'); };
   cv.onpointercancel = e => { if (e.pointerId === id) drop(); };
