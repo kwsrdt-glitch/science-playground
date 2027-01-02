@@ -17,8 +17,8 @@
 // 학생 앱과 따로 도는 시험판. 기록은 이 기기에만 남는다
 import { mount } from './games/07/game.js';
 document.getElementById('fs').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); try { await screen.orientation.lock('landscape'); } catch {} } } catch { const n = document.getElementById('no'); n.hidden = false; setTimeout(() => { n.hidden = true; }, 2500); } };
-const mem = {}, get = (k, d) => { try { const v = localStorage.getItem('wat3-' + k); return v === null ? d : JSON.parse(v); } catch { return mem[k] ?? d; } };
-const set = (k, v) => { mem[k] = v; try { localStorage.setItem('wat3-' + k, JSON.stringify(v)); } catch {} };
+const mem = {}, get = (k, d) => { try { const v = localStorage.getItem('wat4-' + k); return v === null ? d : JSON.parse(v); } catch { return mem[k] ?? d; } };
+const set = (k, v) => { mem[k] = v; try { localStorage.setItem('wat4-' + k, JSON.stringify(v)); } catch {} };
 const data = get('data', { stages: {} });
 window.play = await mount(document.getElementById('game'), { teacher: true, trial: true, data, store: { get, set }, exit() {}, test: window.TEST,
   record(e, stats) { data.stats = stats; const g = data.stages[e.s] ||= { b: 0, sc: 0, c: 0, f: 0, ok: 0 }; g.c++; if (e.r === 'fail') g.f++; if (e.r === 'win') g.ok = 1; g.b = Math.max(g.b, e.st); g.sc = Math.max(g.sc, e.sc); (window.LOG ||= []).push(e); set('data', data); } });

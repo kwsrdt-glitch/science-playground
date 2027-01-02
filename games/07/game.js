@@ -1,5 +1,5 @@
 import { LEVELS, CUT } from './levels.js';
-import { Sim, W, H, U, DIG, FULL } from './rules.js';
+import { Sim, W, H, U, DIG } from './rules.js';
 import { STORY } from './story.js';
 import { help } from './help.js';
 import { lump, wall, soilOf, groove, rockOf, frameOf as plate, RIM } from './ground.js';
@@ -25,8 +25,8 @@ export async function mount(root, ctx) {
   const triesOf = id => Math.max(ctx.store.get('try-' + id, 0), ctx.data.stats?.n?.[id] || 0);
   let level = ALL[0], map = null, end = null, card = null, tale = null, dead = false, raf, last = 0, T = 0, clock = 0, leaves = 0, got = 0, wake = 0;
   /* phase: play(파는 중) show(욕조가 찬 뒤) lost(실패) intro(시작 장면) */
-  let id = null, from = null, hits = 0;
-  let phase = 'play', sim = new Sim(level), cuts = [], dug = false, acc = 0, still = 0, was = null, showT = 0, why = '', note = '', noteT = -9, noteL = 2.8, pending = 0, demo = null, gulpT = -9, mudAt = null, crumbs = [], starT = {};
+  let id = null, from = null, hits = 0, lit = 3;
+  let phase = 'play', sim = new Sim(level), cuts = [], dug = false, acc = 0, still = 0, was = null, showT = 0, why = '', note = '', noteT = -9, noteL = 2.8, pending = 0, demo = null, gulpT = -9, mudAt = null, crumbs = [];
   const box = el('div', 'g1 g7'), cv = el('canvas'), g = cv.getContext('2d');
 
   // 소리: 기본은 끔
@@ -38,7 +38,7 @@ export async function mount(root, ctx) {
   const speaker = el('button', 'ico'), icon = () => { speaker.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3.5L12 5v14l-4.5-4H4z${sound ? 'M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11' : 'M16 9.5l5 5M21 9.5l-5 5'}"/></svg>`; speaker.setAttribute('aria-label', sound ? '소리 끄기' : '소리 켜기'); };
   speaker.onclick = () => { sound = !sound; ctx.store.set('sound', sound); icon(); tone(660); }; icon();
 
-  const tip = el('span', 'tip'), goal = el('div', 'goal'), hint = el('div', 'hint', el('div', '', tip, goal)), say = (t, long = 2.8) => { note = t; noteT = T; noteL = long; };
+  const tip = el('span', 'tip'), goal = el('div', 'goal'), meter = el('div', 'meter', el('b'), el('u'), el('span', '', '판 흙')), hint = el('div', 'hint', el('div', '', tip, goal, meter)), say = (t, long = 2.8) => { note = t; noteT = T; noteL = long; };
   const back = el('button', 'back'), ask = el('button', 'ico ask', '?'), lamp = el('button', 'ico lamp'); back.onclick = () => openMap(); back.setAttribute('aria-label', '단계 고르기'); ask.setAttribute('aria-label', '설명 다시 보기');
   lamp.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M9 17.5c0-2.2-3-3.6-3-7.5a6 6 0 0 1 12 0c0 3.9-3 5.3-3 7.5"/></svg>'; lamp.setAttribute('aria-label', '힌트 보기');
   const redo = el('button', '', '처음부터'), tools = el('div', 'tools', redo);
@@ -97,7 +97,6 @@ export async function mount(root, ctx) {
     for (const h of level.hot) { const y = h[1] * U, b = g.createLinearGradient(0, y, 0, y - 46); b.addColorStop(0, `rgba(255,120,40,${.42 + .1 * Math.sin(T * 3)})`); b.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = b; g.fillRect(LX(h[0] * U, h[2] * U), y - 46, h[2] * U, 46); }
     g.setTransform(1, 0, 0, 1, 0, 0); if (stale) merge(); blit(land); base();
     if (level.tub) tubs();
-    s.star.forEach((q, i) => { const on = q.got >= FULL, k = on ? 1 + .9 * Math.max(0, 1 - (T - (starT[i] ?? -9)) * 2.4) : 1 + .04 * Math.sin(T * 3 + i), z = 32 * k; if (on) { const b = g.createRadialGradient(LX(q.x), q.y, 4, LX(q.x), q.y, 34); b.addColorStop(0, '#ffd97099'); b.addColorStop(1, '#ffd97000'); g.fillStyle = b; g.fillRect(LX(q.x) - 34, q.y - 34, 68, 68); } g.save(); g.translate(LX(q.x) - z / 2, q.y - z / 2); g.scale(z / 100, z / 100); g.fillStyle = on ? '#ffb52e' : '#f0c98a'; g.strokeStyle = on ? '#fff1c8' : '#5d3417'; g.lineWidth = on ? 7 : 9; g.fill(starPath); g.stroke(starPath); g.restore(); });
     for (const c of crumbs) { g.globalAlpha = clamp(c.life * 2.5, 0, 1); g.fillStyle = c.c; g.beginPath(); g.arc(c.x, c.y, c.r, 0, 7); g.fill(); } g.globalAlpha = 1;
     if (phase === 'play' && seen > 1) ring(level.mark[0] * U, level.mark[1] * U, 30 + Math.sin(T * 4) * 3);
     if (phase === 'play' && seen > 2) for (const w of level.sol.slice(0, level.show)) { g.save(); g.setLineDash([11, 10]); g.lineCap = 'round'; g.beginPath(); (level.part ? w.slice(0, level.part) : w).forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](LX(x * U), y * U)); g.lineWidth = 8; g.strokeStyle = '#5d3719'; g.stroke(); g.lineWidth = 5; g.strokeStyle = '#ffe27a'; g.stroke(); g.restore(); }
@@ -109,12 +108,13 @@ export async function mount(root, ctx) {
     g.save(); g.beginPath(); g.moveTo(x, y + h * .3); g.quadraticCurveTo(cx, y + h * .62, x + w, y + h * .3); g.lineTo(x + w, y + h + 4); g.lineTo(x, y + h + 4); g.clip(); g.drawImage(img.tub, x, y, w, h); g.restore();
     const r = 23, rx = cx + (LX((tx + 5) * U) > W / 2 ? 84 : -84), ry = bot - 96; g.beginPath(); g.arc(rx, ry, r, 0, 7); g.fillStyle = '#fffffff0'; g.fill(); g.beginPath(); g.moveTo(rx, ry - 14); g.bezierCurveTo(rx + 4, ry - 6, rx + 10, ry, rx + 10, ry + 4); g.arc(rx, ry + 4, 10, 0, Math.PI); g.bezierCurveTo(rx - 10, ry, rx - 4, ry - 6, rx, ry - 14); g.fillStyle = '#42a0e8'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#c9d8e4'; g.beginPath(); g.arc(rx, ry, r, 0, 7); g.stroke(); if (full) { g.strokeStyle = '#2387d6'; g.beginPath(); g.arc(rx, ry, r, -Math.PI / 2, -Math.PI / 2 + full * Math.PI * 2); g.stroke(); } }
   const frameOf = (a, pad = 8) => { g.beginPath(); g.roundRect(LX(a[0] * U, a[2] * U) - pad, a[1] * U - pad, a[2] * U + pad * 2, a[3] * U + pad * 2, 16); g.strokeStyle = '#ffcf4d'; g.lineWidth = 5 + Math.sin(T * 4) * 1.5; g.stroke(); };
-  function overlay() { const k = demo.show, l = level; if (k === 'look') frameOf([l.tub[0] - 2, l.tub[1] - 3, 14, 12]); if (k === 'pool') l.pool.forEach(a => frameOf(a)); if (k === 'star') l.star.forEach(a => ring(a[0] * U, a[1] * U, 28 + Math.sin(T * 4) * 2)); if (k === 'rock') l.rock.forEach(a => frameOf(a, 4)); if (k === 'hot') l.hot.forEach(a => frameOf(a, 4)); if (k === 'cold' || k === 'ice') l.cold.forEach(a => frameOf(a, 4)); if (k === 'crack') l.crack.forEach(a => frameOf(a, 6)); }
+  function overlay() { const k = demo.show, l = level; if (k === 'look') frameOf([l.tub[0] - 2, l.tub[1] - 3, 14, 12]); if (k === 'pool') l.pool.forEach(a => frameOf(a)); if (k === 'rock') l.rock.forEach(a => frameOf(a, 4)); if (k === 'hot') l.hot.forEach(a => frameOf(a, 4)); if (k === 'cold' || k === 'ice') l.cold.forEach(a => frameOf(a, 4)); if (k === 'crack') l.crack.forEach(a => frameOf(a, 6)); }
 
   /* 위쪽 글과 단추: 바뀔 때만 고친다 */
   function todo() { if (phase !== 'play') return ''; if (!dug) return '손가락으로 흙을 긁어 물길을 파세요'; if (still >= 3) return '물이 멈췄어요. 길을 더 파거나 처음부터 다시 해 보세요'; if (T - gulpT < 1.5) return '욕조에 물이 들어가고 있어요'; let gas = 0; for (let i = 0; i < sim.n; i++) if (sim.s[i] === 1) gas++; if (gas > 8) return '물이 수증기가 되었어요. 어디로 가는지 보세요'; return sim.got ? '물이 아직 모자라요. 더 들어가게 해 보세요' : '물이 어디로 흐르는지 보세요'; }
   function sync() {
     const st = sim.stars(), key = level.id + st; if (goal.dataset.k !== key) { goal.dataset.k = key; goal.replaceChildren(...[0, 1, 2].map(i => { const s = el('i', i < st ? 'on' : ''); s.innerHTML = star; return s; })); }
+    const full = level.soil[1] * 1.15, w = Math.min(100, sim.dug / full * 100).toFixed(1) + '%'; if (meter.firstChild.style.width !== w) meter.firstChild.style.width = w; const at3 = level.soil[0] / full * 100 + '%', at2 = level.soil[1] / full * 100 + '%'; if (meter.dataset.k !== level.id) { meter.dataset.k = level.id; meter.style.setProperty('--a', at3); meter.style.setProperty('--b', at2); }
     const t = tale || map || end ? '' : note && T - noteT < noteL ? note : todo(); if (tip.textContent !== t) tip.textContent = t; tip.hidden = !t; hint.hidden = !!map || !!end && !end.classList.contains('lost'); redo.disabled = phase !== 'play' || !dug; redo.classList.toggle('now', phase === 'play' && dug && still >= 3);
   }
 
@@ -134,11 +134,11 @@ export async function mount(root, ctx) {
   }
   const begun = () => { if (dug) return; dug = true; pending = 1; ctx.store.set('try-' + level.id, triesOf(level.id) + 1); ctx.store.set('open-' + level.id, 1); };
   const giveUp = () => { if (map) return; if (phase === 'show') return finish(); if ((pending || ctx.store.get('open-' + level.id, 0)) && !tale) record('fail'); };
-  function fresh() { sim = new Sim(level); cuts = []; dug = false; still = 0; was = null; acc = 0; why = ''; mudAt = null; id = null; crumbs = []; starT = {}; gulpT = -9; phase = 'play'; end?.remove(); end = null; note = ''; wake = T + .4; paint(); }
+  function fresh() { sim = new Sim(level); cuts = []; dug = false; lit = 3; still = 0; was = null; acc = 0; why = ''; mudAt = null; id = null; crumbs = []; gulpT = -9; phase = 'play'; end?.remove(); end = null; note = ''; wake = T + .4; paint(); }
   function finish() {
-    phase = 'done'; const st = sim.stars(); record('win', st); const row = el('div', 'stars'); for (let i = 0; i < st; i++) row.append(el('i', '', '★')); row.append('★'.repeat(3 - st)); const next = ALL[ALL.indexOf(level) + 1], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', st < 3 ? '별 더 모으기' : '다시'), ahead = next && el('button', 'main', '다음');
+    phase = 'done'; const st = sim.stars(); record('win', st); const row = el('div', 'stars'); for (let i = 0; i < st; i++) row.append(el('i', '', '★')); row.append('★'.repeat(3 - st)); const next = ALL[ALL.indexOf(level) + 1], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', st < 3 ? '흙 아껴서 다시' : '다시'), ahead = next && el('button', 'main', '다음');
     out.onclick = () => openMap(); again.onclick = fresh; if (ahead) ahead.onclick = () => enter(next);
-    end = el('div', 'end', row, el('h2', '', st === 3 ? '완벽해요!' : '성공!'), el('p', '', `${got}점${seen ? ` (힌트 ${seen}개 봄)` : ''}`), ...(st < 3 ? [el('small', '', `물이 닿지 않은 별이 ${3 - st}개 있어요`)] : []), el('div', 'btns', out, again, ...(ahead ? [ahead] : []))); box.append(end);
+    end = el('div', 'end', row, el('h2', '', st === 3 ? '완벽해요!' : '성공!'), el('p', '', `${got}점${seen ? ` (힌트 ${seen}개 봄)` : ''}`), ...(st < 3 ? [el('small', '', '흙을 더 적게 파면 별을 더 받아요')] : []), el('div', 'btns', out, again, ...(ahead ? [ahead] : []))); box.append(end);
   }
   function lose() { const out = el('button', '', '단계 고르기'), again = el('button', 'main', '다시'); out.onclick = () => openMap(); again.onclick = fresh; end = el('div', 'lost', el('h2', '', why === 'mud' ? '흙탕물이 욕조에 들어갔어요' : '남은 물이 모자라요'), el('p', '', why === 'mud' ? '물에서 흙을 떼어 낸 다음에 보내야 해요' : '물이 바위틈으로 빠져서 욕조를 채울 수 없어요'), out, again); box.append(end); }
   function enter(l = level) {
@@ -163,7 +163,7 @@ export async function mount(root, ctx) {
   let closeHelp = () => { card?.remove(); card = null; };
   function showHelp() {
     closeHelp(); const l = level, a = el('div', 'aim'), again = el('button', 'again', '처음 장면 다시 보기'); card = helpCard(box, { ...help(img, img['bg-dirt'].src)[l.help], onClose: () => { card = null; wake = T + .4; last = 0; } }); card.querySelector('label').remove(); card.querySelector('button').textContent = '닫기';
-    a.innerHTML = `<p><b>목표</b>${l.aim}</p><div><span>욕조가 차면 성공</span><span><i>★</i>물이 닿은 별만큼</span></div>`; card.firstChild.prepend(a); card.querySelector('.help-foot').prepend(again); again.style.visibility = STORY[l.id] ? '' : 'hidden'; again.onclick = e => { e.stopPropagation(); startTale(); };
+    a.innerHTML = `<p><b>목표</b>${l.aim}</p><div><span>욕조가 차면 성공</span><span><i>★</i>흙을 적게 팔수록 많이</span></div>`; card.firstChild.prepend(a); card.querySelector('.help-foot').prepend(again); again.style.visibility = STORY[l.id] ? '' : 'hidden'; again.onclick = e => { e.stopPropagation(); startTale(); };
   }
   ask.onclick = () => { if (!map && !end && !tale && phase === 'play') { id = null; closeTips(); showHelp(); } };
   redo.onclick = () => { if (phase !== 'play' || end || card || tale || !dug) return; closeTips(); fresh(); tone(200, 0, .15); };
@@ -171,7 +171,7 @@ export async function mount(root, ctx) {
   /* 파기: 손가락 하나만 받는다 */
   const live = () => phase === 'play' && !map && !end && !card && !tale && T >= wake;
   const cut = (x0, y0, x1, y1) => { const c = [x0, y0, x1, y1]; cuts.push(c); carve(...c); };
-  function scrape(x, y) { const p = from || [x, y], n = sim.dig(p[0], p[1], x, y); from = [x, y]; if (!n) return; begun(); hits += n; still = 0; was = null; cut(p[0], Math.max(p[1], 96), x, Math.max(y, 96)); every('dig', .07, () => hiss(500 + Math.random() * 300, .09, .16)); for (let i = 0; i < 3 && crumbs.length < 70; i++) crumbs.push({ x: LX(x) + (Math.random() - .5) * 24, y: y + (Math.random() - .5) * 20, vx: (Math.random() - .5) * 110, vy: -60 - Math.random() * 90, r: 2 + Math.random() * 3.5, life: .6 + Math.random() * .3, c: ['#8a5a35', '#70431f', '#a9774a'][i] }); }
+  function scrape(x, y) { const p = from || [x, y], n = sim.dig(p[0], p[1], x, y); from = [x, y]; if (!n) return; begun(); hits += n; if (sim.stars() < lit) say(sim.stars() === 2 ? '흙을 많이 파서 별이 두 개로 줄었어요' : '흙을 많이 파서 별이 하나 남았어요'); lit = sim.stars(); still = 0; was = null; cut(p[0], Math.max(p[1], 96), x, Math.max(y, 96)); every('dig', .07, () => hiss(500 + Math.random() * 300, .09, .16)); for (let i = 0; i < 3 && crumbs.length < 70; i++) crumbs.push({ x: LX(x) + (Math.random() - .5) * 24, y: y + (Math.random() - .5) * 20, vx: (Math.random() - .5) * 110, vy: -60 - Math.random() * 90, r: 2 + Math.random() * 3.5, life: .6 + Math.random() * .3, c: ['#8a5a35', '#70431f', '#a9774a'][i] }); }
   cv.onpointerdown = e => { if (!live() || id !== null) return; if (tips) closeTips(); id = e.pointerId; try { cv.setPointerCapture(id); } catch {} from = null; hits = 0; scrape(...at(e)); };
   cv.onpointermove = e => { if (e.pointerId !== id) return; if (!live()) { id = null; return; } const list = e.getCoalescedEvents?.() || []; for (const q of list.length ? list : [e]) scrape(...at(q)); };
   const up = e => { if (e.pointerId !== id) return; id = null; if (!hits && live()) { const [x, y] = at(e), k = y < 96 ? 0 : sim.at(x / 6 | 0, y / 6 | 0); if (k === 2) say('바위는 팔 수 없어요'); else if (k === 3) say('뜨거운 돌이에요. 물이 닿으면 수증기가 돼요'); else if (k === 4) say('찬 돌이에요. 수증기는 물로, 물은 얼음으로 바꿔요'); } };
@@ -186,7 +186,7 @@ export async function mount(root, ctx) {
   const giveUpHeld = () => { if (tale) { tale.close(); tale = null; } giveUp(); };
 
   function step() {
-    sim.step(); for (const [k, x, y] of sim.ev) { if (k === 'gulp') { gulpT = T; every('gulp', .09, () => tone(500 + Math.random() * 250, 0, .08, 'sine', .1, 900)); } else if (k === 'mud') { mudAt = [x, y]; tone(160, 0, .2, 'sawtooth', .07, 90); } else if (k === 'boil') every('boil', .12, () => hiss(3200, .22, .06)); else if (k === 'ice') every('ice', .1, () => tone(1500, 0, .06, 'sine', .05)); else if (k === 'star') { starT[sim.star.findIndex(q => q.x === x && q.y === y)] = T; tone(990, 0, .14); tone(1320, .08, .2); } } sim.ev.length = 0;
+    sim.step(); for (const [k, x, y] of sim.ev) { if (k === 'gulp') { gulpT = T; every('gulp', .09, () => tone(500 + Math.random() * 250, 0, .08, 'sine', .1, 900)); } else if (k === 'mud') { mudAt = [x, y]; tone(160, 0, .2, 'sawtooth', .07, 90); } else if (k === 'boil') every('boil', .12, () => hiss(3200, .22, .06)); else if (k === 'ice') every('ice', .1, () => tone(1500, 0, .06, 'sine', .05)); } sim.ev.length = 0;
     if (phase !== 'play' || !dug) return; if (sim.won()) { phase = 'show'; showT = 0; id = null; closeTips(); yay(); return; } why = sim.dead(); if (why) { phase = 'lost'; showT = 0; id = null; closeTips(); tone(300, 0, .3, 'sine', .12, 150); return; }
     if (sim.t % 60 === 0) { let far = 0, gas = 0; if (was && was.length === sim.n) { for (let i = 0; i < sim.n; i++) { if (sim.s[i] === 1) gas++; if (Math.abs(sim.x[i] - was[i][0]) + Math.abs(sim.y[i] - was[i][1]) > 14) far++; } still = far < 4 && gas < 4 ? still + 1 : 0; } else still = 0; was = Array.from({ length: sim.n }, (_, i) => [sim.x[i], sim.y[i]]); }
   }
@@ -195,7 +195,7 @@ export async function mount(root, ctx) {
     if (gap && gap < .5) { slow += gap; if (++count === 90) { if (slow / 90 > .026 && sharp > 1) { sharp = 1; fit(); } slow = count = 0; } } // 느린 태블릿에서는 그리는 점을 줄인다
     if (phase === 'play' && !card) clock += dt; acc = Math.min(acc + dt * 60, 3); while (acc >= 1) { acc--; if (demo) { demo.sim.step(); demo.sim.ev.length = 0; } else if (!card && phase !== 'done') step(); }
     for (const c of crumbs) { c.vy += 700 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.life -= dt; } crumbs = crumbs.filter(c => c.life > 0);
-    if (demo) { demo.t += dt; DEMO[demo.show]?.(); } if (phase === 'show') { showT += dt; if (showT > (sim.stars() === 3 ? 1.6 : 2.6)) finish(); } if (phase === 'lost' && !end) { showT += dt; if (showT > 1.3) lose(); } draw(); sync(); }
+    if (demo) { demo.t += dt; DEMO[demo.show]?.(); } if (phase === 'show') { showT += dt; if (showT > 1.8) finish(); } if (phase === 'lost' && !end) { showT += dt; if (showT > 1.3) lose(); } draw(); sync(); }
   const hidden = () => { last = 0; id = null; if (document.hidden) leaves++; };
   document.addEventListener('visibilitychange', hidden);
   fit(); openMap(); raf = requestAnimationFrame(frame);

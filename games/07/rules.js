@@ -2,7 +2,6 @@
 // 물방울 상태 s: 0 물, 1 수증기, 2 얼음. m: 1 흙탕물(끓으면 흙은 남고 깨끗한 수증기만 오른다)
 // 뜨거운 돌은 한 단계 데우고(얼음→물→수증기) 찬 돌은 한 단계 식힌다(수증기→물→얼음)
 export const W = 960, H = 540, U = 12, C = 6, GW = 160, GH = 90, R = 5.5, DIG = 19;
-export const FULL = 5; // 별 하나를 얻는 데 닿아야 하는 물방울 수
 export const AIR = 0, DIRT = 1, ROCK = 2, HOT = 3, COLD = 4, EDGE = 5;
 const N = 420, NEAR = 20, BW = 52, BH = 34, BOIL = 8, WET = 12, FREEZE = 15, LIFE = 540; // LIFE: 수증기는 찬 돌에 닿지 않아도 9초쯤 지나면 식는다
 const F = () => new Float32Array(N), I = () => new Int32Array(N), head = new Int32Array(BW * BH), nx = I(), bin = I(), ox = F(), oy = F(), ni = new Int32Array(64), nq = new Float32Array(64);
@@ -13,7 +12,7 @@ export class Sim {
     for (const a of l.rock) put(ROCK, a); for (const a of [...l.air, ...l.pool]) put(AIR, a); for (const a of l.hot) put(HOT, a); for (const a of l.cold) put(COLD, a);
     if (l.tub) { const [x, y] = l.tub; put(AIR, [x, y - 2, 10, 10]); put(EDGE, [x - 1, y + 4, 1, 5]); put(EDGE, [x + 10, y + 4, 1, 5]); put(EDGE, [x - 1, y + 8, 12, 1]); }
     this.x = F(); this.y = F(); this.vx = F(); this.vy = F(); this.s = new Uint8Array(N); this.m = new Uint8Array(N); this.c = new Int16Array(N); this.a = new Int16Array(N); this.n = 0; this.t = 0; this.got = 0; this.bad = 0; this.dug = 0; this.ev = [];
-    this.star = l.star.map(([x, y]) => ({ x: x * U, y: y * U, got: 0 })); this.iced = 0; this.boiled = 0; this.cooled = 0; this.lost = 0;
+    this.iced = 0; this.boiled = 0; this.cooled = 0; this.lost = 0;
     for (const [x, y, w, h, m, gas] of l.pool) for (let b = y * U + 6; b < (y + h) * U - 3; b += 10.5) for (let k = 0; ; k++) { const d = 10.5 * (k + .5); if (d > w * U / 2 - 4) break; for (const a of [(x + w / 2) * U - d, (x + w / 2) * U + d]) if (this.n < N) { const i = this.n++; this.x[i] = a; this.y[i] = b; this.m[i] = m ? 1 : 0; this.s[i] = gas ? 1 : 0; } }
     this.all = this.n;
   }
@@ -40,11 +39,10 @@ export class Sim {
       if (s[i] === 0 && c[i] >= BOIL) { s[i] = 1; c[i] = m[i] = this.a[i] = 0; vy[i] = -1; this.boiled++; this.ev.push(['boil', x[i], y[i]]); }
       else if (s[i] === 1 && (c[i] <= -WET || ++this.a[i] > LIFE && !hot)) { s[i] = c[i] = 0; this.cooled++; this.ev.push(['wet', x[i], y[i]]); }
       else if (s[i] === 0 && c[i] <= -FREEZE) { s[i] = 2; c[i] = 0; this.iced++; this.ev.push(['ice', x[i], y[i]]); } }
-    for (const q of this.star) for (let i = 0; i < n && q.got < FULL; i++) if (s[i] !== 2 && Math.hypot(x[i] - q.x, y[i] - q.y) < 18 && ++q.got === FULL) this.ev.push(['star', q.x, q.y]);
     const b = this.l.tub; for (let i = n - 1; i >= 0; i--) { if (y[i] > H + 8) { this.kill(i); this.lost++; continue; } if (b && s[i] === 0 && y[i] > (b[1] + 1) * U && y[i] < (b[1] + 8) * U && x[i] > b[0] * U && x[i] < (b[0] + 10) * U) { if (m[i]) this.bad++; else this.got++; this.ev.push([m[i] ? 'mud' : 'gulp', x[i], y[i]]); this.kill(i); } }
     if (this.ev.length > 200) this.ev.length = 200;
   }
-  stars() { return this.star.filter(q => q.got >= FULL).length; }
+  stars() { return this.dug <= this.l.soil[0] ? 3 : this.dug <= this.l.soil[1] ? 2 : 1; } // 흙을 적게 팔수록 많다
   won() { return this.got >= this.l.need; }
   // 왜 실패했는지: 흙탕물이 들어감, 남은 물로는 모자람
   dead() { if (this.bad > (this.l.dirty ?? 9)) return 'mud'; let k = this.got; const boil = this.l.hot.length; for (let i = 0; i < this.n; i++) if (this.s[i] !== 2 && (!this.m[i] || boil)) k++; return k < this.l.need ? 'dry' : ''; }
