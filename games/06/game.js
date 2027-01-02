@@ -122,10 +122,14 @@ export async function mount(root, ctx) {
     const t = tale || map || end ? '' : note && T - noteT < noteL ? note : todo(); if (tip.textContent !== t) tip.textContent = t; tip.hidden = !t; const ready = phase === 'play' && tr?.ok && !drag || !!demo?.go; if (go.hidden !== !ready) go.hidden = !ready; undo.disabled = phase !== 'play' || !hist.length; redo.disabled = phase !== 'play' || same();
   }
 
-  // 힌트: 부품을 몇 번 만져 본 뒤에 열린다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다
+  // 힌트: 처음부터 볼 수 있다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다. 본 힌트는 모두 전구 아래 창에 남아 언제든 다시 볼 수 있다. 위쪽 안내 줄에는 힌트를 띄우지 않는다
   let seen = 0, tips = null; const closeTips = () => { tips?.remove(); tips = null; }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
-  lamp.onclick = () => { if (tips) return closeTips(); if (phase !== 'play' || end || card || tale) return; say(seen ? level.hints[seen - 1] : '힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
-    const born = performance.now(), key = PART[level.sol.find(x => x[0] === level.mark[0])[1]][1], kind = ['', level.inv.length ? `${key} 놓을 칸` : '먼저 돌릴 거울', level.inv.length ? `부품 ${level.show}개 놓는 모습` : `거울 ${level.show}개의 방향`][n - 1], my = tips = el('div', 'tips', ...(kind ? [el('b', '', kind)] : []), el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`)); setTimeout(() => { if (tips === my) closeTips(); }, 8000); my.lastChild.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); say(level.hints[seen - 1], 6); }; box.append(my); };
+  function showTips() {
+    closeTips(); const n = seen + 1, born = performance.now(), key = PART[level.sol.find(x => x[0] === level.mark[0])[1]][1], kind = ['', level.inv.length ? `${key} 놓을 칸` : '먼저 돌릴 거울', level.inv.length ? `부품 ${level.show}개 놓는 모습` : `거울 ${level.show}개의 방향`][n - 1], list = Array.from({ length: seen }, (_, i) => el('p', '', el('b', '', `힌트 ${i + 1}`), level.hints[i])), go = n < 4 && el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`);
+    const my = tips = el('div', 'tips', ...(seen ? list : [el('small', '', '점수만 깎이고 별은 그대로예요')]), ...(go ? [...(kind ? [el('small', '', `다음 힌트: ${kind}`)] : []), go] : [])); if (!seen) setTimeout(() => { if (tips === my) closeTips(); }, 8000);
+    if (go) go.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); showTips(); }; box.append(my); const a = my.getBoundingClientRect(), b = lamp.getBoundingClientRect(); my.style.setProperty('--tail', a.right - b.left - b.width / 2 - 10 + 'px'); // 창의 꼬리가 전구를 가리킨다
+  }
+  lamp.onclick = () => { if (tips) return closeTips(); if (phase === 'play' && !end && !card && !tale) showTips(); };
   const price = (pt, n) => Math.max(5, Math.max(pt / 2, pt - 2 * n) - CUT[seen]); // 다시 완성할 때마다 2점씩 절반까지, 힌트는 본 만큼
 
   // r: win 완성, fail 여러 번 만져 보고 풀지 못한 채 나감(점수와 별은 그대로)
