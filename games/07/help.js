@@ -1,9 +1,9 @@
 // ? 를 눌렀을 때 나오는 그림 설명. 428×360 안에 그린다
-import { SYM, RAD } from './rules.js';
+import { NUM, SYM, RAD } from './rules.js';
 export const INK = ['#3c3350', '#1d4468', '#ffffff', '#ffffff', '#5a3d08', '#ffffff'];
 const F = ['H', 'He', 'C', 'O', 'Si', 'Fe'];
 export const help = img => {
-  const b = (t, x, y, k = 1.7, f = '') => { const r = RAD[t] * k; return `<image href="${img[F[t] + f].src}" x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}"/><text x="${x}" y="${y - r * .24}" text-anchor="middle" font-size="${r * .66}" font-weight="800" font-family="Arial, sans-serif" fill="${INK[t]}">${SYM[t]}</text>`; };
+  const b = (t, x, y, k = 1.7, f = '') => { const r = RAD[t] * k; return `<image href="${img[F[t] + f].src}" x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}"/><text x="${x}" y="${y - r * .24}" text-anchor="middle" font-size="${r * .68}" font-weight="800" font-family="Arial, sans-serif" fill="${INK[t]}">${NUM[t]}<tspan dx="2" font-size="${r * .42}">${SYM[t]}</tspan></text>`; };
   const s = (x, y, r) => `<image href="${img.star.src}" x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}"/>`, big = s(214, 180, 168), w = (x, y, t, z = 44) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${z}" fill="#fff" font-family="Gowun Dodum, system-ui">${t}</text>`;
   const way = d => `<path d="${d}" fill="none" stroke="#ffe2b0" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 17"/>`, ring = (x, y) => `<image href="${img.ring.src}" x="${x - 74}" y="${y - 82}" width="148" height="164"/>`, ray = (x, y) => `<circle cx="${x}" cy="${y}" r="30" fill="#fff7c4" opacity=".35"/><circle cx="${x}" cy="${y}" r="17" fill="#fffbe0"/>`;
   const P = (title, a, ca, c, cb, m = ['o', 'x']) => ({ title, panels: [{ mark: m[0], sky: img['bg-space'].src, svg: a, cap: ca }, { mark: m[1], sky: img['bg-space'].src, svg: c, cap: cb }] });
