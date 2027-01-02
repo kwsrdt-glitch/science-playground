@@ -30,6 +30,9 @@
 .g7 .top .lamp { position: absolute; top: 8px; right: 174px; color: #b87400; } .g7.telling .top .lamp { visibility: hidden; }
 .g7 .tips { position: absolute; z-index: 3; top: 66px; right: 40px; min-width: 150px; padding: 9px 18px; border-radius: 16px; background: #fff; color: #1d3350; text-align: center; box-shadow: 0 3px 12px #1d2d4040; }
 .g7 .tips b { display: block; font-size: 18px; margin-bottom: 8px; } .g7 .tips button { padding: 10px 20px; border: 0; border-radius: 14px; background: #b8472a; color: #fff; font: 700 18px 'Gowun Dodum', system-ui, sans-serif; cursor: pointer; }
+.g7 .row em.sec { font-size: 34px; } .g7 .bar { width: 150px; height: 12px; border-radius: 6px; background: #ffffff30; overflow: hidden; } .g7 .bar i { display: block; height: 100%; background: #ffc64f; }
+.g7 .save { margin-top: 12px; font-size: 24px; color: #5a6b92; } .g7 .save b { color: #ffbe2e; font-weight: 400; } .g7 .save span { display: block; font-size: 15px; color: #b4c4e4; }
+.g7 .tip.warn { background: #ffe0d8; color: #a02410; } .g7 .eq .x { font-size: 20px; } .g7 .mixes .eq { gap: 5px; } .g7 .eq > small.h3 { color: #9fe6ff; } .g7 .ask:disabled { opacity: .4; } .g7.cover .help { background: #12203f; } .g7.telling .r, .g7.telling .mixes { z-index: 0; }
 @media (max-height: 500px) {
   .g7 { --k: .62; }
   .g7 .tips { top: 56px; right: 122px; min-width: 120px; padding: 6px 14px; } .g7 .tips b { font-size: 14px; margin-bottom: 5px; } .g7 .tips button { padding: 8px 14px; font-size: 14px; }
@@ -45,4 +48,6 @@
   .g7 .l .row { margin-bottom: 0; gap: 5px; } .g7 .wants.many { grid-template-columns: 91px 91px; row-gap: 4px; } .g7 .many .row p { font-size: 11px; }
   .g7 .nexts { gap: 4px 3px; } .g7 .nexts > span:first-child { display: none; } .g7 .nexts .tok { zoom: .97; }
   .g7 .rules { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; } .g7 .mixes { padding: 4px 5px 3px; } .g7.telling .mixes:not(.glow) { display: none; } .g7 .eq { gap: 1px; font-size: 10px; flex-wrap: wrap; align-content: flex-start; } .g7 .eq .tok { zoom: .8; } .g7 .eq > small { flex-basis: 100%; font-size: 10px; margin: -3px 0 0; }
+  .g7 .row em.sec { font-size: 20px; } .g7 .bar { width: 96px; height: 7px; } .g7 .save { margin-top: 3px; font-size: 13px; display: flex; gap: 2px; align-items: center; } .g7 .save span { font-size: 10px; margin-left: 4px; } .g7 .eq .x { font-size: 13px; } .g7 .tip { left: calc(50% - 30px); max-width: calc(100vw - 300px); }
+  .g7 .mixes .eq { gap: 1px; } .g7 .eq.wide { grid-column: 1 / -1; }
 }

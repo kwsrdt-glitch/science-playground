@@ -1,24 +1,18 @@
 // ? 를 눌렀을 때 나오는 그림 설명. 428×360 안에 그린다
-import { NUM, SYM, RAD } from './rules.js';
+import { MASS, SYM, RAD } from './rules.js';
 export const INK = ['#3c3350', '#1d4468', '#ffffff', '#ffffff', '#5a3d08', '#ffffff'];
 const F = ['H', 'He', 'C', 'O', 'Si', 'Fe'];
 export const help = img => {
-  const b = (t, x, y, k = 1.7, f = '') => { const r = RAD[t] * k; return `<image href="${img[F[t] + f].src}" x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}"/><text x="${x}" y="${y - r * .24}" text-anchor="middle" font-size="${r * .68}" font-weight="800" font-family="Arial, sans-serif" fill="${INK[t]}">${NUM[t]}<tspan dx="2" font-size="${r * .42}">${SYM[t]}</tspan></text>`; };
+  const b = (t, x, y, k = 1.7, f = '') => { const r = RAD[t] * k; return `<image href="${img[F[t] + f].src}" x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}"/><text x="${x}" y="${y - r * .24}" text-anchor="middle" font-size="${r * .68}" font-weight="800" font-family="Arial, sans-serif" fill="${INK[t]}">${MASS[t]}<tspan dx="2" font-size="${r * .42}">${SYM[t]}</tspan></text>`; };
   const s = (x, y, r) => `<image href="${img.star.src}" x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}"/>`, big = s(214, 180, 168), w = (x, y, t, z = 44) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${z}" fill="#fff" font-family="Gowun Dodum, system-ui">${t}</text>`;
   const way = d => `<path d="${d}" fill="none" stroke="#ffe2b0" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 17"/>`, ring = (x, y) => `<image href="${img.ring.src}" x="${x - 74}" y="${y - 82}" width="148" height="164"/>`, ray = (x, y) => `<circle cx="${x}" cy="${y}" r="30" fill="#fff7c4" opacity=".35"/><circle cx="${x}" cy="${y}" r="17" fill="#fffbe0"/>`;
   const P = (title, a, ca, c, cb, m = ['o', 'x']) => ({ title, panels: [{ mark: m[0], sky: img['bg-space'].src, svg: a, cap: ca }, { mark: m[1], sky: img['bg-space'].src, svg: c, cap: cb }] });
+  const ring2 = (r, c) => `<circle cx="214" cy="180" r="${r}" fill="none" stroke="${c}" stroke-width="5" stroke-dasharray="12 9"/>`, planet = (x, y, k = 70) => `<image href="${img.planet.src}" x="${x - k / 2}" y="${y - k / 3}" width="${k}" height="${k * .64}"/>`, arrow = (x, y, a, c) => `<path transform="translate(${x} ${y}) rotate(${a})" d="M-30 0H14M2 -13L18 0L2 13" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const four = b(0, 192, 160, 1.5) + b(0, 236, 160, 1.5) + b(0, 192, 204, 1.5) + b(0, 236, 204, 1.5);
   return {
-    base: P('짝이 맞는 공끼리 닿으면 합쳐져요', big + way('M330 62L246 150') + b(0, 214, 180) + b(0, 338, 52), '별 둘레에서 손을 떼면 가운데로 들어가요', big + ring(214, 180) + b(1, 214, 180, 1.7, '-joy'), '수소 둘이 닿아 헬륨이 됐어요', [1, 2]),
-    keep: P('남겨야 할 공은 짝과 떼어 놓으세요', big + b(5, 214, 184) + b(2, 120, 140) + b(1, 318, 196), '철을 사이에 두면 헬륨과 탄소가 안 닿아요', big + b(2, 176, 180) + b(1, 262, 180, 1.7, '-wow'), '탄소에 닿은 헬륨은 산소가 돼 버려요'),
-    one: P('공 하나로 잇달아 합쳐 보세요', big + way('M338 62L262 128') + b(0, 344, 54) + b(0, 240, 140) + b(1, 190, 196) + b(2, 126, 226), '합쳐진 공이 또 짝을 만날 곳에 넣어요', big + b(0, 214, 90) + b(5, 214, 190) + b(0, 214, 290), '짝이 없는 곳에 넣으면 거기서 끝나요'),
-    twin: P('두 별에 있는 공을 모두 합쳐서 세요', s(112, 180, 100) + s(316, 180, 100) + b(1, 112, 180) + b(2, 316, 180), '만나면 안 되는 공은 다른 별에 넣어요', s(112, 180, 100) + s(316, 180, 100) + b(1, 82, 180, 1.5) + b(2, 146, 180, 1.5), '한 별에 모으면 서로 닿기 쉬워요'),
-    light: P('빛에 맞으면 가벼운 원소로 쪼개져요', big + way('M330 60L250 140') + ray(338, 52) + b(3, 214, 180), '산소에 빛을 쏘면', big + b(2, 214, 180, 1.7, '-wow'), '탄소가 돼요. 수소는 더 쪼개지지 않아요', [1, 2]),
-    swap: P('지금 공과 다음 공을 바꿔 넣으세요', w(214, 70, '바꾸기 전', 30) + b(0, 140, 190, 2.4) + w(214, 206, '다음', 28) + b(1, 300, 190, 1.8), '수소를 먼저 넣을 차례예요', w(214, 70, '바꾼 뒤', 30) + b(1, 140, 190, 2.4) + w(214, 206, '다음', 28) + b(0, 300, 190, 1.8), '헬륨을 먼저 넣을 수 있어요', [1, 2]),
-    shrink: P('별이 줄어들기 전에 합치세요', s(214, 180, 150) + b(2, 214, 180) + b(5, 262, 236, 1.3), '합치면 자리를 덜 차지해요', s(214, 180, 112) + b(5, 180, 170) + b(3, 276, 150) + b(2, 292, 244, 1.7, '-wow'), '공이 별 밖으로 나가면 실패예요'),
-    hot: P('산소와 규소는 뜨거운 가운데에서만 합쳐져요', big + b(3, 168, 180, 1.5) + b(3, 262, 180, 1.5), '밝은 곳에서 만나면 합쳐져요', big + b(5, 214, 190) + b(3, 160, 84, 1.3) + b(3, 250, 78, 1.3), '가장자리에서는 닿아도 그대로예요'),
-    spin: P('도는 별에서는 공이 휘어서 들어가요', big + way('M214 20C300 40 320 110 254 150') + b(1, 214, 24) + b(1, 214, 180), '점선을 보고 자리를 맞추세요', big + way('M214 60L214 130') + b(1, 214, 24) + b(2, 300, 110), '곧게 들어갈 거라고 생각하면 빗나가요'),
-    block: P('행성이 가린 곳에는 넣을 수 없어요', big + way('M62 70L170 150') + b(0, 54, 60) + b(0, 214, 180), '열린 자리로 돌아가서 넣으세요', big + `<image href="${img.planet.src}" x="270" y="20" width="150" height="96"/>` + b(0, 214, 180), '행성 앞에서는 우주선이 멈춰요'),
-    clean: P('남김없이 합치세요', big + b(3, 214, 180, 1.9, '-joy'), '산소만 남으면 성공이에요. 규소와 철은 있어도 돼요', big + b(3, 190, 180) + b(0, 278, 180), '수소, 헬륨, 탄소가 남으면 안 돼요'),
-    nova: P('철 3개가 모이면 초신성이 돼요', big + b(5, 160, 150, 1.4) + b(5, 268, 150, 1.4) + b(5, 214, 240, 1.4), '규소 둘이 가운데에서 만나면 철이 돼요', `<image href="${img.nova.src}" x="44" y="20" width="340" height="320"/>`, '철은 더 합쳐지지 않아 별이 무너지고 터져요', [1, 2]),
+    base: P('별이 줄면 수소를 넣고, 부풀면 기다리세요', s(214, 180, 104) + ring2(74, '#ff6a5a') + four + arrow(70, 180, 0, '#9fc4ff') + arrow(358, 180, 180, '#9fc4ff'), '많이 줄었으면 수소 4개를 모아 터뜨려요', s(214, 180, 166) + b(1, 214, 180, 1.5) + planet(384, 60) + arrow(50, 180, 180, '#ffb35a'), '부풀었는데 또 넣으면 행성을 삼켜요'),
+    planet: P('행성이 가까우면 조금씩 부풀리세요', s(214, 180, 112) + ring2(74, '#ff6a5a') + b(0, 192, 180, 1.5) + b(0, 236, 180, 1.5) + b(0, 214, 142, 1.5) + planet(376, 70), '수소 3개를 모아 두고, 줄면 하나를 더 넣어요', s(214, 180, 160) + planet(364, 74), '잇달아 터뜨리면 금방 행성에 닿아요'),
+    squeeze: P('별이 작을수록 가운데가 뜨거워요', s(214, 180, 104) + ring2(128, '#ffd257') + b(1, 190, 166, 1.5) + b(1, 244, 166, 1.5) + b(1, 217, 212, 1.5), '노란 선 안에서는 헬륨 3개가 탄소가 돼요', s(214, 180, 164) + ring2(128, '#ffd257') + b(1, 190, 166, 1.5) + b(1, 244, 166, 1.5) + b(1, 217, 212, 1.5), '별이 크면 식어서 모여도 안 합쳐져요'),
+    nova: P('꺼지기 바로 전이 가장 뜨거워요', s(214, 180, 118) + ring2(132, '#8fe0ff') + ring2(80, '#ff6a5a') + b(3, 176, 180, 1.4) + b(3, 250, 180, 1.4), '하늘색 선 안에서 산소와 규소가 합쳐져요', s(214, 180, 100) + ring2(80, '#ff6a5a') + b(5, 168, 180, 1.3) + b(5, 260, 180, 1.3), '무거운 공은 별을 거의 못 부풀려요. 수소를 챙기세요'),
   };
 };
