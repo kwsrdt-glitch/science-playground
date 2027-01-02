@@ -62,7 +62,7 @@ export async function mount(root, ctx) {
 
   /* 움직이기: 구석에 늘 보이는 조이스틱을 민다. 첫 손가락만 받는다. 조이스틱은 오른쪽이 기본이고 왼쪽으로 옮길 수 있다 */
   let right = ctx.store.get('hand', 1); const pad = () => { const r = small ? 42 : 68, m = small ? 20 : 34; return { r, x: right ? vw - r - m : r + m, y: vh - r - (small ? 14 : m) }; };
-  const shut = () => { const p = pad(), r = p.r + 14, h = hud.getBoundingClientRect(), b = box.getBoundingClientRect(), x = h.width ? h.right - b.left : small ? 290 : 350, y = h.height ? h.bottom - b.top : small ? 84 : 142; return [[(p.x - r) / k, (p.y - r) / k, (p.x + r) / k, size.h], [0, 0, x / k, y / k]]; };
+  const shut = () => { const p = pad(), r = p.r + 14, x = (small ? 290 : 360) / k, y = size.h - (small ? 54 : 98) / k; return [[(p.x - r) / k, (p.y - r) / k, (p.x + r) / k, size.h], right ? [0, y, x, size.h] : [size.w - x, y, size.w, size.h]]; }; // 막대는 조이스틱 반대쪽 아래에 둔다
   let id = null, stick = null, call = -9; const keys = new Set(), drop = () => { id = null; stick = null; keys.clear(); }, live = () => !map && !end && !card && !tale && !over && !tips && !still && T >= wake;
   const spot = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   cv.onpointerdown = e => { if (tips) return closeTips(); if (!live()) return; const [x, y] = spot(e); if (bugs) return tapBug(x, y); if (id !== null || phase !== 'ready' && phase !== 'play') return; const p = pad(); if (Math.hypot(x - p.x, y - p.y) > p.r * 1.9) { call = T; return; } id = e.pointerId; stick = { x0: p.x, y0: p.y, x, y }; try { cv.setPointerCapture(id); } catch {} };
@@ -111,7 +111,7 @@ export async function mount(root, ctx) {
   function sync() {
     const hideAll = !!(map || end || tale || over); tip.hidden = hideAll || !!tips || phase === 'night'; const t = note && T - noteT < 2.6 ? note : bugs || phase === 'ready' ? todo() : ''; if (tip.textContent !== t) tip.textContent = t; if (!t) tip.hidden = true;
     pills.hidden = !!(map || end || tips || card) ; goal.hidden = hideAll || phase !== 'ready' || (bugs ? bugs.day : at) > 0 || !!card; hud.hidden = !!bugs || !!(map || end || tale || over); ask.hidden = lamp.hidden = !!(map || end);
-    swap.hidden = !w || phase !== 'ready' || hideAll || !!card || !!tips;  swap.classList.toggle('r', !!right); hud.classList.toggle('faint', !!w && phase === 'play' && w.y * k < (small ? 130 : 210) && w.x * k < (small ? 300 : 380));
+    swap.hidden = !w || phase !== 'ready' || hideAll || !!card || !!tips;  swap.classList.toggle('r', !!right); hud.classList.toggle('faint', !!w && phase === 'play' && w.y * k > vh - (small ? 75 : 125) && (right ? w.x * k : vw - w.x * k) < (small ? 300 : 380)); hud.classList.toggle('r', !right);
     const on = pills.querySelector('.on u'); if (on) { const v = bugs ? 1 - bugs.time / level.time : w && phase !== 'born' ? w.t / w.long : 0, s = `${Math.round(clamp(v, 0, 1) * 200) / 2}%`; if (on.style.width !== s) on.style.width = s; }
     if (w && !bugs) { const s = Math.max(0, Math.round(w.en)) + '%'; if (bar.style.width !== s) bar.style.width = s; hud.classList.toggle('low', w.en < 25 && phase === 'play'); const a = '♥'.repeat(Math.ceil(Math.max(0, w.hp))) + '♡'.repeat(HP - Math.ceil(Math.max(0, w.hp))); if (hp.textContent !== a) hp.textContent = a; const end1 = at === level.ph.length - 1, n = litter(w.eat), b = end1 ? '' : n === 3 ? '새끼 3마리' : `새끼 ${n}마리 (밥 ${Math.ceil((n === 1 ? NEED / 2 : NEED) - w.eat)}번 더 먹으면 ${n + 1}마리)`; if (kids.textContent !== b) kids.textContent = b; kids.parentNode.hidden = end1; }
   }
