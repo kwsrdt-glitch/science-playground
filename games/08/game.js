@@ -7,7 +7,7 @@ import { helpCard } from '../../shared/help.js';
 
 const here = p => new URL(p, import.meta.url).href;
 const FACES = ['rest', 'fly', 'wow', 'dizzy', 'joy'], NAMES = [...FACES.flatMap(f => ['p-' + f, 'm-' + f]), 'bulb-off', 'bulb-on', 'sling', 'rock', 'cat-sleep', 'cat-peek', 'cat-wake', 'bg-town-off', 'bg-town-on'];
-const POINTS = [0, 16, 26, 40], PULL = 115; // PULL: 새총이 늘어나 보이는 길이
+const POINTS = [0, 16, 26, 40], PULL = 115, FENCE = 26; // PULL: 새총이 늘어나 보이는 길이, FENCE: 울타리 두께
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const css = (path, k) => new Promise(ok => { if (document.querySelector(`link[data-${k}]`)) return ok(); const l = el('link'); l.rel = 'stylesheet'; l.href = here(path); l.dataset[k] = 1; l.onload = l.onerror = ok; document.head.append(l); });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => 1 - (1 - clamp(t, 0, 1)) ** 3, mix = (a, b, t) => a + (b - a) * t;
@@ -44,8 +44,12 @@ export async function mount(root, ctx) {
   const fit = () => {
     vw = box.clientWidth || 1; vh = box.clientHeight || 1; small = vh < 500; ratio = Math.min(devicePixelRatio || 1, sharp); const w = Math.round(vw * ratio), h = Math.round(vh * ratio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const c = phase === 'intro' && box.querySelector('.story'), top = c ? c.offsetTop + c.offsetHeight + 6 : small ? 50 : 84, bot = phase === 'intro' && demo?.show !== 'pull' ? 10 : small ? 46 : 92;
-    k = Math.min(vw / W, (vh - top - bot) / (BOT - TOP)); OX = (vw - W * k) / 2; OY = top + (vh - top - bot - (BOT - TOP) * k) / 2 - TOP * k; off = paint('bg-town-off'); on = paint('bg-town-on'); };
-  function paint(n) { const c = el('canvas'), i = img[n]; c.width = cv.width; c.height = cv.height; const q = c.getContext('2d'); q.scale(ratio, ratio); q.fillStyle = '#22325a'; q.fillRect(0, 0, vw, vh); const bw = Math.max(vw, W * k), y = Math.min(0, OY), h = Math.max(vh, OY + H * k) - y; if (i.naturalWidth) q.drawImage(i, (vw - bw) / 2, y, bw, h); return c; }
+    k = Math.min(vw / (W + FENCE * 2 + 18), (vh - top - bot) / (BOT - TOP + FENCE * 2)); OX = (vw - W * k) / 2; OY = top + (vh - top - bot - (BOT - TOP) * k) / 2 - TOP * k; off = paint('bg-town-off'); on = paint('bg-town-on'); };
+  function paint(n) { const c = el('canvas'), i = img[n]; c.width = cv.width; c.height = cv.height; const q = c.getContext('2d'); q.scale(ratio, ratio); q.fillStyle = '#22325a'; q.fillRect(0, 0, vw, vh); const bw = Math.max(vw, W * k), y = Math.min(0, OY), h = Math.max(vh, OY + H * k) - y; if (i.naturalWidth) q.drawImage(i, (vw - bw) / 2, y, bw, h); fence(q); return c; }
+  // 마당 둘레 울타리: 안쪽 면이 전하가 튕기는 자리와 꼭 맞는다
+  function fence(q) { const f = FENCE * k, x = X(0), y = Y(TOP), w = W * k, h = (BOT - TOP) * k, bar = (a, b, c, d, r, col) => { q.beginPath(); q.roundRect(a, b, c, d, r); q.fillStyle = col; q.fill(); q.strokeStyle = '#2b1d18'; q.lineWidth = Math.max(1, 3 * k); q.stroke(); };
+    for (const [a, b, c, d] of [[x - f, y - f, w + 2 * f, f], [x - f, y + h, w + 2 * f, f], [x - f, y - f, f, h + 2 * f], [x + w, y - f, f, h + 2 * f]]) bar(a, b, c, d, 4 * k, '#9a6a42');
+    const n = 16, m = 7, p = 40 * k, post = (cx, cy) => { bar(cx - p / 2, cy - p / 2, p, p, 9 * k, '#b98655'); q.fillStyle = '#d9a671'; q.beginPath(); q.arc(cx - p * .1, cy - p * .1, p * .18, 0, 7); q.fill(); }; for (let j = 0; j <= n; j++) for (const cy of [y - f / 2, y + h + f / 2]) post(mix(x - f / 2, x + w + f / 2, j / n), cy); for (let j = 1; j < m; j++) for (const cx of [x - f / 2, x + w + f / 2]) post(cx, mix(y - f / 2, y + h + f / 2, j / m)); }
   addEventListener('resize', fit);
   const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const light = (r, c) => { const s = el('canvas'); s.width = s.height = 128; const q = s.getContext('2d'), a = q.createRadialGradient(64, 64, 0, 64, 64, 64); a.addColorStop(0, c + 'b0'); a.addColorStop(.45, c + '48'); a.addColorStop(1, c + '00'); q.fillStyle = a; q.fillRect(0, 0, 128, 128); return s; }, GLOW = light(0, '#ffdf7a'), FLASH = light(0, '#ffffff');
@@ -64,7 +68,7 @@ export async function mount(root, ctx) {
   function event([, kind, x, y, n], quiet) {
     if (kind === 'lamp') { lit[n] = 1; reveal[n] = T; if (quiet) return; run.got++; burst(x, y, '#ffe27a', 16, 420); tone(700 + run.got * 130, 0, .16); tone(1050 + run.got * 195, .07, .25); if (run.got > 1) words.push({ x, y: y - 74, t: 0, s: `한 발에 ${run.got}개!` }); }
     if (quiet) return; if (kind === 'boom') { burst(x, y, '#ff8a82', 11, 620); burst(x, y, '#7db8ff', 11, 620); sparks.push({ x, y, ring: 1, t: 0, l: .45 }); shake = 1; run.hold = .07; tone(150, 0, .35, 'sawtooth', .2, 45); tone(900, 0, .08, 'square', .08, 200); }
-    if (kind === 'hit') tone(260, 0, .06, 'sine', .14); if (kind === 'wall') tone(160, 0, .06, 'sine', .12); if (kind === 'cat') { shake = .8; tone(700, 0, .3, 'sawtooth', .12, 300); }
+    if (kind === 'hit') tone(260, 0, .06, 'sine', .14); if (kind === 'wall') { burst(x, y, '#e8c596', 5, 200); tone(160, 0, .06, 'sine', .12); } if (kind === 'cat') { shake = .8; tone(700, 0, .3, 'sawtooth', .12, 300); }
   }
   function play(dt) { const r = run; r.t += dt; if (r.hold > 0) { r.hold -= dt; return; } const near = r.end && r.end - r.i < 34 && r.i < r.end; r.i += dt / DT * (near ? .3 : 1); while (r.e < r.rec.ev.length && r.rec.ev[r.e][0] <= r.i) event(r.rec.ev[r.e++], r.demo); return r.i >= r.rec.f.length - 1; }
   function settle() { // 다 보여 준 뒤
@@ -157,7 +161,7 @@ export async function mount(root, ctx) {
   /* 시작 장면 */
   function startTale() {
     if (!STORY[level.id]) return; closeHelp(); closeTips(); drop(); box.classList.add('telling'); const scenes = STORY[level.id].map(s => ({ ...s, text: tok(s.text), small: tok(s.small) }));
-    tale = storyCard(box, { scenes, onStep(i) { phase = 'intro'; run = null; hand.hide(); sparks = []; const c = STORY[level.id][i]; demo = { ...c, t: 0 }; if (c.show === 'board' || c.show === 'pull') { const b = { q: c.q || [], lamps: [[-999, 457]], walls: [], cats: [], sol: [c.a || [-.3, .6, 1]] }, f = side ? flip(b) : b; demo.st = fresh(f); demo.sol = f.sol[0]; demo.s = demo.sol[2]; demo.finger = c.show === 'pull'; } box.classList.toggle('showtray', c.show === 'pull'); fit(); }, onEnd() { stopTale(); ctx.store.set('intro-' + level.id, 1); phase = 'aim'; fit(); wake = T + .4; } }); fit();
+    tale = storyCard(box, { scenes, onStep(i) { phase = 'intro'; run = null; hand.hide(); sparks = []; const c = STORY[level.id][i]; demo = { ...c, t: 0 }; if (c.show === 'board' || c.show === 'pull') { const b = { q: c.q || [], lamps: [[-999, 457]], walls: [], cats: [], sol: [c.a || [-.2, .6, 1]] }, f = side ? flip(b) : b; demo.st = fresh(f); demo.sol = f.sol[0]; demo.s = demo.sol[2]; demo.finger = c.show === 'pull'; } box.classList.toggle('showtray', c.show === 'pull'); fit(); }, onEnd() { stopTale(); ctx.store.set('intro-' + level.id, 1); phase = 'aim'; fit(); wake = T + .4; } }); fit();
   }
   function stopTale() { if (!tale) return; tale.close(); tale = null; demo = null; run = null; sparks = []; hand.hide(); box.classList.remove('telling', 'showtray'); }
   function demoStep(dt) { demo.t += dt; if (!demo.sol) return; const [a, p, s] = demo.sol, t = demo.t, c = Math.cos(a), z = Math.sin(a), d = PULL * p * 1.2 * ease((t - .5) / .9);
