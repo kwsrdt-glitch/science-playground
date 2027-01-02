@@ -126,8 +126,13 @@ export async function mount(root, ctx) {
 
   // 힌트: 처음부터 볼 수 있다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다
   let seen = 0, tips = null; const closeTips = () => { tips?.remove(); tips = null; }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
-  lamp.onclick = () => { if (tips) return closeTips(); if (phase !== 'play' || end || card || tale) return; say(seen ? level.hints[seen - 1] : '힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
-    const born = performance.now(), kind = ['', '눈여겨볼 곳', '첫 물길'][n - 1], my = tips = el('div', 'tips', ...(kind ? [el('b', '', kind)] : []), el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`)); setTimeout(() => { if (tips === my) closeTips(); }, 8000); my.lastChild.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); say(level.hints[seen - 1], 6); }; box.append(my); };
+  // 본 힌트는 모두 전구 아래 창에 남는다. 위쪽 안내 줄에는 힌트를 띄우지 않는다
+  function showTips() {
+    closeTips(); const n = seen + 1, born = performance.now(), kind = ['', '눈여겨볼 곳', '첫 물길'][n - 1], list = level.hints.slice(0, seen).map((t, i) => el('p', '', el('b', '', `힌트 ${i + 1}`), t)), go = n < 4 && el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`);
+    const my = tips = el('div', 'tips', ...(seen ? list : [el('small', '', '점수만 깎이고 별은 그대로예요')]), ...(go ? [...(kind ? [el('small', '', `다음 힌트: ${kind}`)] : []), go] : [])); if (!seen) setTimeout(() => { if (tips === my) closeTips(); }, 8000);
+    if (go) go.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); showTips(); }; box.append(my);
+  }
+  lamp.onclick = () => { if (tips) return closeTips(); if (phase === 'play' && !end && !card && !tale) showTips(); };
   const price = (pt, n) => Math.max(5, Math.max(pt / 2, pt - 2 * n) - CUT[seen]); // 다시 팔 때마다 2점씩 절반까지, 힌트는 본 만큼
 
   // r: win 성공, fail 풀지 못한 채 나감(점수와 별은 그대로). 다시 한 횟수는 첫 흙을 파는 순간 저장되어 새로고침해도 줄지 않는다
