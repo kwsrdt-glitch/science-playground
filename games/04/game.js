@@ -10,12 +10,15 @@ const POINTS = [0, 16, 26, 40], U = 68, OX = 96, OY = 130; // 광장 한 칸의 
 const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z';
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const pic = n => { const i = el('img'); i.src = here(`img/${n}.webp`); i.alt = ''; i.draggable = false; return i; };
-const css = (path, k) => new Promise(ok => { if (document.querySelector(`link[data-${k}]`)) return ok(); const l = el('link'); l.rel = 'stylesheet'; l.href = here(path); l.dataset[k] = 1; l.onload = l.onerror = ok; document.head.append(l); });
+// 꾸밈 파일을 못 받으면 두 번 더 받아 보고, 그래도 안 되면 들어가지 않는다(앱이 '연결 실패 · 다시 누르기'를 보여 준다)
+const css = (path, k, t = 0) => new Promise((ok, no) => { if (document.querySelector(`link[data-${k}]`)) return ok(); const l = el('link'); l.rel = 'stylesheet'; l.href = here(path) + (t ? '?' + t : ''); l.dataset[k] = 1; l.onload = ok; l.onerror = () => { l.remove(); t < 2 ? setTimeout(() => css(path, k, t + 1).then(ok, no), 600 * (t + 1)) : no(new Error(path)); }; document.head.append(l); });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => 1 - (1 - t) ** 3, pop = t => t >= 1 ? 1 : 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2; // 살짝 커졌다 제자리로
 
 export async function mount(root, ctx) {
   await css('../01/game.css', 'g1'); await css('game.css', 'g4');
-  const img = {}; await Promise.all(NAMES.map(n => new Promise(ok => { const i = img[n] = new Image(); i.onload = i.onerror = ok; i.src = here(`img/${n}.webp`); })));
+  const img = {}; // 와이파이가 끊겨 그림을 못 받으면 두 번 더 받아 보고, 그래도 안 되면 빈 그림으로 두어 게임이 멈추지 않게 한다
+  const load = (n, t = 0) => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { if (t < 2) return setTimeout(() => ok(load(n, t + 1)), 600 * (t + 1)); const c = el('canvas'); c.width = 600; c.height = 400; ok(c); }; i.src = here(`img/${n}.webp`) + (t ? '?' + t : ''); });
+  await Promise.all(NAMES.map(async n => { img[n] = await load(n); }));
   const ALL = LEVELS, flip = !ctx.teacher && +String(ctx.seed || '').slice(-1) % 2 ? -1 : 1; // 학번 홀짝으로 좌우가 뒤집혀 보인다(계산은 같음)
   const info = l => ctx.data.stages[l?.id] || { b: 0, sc: 0, c: 0 };
   let level = ALL.find(l => !info(l).ok) || ALL[0], map = null, end = null, card = null, dead = false, raf, clock = 0, leaves = 0, T = 0;
@@ -74,9 +77,9 @@ export async function mount(root, ctx) {
   box.append(cv, el('div', 'top', back, speaker, ask), hint, tray, go); root.append(box);
 
   // 1280×768 화면을 기기에 맞춰 키운다. 저사양 태블릿을 위해 픽셀 수는 1.5배까지만
-  let ratio = 1, vw = 1, vh = 1, K = 1, DX = 0, DY = 0, back0 = null;
+  let most = 1.5, slowest = [0, 0], ratio = 1, vw = 1, vh = 1, K = 1, DX = 0, DY = 0, back0 = null;
   const X = x => flip > 0 ? x : 1280 - x;
-  const fit = () => { vw = box.clientWidth || 1; vh = box.clientHeight || 1; ratio = Math.min(devicePixelRatio || 1, 1.5); cv.width = vw * ratio; cv.height = vh * ratio; K = Math.min(vw / 1280, vh / 768); DX = (vw - 1280 * K) / 2; DY = (vh - 768 * K) / 2; cam.x = vw / 2; cam.y = vh / 2; paint(); };
+  const fit = () => { vw = box.clientWidth || 1; vh = box.clientHeight || 1; ratio = Math.min(devicePixelRatio || 1, most); cv.width = vw * ratio; cv.height = vh * ratio; K = Math.min(vw / 1280, vh / 768); DX = (vw - 1280 * K) / 2; DY = (vh - 768 * K) / 2; cam.x = vw / 2; cam.y = vh / 2; paint(); };
   addEventListener('resize', fit);
   const at = e => { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left - DX) / K; return [flip > 0 ? x : 1280 - x, (e.clientY - r.top - DY) / K]; };
 
@@ -178,10 +181,12 @@ export async function mount(root, ctx) {
   let got = 0;
   function record(r, st, sh) {
     if (ctx.replay) return; const n = info(level).c || 0, won = r === 'win', did = ctx.store.get('did', {}), ok = won || info(level).ok; got = cost(POINTS[st], n);
+    // 다른 태블릿에서 해낸 방법도 잃지 않게 서버 기록(w)과 합친다
+    for (const [k, v] of Object.entries(ctx.data.stats?.w || {})) if (!did[k] || v[0] > did[k].st) did[k] = { st: v[0], t: v[1], c: v[2] };
     if (won && !(did[level.id]?.st >= st)) did[level.id] = { st, t: level.way + (sh ? ` (${sh})` : ''), c: did[level.id]?.c || (n ? `${n}번 고쳐 본 뒤 순서와 자리를 바꿈` : '') }; ctx.store.set('did', did);
     const line = (l, c, ok) => [l.no + '단계', ok ? '해결' : '미해결', c + '번', l.problem, l.about, ok ? did[l.id]?.t || '' : '', '', '', '', ok ? did[l.id]?.c || '' : '', ''].join(' | ');
     const facts = ALL.filter(l => l === level || info(l).c).map(l => l === level ? line(l, n + 1, ok) : line(l, info(l).c, info(l).ok));
-    ctx.record({ s: level.id, r, st, sc: got, d: Math.round(clock), l: leaves, sh }, {}, facts); leaves = 0; clock = 0;
+    ctx.record({ s: level.id, r, st, sc: got, d: Math.round(clock), l: leaves, sh }, { w: Object.fromEntries(Object.entries(did).map(([k, d]) => [k, [d.st, d.t, d.c]])) }, facts); leaves = 0; clock = 0;
   }
   function verdict(n) { // 결과가 정해지는 순간 바로 기록해서, 끝 장면에서 새로고침해도 없던 일이 되지 않는다
     const st = G.stars(level, n), all = level.at ? level.at.length - (level.mode === 'river' ? 6 : 0) : level.mon ? level.mon.length + (level.guests?.length || 0) : G.sit(level).filter(v => v !== null).length, sh = level.kind === 'find' ? (st ? `${4 - n}번 만에 첫 환자를 찾음` : '세 번 안에 첫 환자를 못 찾음') : `${all}마리 가운데 ${n}마리를 ${level.mode === 'laugh' ? '웃김' : '지킴'}`; ctx.store.set('run-' + level.id, null); record(st ? 'win' : 'fail', st, sh); party = { n, st, t: 0 };
@@ -332,9 +337,12 @@ export async function mount(root, ctx) {
     if (level.kind !== 'find') { const my = end, step = k => { if (end !== my || dead) return; sum.draw(all, Math.min(k, n), all - Math.min(k, n) - (k > n ? all - n : 0), marks(), true); if (k <= n) { if (k) tone(440 + k * 22, 0, .07, 'triangle', .1); setTimeout(step, 55, k + 1); } }; const n = healthy(); step(0); }
   }
 
-  function frame(t) { if (dead) return; raf = requestAnimationFrame(frame); const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t; if (map) return; T += dt; if (!end && !card) { if (!story) clock += dt; tick(dt); } showTip(); aimCam(dt); draw(); }
+  function frame(t) { if (dead) return; raf = requestAnimationFrame(frame); const gap = last ? (t - last) / 1000 : 0, dt = Math.min(.05, gap); last = t; if (map) return; T += dt;
+    // 느린 태블릿에서는 그리는 점을 줄여 버벅이지 않게 한다
+    if (gap && gap < .5) { slowest[0] += gap; if (++slowest[1] >= 90) { if (slowest[0] / 90 > .034 && ratio > 1) { most = Math.max(1, ratio * .75); const c = { ...cam }; fit(); Object.assign(cam, c); } slowest = [0, 0]; } }
+    if (!end && !card) { if (!story) clock += dt; tick(dt); } showTip(); aimCam(dt); draw(); }
   // 꼼수 막기: 광장에서 화면을 내리면 멈춰 놓고 살펴볼 수 없게 그 판은 실패로 세고 처음부터 한다. 차례대로 두는 단계는 생각하는 시간이라 막지 않는다
-  const hidden = () => { last = 0; if (!document.hidden || phase !== 'run') return; leaves++; ctx.store.set('run-' + level.id, null); record('quit', 0, '하던 중에 화면을 벗어남'); reset(); say('화면을 벗어나 처음부터 다시 해요'); };
+  const hidden = () => { last = 0; if (!document.hidden) paint(); /* 화면을 내린 사이 배경 그림이 지워지는 기기가 있다 */ if (!document.hidden || phase !== 'run') return; leaves++; ctx.store.set('run-' + level.id, null); record('quit', 0, '하던 중에 화면을 벗어남'); reset(); say('화면을 벗어나 처음부터 다시 해요'); };
   document.addEventListener('visibilitychange', hidden);
   reset(); fit(); openMap(); raf = requestAnimationFrame(frame);
   return { unmount() { dead = true; cancelAnimationFrame(raf); removeEventListener('resize', fit); document.removeEventListener('visibilitychange', hidden); try { ac?.close(); } catch {} },
