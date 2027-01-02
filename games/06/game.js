@@ -9,7 +9,7 @@ const here = p => new URL(p, import.meta.url).href;
 const NAMES = ['r', 'g', 'b', 'y', 'c', 'm', 'w', 'r-joy', 'g-joy', 'b-joy', 'y-joy', 'c-joy', 'm-joy', 'w-joy', 'sleep', 'woken', 'lamp', 'mirror', 'half', 'prism', 'wedge', 'glass-r', 'glass-g', 'glass-b', 'glass-y', 'rock1', 'rock2', 'rock3', 'bg-cave', 'bg-attic'];
 const FACE = { 1: 'r', 2: 'g', 3: 'y', 4: 'b', 5: 'm', 6: 'c', 7: 'w' }, COLOR = { 1: '빨간', 2: '초록', 3: '노란', 4: '파란', 5: '분홍', 6: '하늘색', 7: '하얀' }, RAY = { 1: '빨간빛', 2: '초록빛', 3: '노란빛', 4: '파란빛', 5: '분홍빛', 6: '하늘빛', 7: '흰빛' };
 const PART = { M: ['mirror', '거울'], H: ['half', '반쪽 거울'], P: ['prism', '프리즘'], G: ['wedge', '쐐기 유리'], F1: ['glass-r', '빨간 유리'], F2: ['glass-g', '초록 유리'], F3: ['glass-y', '노란 유리'], F4: ['glass-b', '파란 유리'] };
-const START = { M: 1, H: 1, P: 0, G: 0, F1: 0, F2: 0, F3: 0, F4: 0 }, POINTS = [10, 16, 26, 40], OPEN = 6; // OPEN: 부품을 이만큼 만져 본 뒤에 힌트가 열린다
+const START = { M: 1, H: 1, P: 0, G: 0, F1: 0, F2: 0, F3: 0, F4: 0 }, POINTS = [10, 16, 26, 40], OPEN = 6; // OPEN: 부품을 이만큼 만져 보고 나가면 실패로 적는다
 const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z', star = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg>`, starPath = new Path2D(STAR);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const css = (path, k) => new Promise(ok => { if (document.querySelector(`link[data-${k}]`)) return ok(); const l = el('link'); l.rel = 'stylesheet'; l.href = here(path); l.dataset[k] = 1; l.onload = l.onerror = ok; document.head.append(l); });
@@ -34,7 +34,7 @@ export async function mount(root, ctx) {
   speaker.onclick = () => { sound = !sound; ctx.store.set('sound', sound); icon(); tone(660); }; icon();
 
   // 위쪽: 지금 할 일 한 줄, 그 아래 몬스터 얼굴과 별
-  const tip = el('span', 'tip'), goal = el('div', 'goal'), hint = el('div', 'hint', el('div', '', tip, goal)), say = (t, long = 2.8) => { note = t; noteT = T; noteL = long; };
+  const tip = el('span', 'tip'), goal = el('div', 'goal'), hint = el('div', 'hint', el('div', '', tip, goal)), say = (t, long = 2.8) => { if (t) closeTips(); note = t; noteT = T; noteL = long; };
   const back = el('button', 'back'), ask = el('button', 'ico ask', '?'), lamp = el('button', 'ico lamp'); back.onclick = () => openMap(); back.setAttribute('aria-label', '단계 고르기'); ask.setAttribute('aria-label', '설명 다시 보기');
   lamp.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M9 17.5c0-2.2-3-3.6-3-7.5a6 6 0 0 1 12 0c0 3.9-3 5.3-3 7.5"/></svg>'; lamp.setAttribute('aria-label', '힌트 보기');
   const undo = el('button'), redo = el('button', '', '처음부터'), tools = el('div', 'tools', undo, redo), go = el('button', 'go', '완성');
@@ -122,10 +122,15 @@ export async function mount(root, ctx) {
     const t = tale || map || end ? '' : note && T - noteT < noteL ? note : todo(); if (tip.textContent !== t) tip.textContent = t; tip.hidden = !t; const ready = phase === 'play' && tr?.ok && !drag || !!demo?.go; if (go.hidden !== !ready) go.hidden = !ready; undo.disabled = phase !== 'play' || !hist.length; redo.disabled = phase !== 'play' || same();
   }
 
-  // 힌트: 부품을 몇 번 만져 본 뒤에 열린다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다
-  let seen = 0, tips = null; const closeTips = () => { tips?.remove(); tips = null; }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
-  lamp.onclick = () => { if (tips) return closeTips(); if (phase !== 'play' || end || card || tale) return; if (moves < OPEN && !seen && !wins(level)) return say('먼저 부품을 놓아 보세요. 몇 번 해 보면 힌트가 열려요'); say(seen ? level.hints[seen - 1] : '힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
-    const born = performance.now(), key = PART[level.sol.find(x => x[0] === level.mark[0])[1]][1], kind = ['', level.inv.length ? `${key} 놓을 칸` : '먼저 돌릴 거울', level.inv.length ? `부품 ${level.show}개 놓는 모습` : `거울 ${level.show}개의 방향`][n - 1], my = tips = el('div', 'tips', ...(kind ? [el('b', '', kind)] : []), el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`)); setTimeout(() => { if (tips === my) closeTips(); }, 8000); my.lastChild.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); say(level.hints[seen - 1], 6); }; box.append(my); };
+  // 힌트: 처음부터 볼 수 있다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다. 힌트는 맨 위 가운데(지금 할 일이 있던 자리)에 노란 띠로 한 번에 하나만 보여 주어 판을 가리지 않는다. 번호를 누르면 본 힌트를 다시 보고, 띠를 켠 채로도 판을 만질 수 있다
+  let seen = 0, tips = null; const closeTips = () => { tips?.remove(); tips = null; box.classList.remove('tipping'); }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
+  function showTips(k = Math.max(seen, 1)) {
+    closeTips(); const born = performance.now(), key = PART[level.sol.find(x => x[0] === level.mark[0])[1]][1], kind = ['별은 안 깎여요', level.inv.length ? `${key} 놓을 칸` : '먼저 돌릴 거울', level.inv.length ? `부품 ${level.show}개 놓는 모습` : `거울 ${level.show}개의 방향`][k - 1], tabs = [1, 2, 3].map(i => { const b = el('button', `no${i === k ? ' on' : ''}`, String(i)); b.disabled = i > seen + 1; b.setAttribute('aria-label', `힌트 ${i}`); b.onclick = () => showTips(i); return b; });
+    const go = k > seen && el('button', 'see', `힌트 ${k} 보기 (-${CUT[k] - CUT[seen]}점)`); if (go) go.onclick = () => { if (performance.now() - born < 450) return; seen = k; ctx.store.set('hint-' + level.id, seen); showTips(k); };
+    tips = el('div', 'tips', el('b', '', '힌트'), ...tabs, go ? el('div', '', el('p', '', kind), go) : el('p', '', level.hints[k - 1])); box.append(tips); box.classList.add('tipping');
+    const a = box.getBoundingClientRect(), b = back.getBoundingClientRect(), c = lamp.getBoundingClientRect(), x = c.left - b.right < 420 && b.width > 130 ? b.left + 42 : b.right + 10; tips.style.left = x - a.left + 'px'; tips.style.right = a.right - c.left + 8 + 'px'; // 단계 이름이 길면 화살표만 남기고 덮는다
+  }
+  lamp.onclick = () => { if (tips) return closeTips(); if (phase === 'play' && !end && !card && !tale) showTips(); };
   const price = (pt, n) => Math.max(5, Math.max(pt / 2, pt - 2 * n) - CUT[seen]); // 다시 완성할 때마다 2점씩 절반까지, 힌트는 본 만큼
 
   // r: win 완성, fail 여러 번 만져 보고 풀지 못한 채 나감(점수와 별은 그대로)
@@ -173,7 +178,7 @@ export async function mount(root, ctx) {
   /* 만지기: 끌면 놓거나 옮기고, 톡 누르면 돌아간다 */
   let id = null, touch = null; // 손가락을 댄 채 다른 손가락으로 단추를 누르면 그 손가락은 놓은 것으로 친다(부품이 늘어나지 않게)
   const live = () => phase === 'play' && !map && !end && !card && !tale && T >= wake;
-  cv.onpointerdown = e => { if (!live() || id !== null) return; if (tips) closeTips(); const [x, y] = at(e), i = slotAt(x, y); touch = null;
+  cv.onpointerdown = e => { if (!live() || id !== null) return; const [x, y] = at(e), i = slotAt(x, y); touch = null;
     if (i >= 0) { const t = kinds[i]; if (left(t) < 1) return say(`${PART[t][1]}${batchim(PART[t][1]) ? '은' : '는'} 모두 놓았어요. 놓은 것을 끌어서 옮기세요`); touch = { t, o: START[t], from: -1, x, y }; }
     else { const c = cellAt(x, y); let best = P.has(c) ? c : -1; if (best < 0) for (const k of P.keys()) if (Math.hypot(cx(k) - x, cy(k) - y) < Math.max(S * .6, 30)) best = k; if (best < 0) { if (level.src.some(s => s[0] === c)) say('손전등은 움직이지 않아요'); else if (level.rock.includes(c)) say('바위는 빛을 막아요'); else if (level.sleep.includes(c)) say('잠든 몬스터예요. 빛이 닿으면 깨요'); else { const m = level.mon.find(m => m[0] === c); if (m) say(`${COLOR[m[1]]} 몬스터는 ${RAY[m[1]]}을 기다려요`); } return; } const [t, o] = P.get(best); touch = { t, o, from: best, x, y }; }
     id = e.pointerId; try { cv.setPointerCapture(id); } catch {} };
