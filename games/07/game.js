@@ -8,7 +8,7 @@ import { helpCard } from '../../shared/help.js';
 
 const here = p => new URL(p, import.meta.url).href;
 const NAMES = ['thirsty', 'wait', 'drink', 'joy', 'muddy', 'sad', 'hot-stone', 'cold-stone', 'tub', 'bg-dirt'];
-const POINTS = [10, 16, 26, 40];
+const BARE = { 'hot-stone': '#e2562a', 'cold-stone': '#bfe9fb', tub: '#8a5a35', 'bg-dirt': '#cfe3e8' }, POINTS = [10, 16, 26, 40];
 const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z', star = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg>`, starPath = new Path2D(STAR);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const css = (path, k) => new Promise(ok => { if (document.querySelector(`link[data-${k}]`)) return ok(); const l = el('link'); l.rel = 'stylesheet'; l.href = here(path); l.dataset[k] = 1; l.onload = l.onerror = ok; document.head.append(l); });
@@ -18,15 +18,16 @@ const FW = 480, FH = 270, K = 9, kern = new Float32Array((K * 2 + 1) ** 2); for 
 
 export async function mount(root, ctx) {
   await css('../01/game.css', 'g1'); await css('game.css', 'g7');
-  const img = {}; await Promise.all(NAMES.map(n => new Promise(ok => { const i = img[n] = new Image(); i.onload = i.onerror = ok; i.src = here(`img/${n}.webp`); })));
+  const img = {}; await Promise.all(NAMES.map(n => new Promise(ok => { const i = img[n] = new Image(), src = here(`img/${n}.webp`); let again = 0; i.onload = ok; i.onerror = () => { if (!again++) return setTimeout(() => { i.src = src + '?2'; }, 600); const c = img[n] = el('canvas'), q = c.getContext('2d'); c.width = c.height = 8; c.naturalWidth = c.naturalHeight = 8; c.src = ''; q.fillStyle = BARE[n] || '#7c6bd0'; q.fillRect(0, 0, 8, 8); ok(); }; i.src = src; }))); // 그림을 못 받으면 한 번 더 받아 보고, 그래도 안 되면 색만 칠해 게임은 이어 간다
   const side = !ctx.teacher && (+String(ctx.seed || '').slice(-1) || 0) % 2, ALL = LEVELS; // 학번 홀짝으로 좌우가 뒤집힌 판을 본다. 계산은 늘 같은 쪽으로 하고 그림과 손가락만 뒤집는다
+  const turned = t => side ? t.replace(/왼쪽|오른쪽/g, w => w === '왼쪽' ? '오른쪽' : '왼쪽') : t; // 뒤집힌 판에서는 글의 왼쪽·오른쪽도 바꾼다
   const info = l => ctx.data.stages[l?.id] || { b: 0, sc: 0, c: 0 };
   const wins = l => Math.max(0, (info(l).c || 0) - (info(l).f || 0)); // c 에는 풀지 못하고 나간 것(f)도 들어 있다
   const triesOf = id => Math.max(ctx.store.get('try-' + id, 0), ctx.data.stats?.n?.[id] || 0);
   let level = ALL[0], map = null, end = null, card = null, tale = null, dead = false, raf, last = 0, T = 0, clock = 0, leaves = 0, got = 0, wake = 0;
   /* phase: play(파는 중) show(욕조가 찬 뒤) lost(실패) intro(시작 장면) */
   let id = null, from = null, hits = 0, lit = 3;
-  let phase = 'play', sim = new Sim(level), cuts = [], dug = false, acc = 0, still = 0, was = null, showT = 0, why = '', note = '', noteT = -9, noteL = 2.8, pending = 0, demo = null, gulpT = -9, gulpK = 0, mudAt = null, crumbs = [];
+  let phase = 'play', sim = new Sim(level), cuts = [], dug = false, acc = 0, still = 0, was = null, showT = 0, why = '', note = '', noteT = -9, noteL = 2.8, pending = 0, demo = null, gulpT = -9, gulpK = 0, fedT = 0, dugT = 0, mudAt = null, crumbs = [];
   const box = el('div', 'g1 g7'), cv = el('canvas'), g = cv.getContext('2d');
 
   // 소리: 기본은 끔
@@ -121,11 +122,12 @@ export async function mount(root, ctx) {
 
   /* 위쪽 글과 단추: 바뀔 때만 고친다 */
   const cupped = () => sim.btns.some((b, k) => { let c = 0; for (let i = 0; i < sim.n; i++) if (!sim.m[i] && sim.cup(i) === k) c++; return !b.hold && c > b.n * 1.5 + 12; }), lidAt = a => level.air.some(r => !r[1] && r[0] === a.at[0]), moving = () => { const k = sim.pos.findIndex(p => p > 0 && p < 1); if (k < 0) return ''; const q = sim.gates[k], shut = sim.on[q.c] !== !!q.shut; return `${lidAt(q) ? '굴뚝 뚜껑' : '문'}이 ${shut ? '닫히고' : '열리고'} 있어요`; };
-  function todo() { if (phase !== 'play') return ''; if (!dug) return '손가락으로 흙을 긁어 물길을 파세요'; if (still >= 3 && cupped()) return '단추에 물을 많이 써서 모자라요. 처음부터 다시 해 보세요'; if (still >= 3) return '물이 멈췄어요. 길을 더 파거나 처음부터 다시 해 보세요'; if (T - gulpT < 1.5) return '욕조에 물이 들어가고 있어요'; if (moving()) return moving(); let gas = 0; for (let i = 0; i < sim.n; i++) if (sim.s[i] === 1) gas++; if (sim.flew > 3 && gas > 8) return '수증기가 땅 위로 날아가고 있어요'; if (gas > 8) return '물이 수증기가 되었어요. 어디로 가는지 보세요'; if (sim.tubs.length > 1 && sim.gots.some((n, k) => n >= sim.tubs[k][2])) return '한 몬스터는 다 찼어요. 다른 욕조도 채워 주세요'; return sim.got ? '물이 아직 모자라요. 더 들어가게 해 보세요' : '물이 어디로 흐르는지 보세요'; }
+  const idle = () => sim.t - Math.max(fedT, dugT) > 1500; // 25초 동안 파지도, 욕조에 들어가지도 않음
+  function todo() { if (phase !== 'play') return ''; if (!dug) return '손가락으로 흙을 긁어 물길을 파세요'; if (still >= 3 && cupped()) return '단추에 물을 많이 써서 모자라요. 처음부터 다시 해 보세요'; if (still >= 3) return '물이 멈췄어요. 길을 더 파거나 처음부터 다시 해 보세요'; if (T - gulpT < 1.5) return '욕조에 물이 들어가고 있어요'; if (moving()) return moving(); let gas = 0; for (let i = 0; i < sim.n; i++) if (sim.s[i] === 1) gas++; if (sim.flew > 3 && gas > 8) return '수증기가 땅 위로 날아가고 있어요'; if (idle()) return '욕조에 물이 더 들어가지 않아요. 길을 더 파거나 처음부터 해 보세요'; if (gas > 8) return '물이 수증기가 되었어요. 어디로 가는지 보세요'; if (sim.tubs.length > 1 && sim.gots.some((n, k) => n >= sim.tubs[k][2])) return '한 몬스터는 다 찼어요. 다른 욕조도 채워 주세요'; return sim.got ? '물이 아직 모자라요. 더 들어가게 해 보세요' : '물이 어디로 흐르는지 보세요'; }
   function sync() {
     const st = sim.stars(), key = level.id + st; if (goal.dataset.k !== key) { goal.dataset.k = key; goal.replaceChildren(...[0, 1, 2].map(i => { const s = el('i', i < st ? 'on' : ''); s.innerHTML = star; return s; })); }
     const full = level.soil[1] * 1.15, w = Math.min(100, sim.dug / full * 100).toFixed(1) + '%'; if (meter.firstChild.style.width !== w) meter.firstChild.style.width = w; const at3 = level.soil[0] / full * 100 + '%', at2 = level.soil[1] / full * 100 + '%'; if (meter.dataset.k !== level.id) { meter.dataset.k = level.id; meter.style.setProperty('--a', at3); meter.style.setProperty('--b', at2); }
-    const t = tale || map || end ? '' : note && T - noteT < noteL ? note : todo(); if (tip.textContent !== t) tip.textContent = t; tip.hidden = !t; hint.hidden = !!map || !!end && !end.classList.contains('lost'); redo.disabled = phase !== 'play' || !dug; redo.classList.toggle('now', phase === 'play' && dug && still >= 3);
+    const t = tale || map || end ? '' : note && T - noteT < noteL ? note : todo(); if (tip.textContent !== t) tip.textContent = t; tip.hidden = !t; hint.hidden = !!map || !!end && !end.classList.contains('lost'); redo.disabled = phase !== 'play' || !dug; redo.classList.toggle('now', phase === 'play' && dug && (still >= 3 || idle()));
   }
 
   // 힌트: 처음부터 볼 수 있다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다
@@ -134,7 +136,7 @@ export async function mount(root, ctx) {
   function showTips(k = Math.max(seen, 1)) {
     closeTips(); const born = performance.now(), kind = ['점수만 깎이고 별은 그대로예요', '눈여겨볼 곳', '첫 물길'][k - 1], tabs = [1, 2, 3].map(i => { const b = el('button', `no${i === k ? ' on' : ''}`, String(i)); b.disabled = i > seen + 1; b.setAttribute('aria-label', `힌트 ${i}`); b.onclick = () => showTips(i); return b; });
     const go = k > seen && el('button', 'go', `힌트 ${k} 보기 (-${CUT[k] - CUT[seen]}점)`); if (go) go.onclick = () => { if (performance.now() - born < 450) return; seen = k; ctx.store.set('hint-' + level.id, seen); showTips(k); };
-    tips = el('div', 'tips', el('b', '', '힌트'), ...tabs, el('p', '', go ? kind : level.hints[k - 1]), ...(go ? [go] : [])); box.append(tips);
+    tips = el('div', 'tips', el('b', '', '힌트'), ...tabs, el('p', '', go ? kind : turned(level.hints[k - 1])), ...(go ? [go] : [])); box.append(tips);
   }
   lamp.onclick = () => { if (tips) return closeTips(); if (phase === 'play' && !end && !card && !tale) showTips(); };
   const price = (pt, n) => Math.max(5, Math.max(pt / 2, pt - 2 * n) - CUT[seen]); // 다시 팔 때마다 2점씩 절반까지, 힌트는 본 만큼
@@ -149,7 +151,7 @@ export async function mount(root, ctx) {
   }
   const begun = () => { if (dug) return; dug = true; pending = 1; ctx.store.set('try-' + level.id, triesOf(level.id) + 1); ctx.store.set('open-' + level.id, 1); };
   const giveUp = () => { if (map) return; if (phase === 'show') return finish(); if ((pending || ctx.store.get('open-' + level.id, 0)) && !tale) record('fail'); };
-  function fresh() { sim = new Sim(level); cuts = []; dug = false; lit = 3; still = 0; was = null; acc = 0; why = ''; mudAt = null; id = null; crumbs = []; gulpT = -9; phase = 'play'; end?.remove(); end = null; note = ''; wake = T + .4; paint(); }
+  function fresh() { sim = new Sim(level); cuts = []; dug = false; lit = 3; still = 0; was = null; acc = 0; why = ''; mudAt = null; id = null; crumbs = []; gulpT = -9; fedT = dugT = 0; phase = 'play'; end?.remove(); end = null; note = ''; wake = T + .4; paint(); }
   function finish() {
     phase = 'done'; const st = sim.stars(); record('win', st); const row = el('div', 'stars'); for (let i = 0; i < st; i++) row.append(el('i', '', '★')); row.append('★'.repeat(3 - st)); const next = ALL[ALL.indexOf(level) + 1], out = el('button', '', '단계 고르기'), again = el('button', next ? '' : 'main', st < 3 ? '흙 아껴서 다시' : '다시'), ahead = next && el('button', 'main', '다음');
     out.onclick = () => openMap(); again.onclick = fresh; if (ahead) ahead.onclick = () => enter(next);
@@ -187,7 +189,7 @@ export async function mount(root, ctx) {
   /* 파기: 손가락 하나만 받는다 */
   const live = () => phase === 'play' && !map && !end && !card && !tale && T >= wake;
   const cut = (x0, y0, x1, y1) => { const c = [x0, y0, x1, y1]; cuts.push(c); carve(...c); };
-  function scrape(x, y) { const p = from || [x, y], n = sim.dig(p[0], p[1], x, y); from = [x, y]; if (!n) return; begun(); hits += n; if (sim.stars() < lit) say(sim.stars() === 2 ? '흙을 많이 파서 별이 두 개로 줄었어요' : '흙을 많이 파서 별이 하나 남았어요'); lit = sim.stars(); still = 0; was = null; cut(p[0], Math.max(p[1], 96), x, Math.max(y, 96)); every('dig', .07, () => hiss(500 + Math.random() * 300, .09, .16)); for (let i = 0; i < 3 && crumbs.length < 70; i++) crumbs.push({ x: LX(x) + (Math.random() - .5) * 24, y: y + (Math.random() - .5) * 20, vx: (Math.random() - .5) * 110, vy: -60 - Math.random() * 90, r: 2 + Math.random() * 3.5, life: .6 + Math.random() * .3, c: ['#8a5a35', '#70431f', '#a9774a'][i] }); }
+  function scrape(x, y) { const p = from || [x, y], n = sim.dig(p[0], p[1], x, y); from = [x, y]; if (!n) return; begun(); dugT = sim.t; hits += n; if (sim.stars() < lit) say(sim.stars() === 2 ? '흙을 많이 파서 별이 두 개로 줄었어요' : '흙을 많이 파서 별이 하나 남았어요'); lit = sim.stars(); still = 0; was = null; cut(p[0], Math.max(p[1], 96), x, Math.max(y, 96)); every('dig', .07, () => hiss(500 + Math.random() * 300, .09, .16)); for (let i = 0; i < 3 && crumbs.length < 70; i++) crumbs.push({ x: LX(x) + (Math.random() - .5) * 24, y: y + (Math.random() - .5) * 20, vx: (Math.random() - .5) * 110, vy: -60 - Math.random() * 90, r: 2 + Math.random() * 3.5, life: .6 + Math.random() * .3, c: ['#8a5a35', '#70431f', '#a9774a'][i] }); }
   cv.onpointerdown = e => { if (!live() || id !== null) return; id = e.pointerId; try { cv.setPointerCapture(id); } catch {} from = null; hits = 0; scrape(...at(e)); };
   cv.onpointermove = e => { if (e.pointerId !== id) return; if (!live()) { id = null; return; } const list = e.getCoalescedEvents?.() || []; for (const q of list.length ? list : [e]) scrape(...at(q)); };
   const up = e => { if (e.pointerId !== id) return; id = null; if (!hits && live()) { const [x, y] = at(e), k = y < 96 ? 0 : sim.at(x / 6 | 0, y / 6 | 0); if (k === 2) say('바위는 팔 수 없어요'); else if (k === 3) say('뜨거운 돌이에요. 물이 닿으면 수증기가 돼요'); else if (k === 6) say('문이에요. 같은 색 단추에 물이 차면 움직여요'); else if (k === 4) say('찬 돌이에요. 수증기는 물로, 물은 얼음으로 바꿔요'); } };
@@ -202,7 +204,7 @@ export async function mount(root, ctx) {
   const giveUpHeld = () => { if (tale) { tale.close(); tale = null; } giveUp(); };
 
   function step() {
-    sim.step(); for (const [k, x, y] of sim.ev) { if (k === 'gulp') { gulpT = T; gulpK = sim.tubs.findIndex(b => x > b[0] * U && x < (b[0] + 10) * U); every('gulp', .09, () => tone(500 + Math.random() * 250, 0, .08, 'sine', .1, 900)); } else if (k === 'mud') { mudAt = [x, y]; tone(160, 0, .2, 'sawtooth', .07, 90); } else if (k === 'boil') every('boil', .12, () => hiss(3200, .22, .06)); else if (k === 'click') { tone(440, 0, .12, 'square', .07); tone(660, .12, .16, 'square', .07); } else if (k === 'off') tone(440, 0, .12, 'square', .05, 300); else if (k === 'fly') { if (crumbs.length < 70) crumbs.push({ x: LX(x) + (Math.random() - .5) * 20, y: 36, vx: (Math.random() - .5) * 26, vy: -26 - Math.random() * 22, r: 8 + Math.random() * 8, life: 1.1, c: '#ffffffc8', up: 1 }); } else if (k === 'ice') every('ice', .1, () => tone(1500, 0, .06, 'sine', .05)); } sim.ev.length = 0;
+    sim.step(); for (const [k, x, y] of sim.ev) { if (k === 'gulp') { gulpT = T; fedT = sim.t; gulpK = sim.tubs.findIndex(b => x > b[0] * U && x < (b[0] + 10) * U); every('gulp', .09, () => tone(500 + Math.random() * 250, 0, .08, 'sine', .1, 900)); } else if (k === 'mud') { mudAt = [x, y]; tone(160, 0, .2, 'sawtooth', .07, 90); } else if (k === 'boil') every('boil', .12, () => hiss(3200, .22, .06)); else if (k === 'click') { tone(440, 0, .12, 'square', .07); tone(660, .12, .16, 'square', .07); } else if (k === 'off') tone(440, 0, .12, 'square', .05, 300); else if (k === 'fly') { if (crumbs.length < 70) crumbs.push({ x: LX(x) + (Math.random() - .5) * 20, y: 36, vx: (Math.random() - .5) * 26, vy: -26 - Math.random() * 22, r: 8 + Math.random() * 8, life: 1.1, c: '#ffffffc8', up: 1 }); } else if (k === 'ice') every('ice', .1, () => tone(1500, 0, .06, 'sine', .05)); } sim.ev.length = 0;
     if (phase !== 'play' || !dug) return; if (sim.won()) { phase = 'show'; showT = 0; id = null; closeTips(); yay(); return; } why = sim.dead(); if (why) { phase = 'lost'; showT = 0; id = null; closeTips(); tone(300, 0, .3, 'sine', .12, 150); return; }
     if (sim.t % 60 === 0) { let far = 0, gas = 0; if (was && was.length === sim.n) { for (let i = 0; i < sim.n; i++) { if (sim.s[i] === 1) gas++; if (Math.abs(sim.x[i] - was[i][0]) + Math.abs(sim.y[i] - was[i][1]) > 14) far++; } still = far < 4 && gas < 4 ? still + 1 : 0; } else still = 0; was = Array.from({ length: sim.n }, (_, i) => [sim.x[i], sim.y[i]]); }
   }
