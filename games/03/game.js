@@ -70,14 +70,14 @@ export async function mount(root, ctx) {
   // 본 힌트 수는 기기와 서버 기록에 함께 남아, 다른 태블릿으로 옮겨도 점수가 깎인다
   const hints = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
   let seen = 0, tips = null; const cutoff = (pt, n = seen) => pt ? Math.max(5, pt - CUT[n]) : 0;
-  const closeTips = () => { tips?.remove(); tips = null; };
-  // 본 힌트는 모두 전구 아래 창에 남아 언제든 다시 볼 수 있다. 위쪽 안내 줄에는 힌트를 띄우지 않는다
+  const closeTips = () => { tips?.remove(); tips = null; box.classList.remove('tipping'); };
+  // 힌트는 맨 위 가운데(지금 할 일이 있던 자리)에 노란 띠로 한 번에 하나만 보여 주어 판을 가리지 않는다. 번호를 누르면 본 힌트를 다시 보고, 띠를 켠 채로도 판을 만질 수 있다
   const hintText = n => { const H = HINTS[level.no], t = [, H.say, H.ta || '노란 동그라미 자리에 이음매를 만들어 보세요', H.tb || '흐린 선을 따라 지어 보세요'][n]; return side(n === 3 && ![1, 2, 3, 16, 22].includes(level.no) ? t + '. 별 3개는 더 고민해야 해요' : t); };
-  function showTips() {
-    why.hidden = true;
-    closeTips(); const n = seen + 1, born = performance.now(), kind = ['', { cut: '빼도 되는 막대', hang: '쇠공을 매달 만한 다섯 곳', swap: '힘든 막대 다섯 개' }[level.mode] || '이음매 자리', { cut: '빼야 할 막대 모두', hang: '쇠공을 매달 세 곳', swap: '답이 들어 있는 막대 두 개', move: '이음매를 옮긴 모양' }[level.mode] || '본보기 다리 모양'][n - 1], list = Array.from({ length: seen }, (_, i) => el('p', '', el('b', '', `힌트 ${i + 1}`), hintText(i + 1))), go = n < 4 && el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`);
-    const my = tips = el('div', 'tips', ...(seen ? list : [el('small', '', '점수만 깎이고 별은 그대로예요')]), ...(go ? [...(kind ? [el('small', '', `다음 힌트: ${kind}`)] : []), go] : [])); if (!seen) setTimeout(() => { if (tips === my) closeTips(); }, 8000);
-    if (go) go.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); showTips(); }; box.append(my); const a = my.getBoundingClientRect(), b = bulb.getBoundingClientRect(); my.style.setProperty('--tail', a.right - b.left - b.width / 2 - 10 + 'px'); // 창의 꼬리가 전구를 가리킨다
+  function showTips(k = Math.max(seen, 1)) {
+    why.hidden = true; closeTips(); const born = performance.now(), kind = ['별은 안 깎여요', { cut: '빼도 되는 막대', hang: '쇠공을 매달 만한 다섯 곳', swap: '힘든 막대 다섯 개' }[level.mode] || '이음매 자리', { cut: '빼야 할 막대 모두', hang: '쇠공을 매달 세 곳', swap: '답이 들어 있는 막대 두 개', move: '이음매를 옮긴 모양' }[level.mode] || '본보기 다리 모양'][k - 1], tabs = [1, 2, 3].map(i => { const b = el('button', `no${i === k ? ' on' : ''}`, String(i)); b.disabled = i > seen + 1; b.setAttribute('aria-label', `힌트 ${i}`); b.onclick = () => showTips(i); return b; });
+    const go = k > seen && el('button', 'see', `힌트 ${k} 보기 (-${CUT[k] - CUT[seen]}점)`); if (go) go.onclick = () => { if (performance.now() - born < 450) return; seen = k; ctx.store.set('hint-' + level.id, seen); showTips(k); };
+    tips = el('div', 'tips', el('b', '', '힌트'), ...tabs, go ? el('div', '', el('p', '', kind), go) : el('p', '', hintText(k))); box.append(tips); box.classList.add('tipping');
+    const a = box.getBoundingClientRect(), b = back.getBoundingClientRect(), c = bulb.getBoundingClientRect(), x = c.left - b.right < 420 && b.width > 130 ? b.left + 42 : b.right + 10; tips.style.left = x - a.left + 'px'; tips.style.right = a.right - c.left + 8 + 'px'; // 단계 이름이 길면 화살표만 남기고 덮는다
   }
   bulb.onclick = () => { if (tips) return closeTips(); if (map || end || card || phase !== 'build' || demo) return; showTips(); };
   go.onclick = () => begin();
@@ -115,7 +115,7 @@ export async function mount(root, ctx) {
   const side = t => flip < 0 ? t.replace(/왼쪽|오른쪽/g, w => w === '왼쪽' ? '오른쪽' : '왼쪽') : t;
   // 짓는 동안에는 안내 줄이 비지 않고 지금 할 일을 보여 준다
   const todo = () => phase !== 'build' || demo || story || !why.hidden ? '' : String(bars) !== String(level.start || []) && ready(level, bars) && probe.ok ? '다 지었으면 아래쪽 출발 단추를 누르세요' : level.tip; let own = false;
-  const say = t => { own = !t; t ||= todo(); tip.textContent = side(t); hint.hidden = !t; };
+  const say = t => { if (t) closeTips(); own = !t; t ||= todo(); tip.textContent = side(t); hint.hidden = !t; };
   const fine = (l, d) => { if (!Array.isArray(d) || !d.every(b => Array.isArray(b) && b.length === 5)) return false; const S = l.start; if (l.mode === 'cut') return d.every(b => S.some(e => String(e) === String(b))); if (l.mode === 'swap') return d.length === S.length && d.every((b, i) => String(b.slice(0, 4)) === String(S[i].slice(0, 4))) && count(d, 'steel') <= l.swap; if (l.mode === 'move') return d.length === S.length && spent(d) <= l.money + .01; return spent(d) <= l.money + .2 && !d.some((b, i) => !l.mats.includes(b[4]) || !['', 'twin', 'short'].includes(refuse(l, d.slice(0, i), b))); }; // 막대를 나누면 자리가 조금 어긋나 '겹침'으로 볼 수 있으므로 그것으로는 버리지 않는다
   function enter(l = level) { // 지은 다리는 기기에 남아 있어 새로고침해도 이어서 고친다
     level = l; map?.remove(); map = null; end?.remove(); end = null; bars = ctx.store.get('bridge-' + l.id, null); if (!fine(l, bars)) bars = copy(l.start || []);
@@ -157,7 +157,7 @@ export async function mount(root, ctx) {
   const swap = (x, y) => { const h = barAt(x, y, Math.max(.2, 18 / S)); if (!h) return; const on = bars[h.i][4] === 'steel'; if (!on && count(bars, 'steel') >= level.swap) return say(`쇠는 ${level.swap}개까지예요. 바꾼 막대를 누르면 되돌아와요`); edit(() => { bars[h.i][4] = on ? 'wood' : 'steel'; }); say(''); tone(on ? 260 : 520, 0, .12); };
   const hang = (x, y) => { const d = near(x, y, grab() * 1.4); if (!d) return say('이음매를 누르면 쇠공이 달려요'); const i = bars.findIndex(b => b[4] === 'ball' && b[0] === d.x && b[1] === d.y), b = [d.x, d.y, d.x, d.y, 'ball']; if (i >= 0) { edit(() => bars.splice(i, 1)); return; } const bad = refuse(level, bars, b); if (bad) return say(`쇠공은 ${level.max.ball}개까지예요`); edit(() => bars.push(b)); say(''); tone(180, 0, .15); };
   const wipe = (x, y) => { const n = bars.findIndex(b => b[4] === 'ball' && Math.hypot(b[0] - x, b[1] - .3 - y) < .25); if (n >= 0) return edit(() => bars.splice(n, 1)); const h = barAt(x, y, Math.max(.16, 14 / S)); if (h) { edit(() => bars.splice(h.i, 1)); tone(240, 0, .1, 'triangle', .15, 140); jig = Math.min(1.4, jig + .5); } };
-  cv.onpointerdown = e => { if (map || end || card || story) return; e.preventDefault(); closeTips(); if (demo) { if (sim.fail) endDemo(); return; } if (look > 0) { look = 0; return; } if (phase === 'crash') { if (stop > .8) retry(); return; } if (phase !== 'build' || press) return;
+  cv.onpointerdown = e => { if (map || end || card || story) return; e.preventDefault(); if (demo) { if (sim.fail) endDemo(); return; } if (look > 0) { look = 0; return; } if (phase === 'crash') { if (stop > .8) retry(); return; } if (phase !== 'build' || press) return;
     const [x, y] = at(e), [a, b] = world(x, y); try { cv.setPointerCapture(e.pointerId); } catch {} press = { id: e.pointerId, px: x, py: y, sx: x, sy: y, touch: e.pointerType !== 'mouse', from: null };
     if (tool === 'erase') return wipe(a, b); if (tool === 'swap') return swap(a, b); if (tool === 'ball') return hang(a, b);
     if (tool === 'move') { const d = near(a, b, grab() * 1.3, d => d.own && !d.land); if (d) { press.node = d; past.push(copy(bars)); } else say('직접 만든 이음매만 옮길 수 있어요'); return; }
