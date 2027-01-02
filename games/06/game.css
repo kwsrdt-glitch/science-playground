@@ -32,7 +32,7 @@
 .g6.tipping .hint, .g6.tipping .got { visibility: hidden; }
 @media (max-height: 500px) {
   .g6 .tips { top: 5px; min-height: 48px; gap: 4px; padding: 2px 8px; border-radius: 13px; } .g6 .tips b { font-size: 12px; } .g6 .tips p { font-size: 12px; margin-left: 2px; line-height: 1.2; } .g6 .tips .no { width: 27px; height: 30px; font-size: 14px; border-radius: 9px; } .g6 .tips div { flex-direction: column; gap: 2px; margin-left: 4px; } .g6 .tips .see { padding: 5px 9px; font-size: 12px; border-radius: 9px; }
-  .g6 .hint { top: 5px; padding: 0 226px 0 122px; } .g6 .hint > div { max-width: 100%; padding: 3px 10px; border-radius: 14px; } .g6 .hint .tip { font-size: 13px; line-height: 1.25; } .g6 .goal { height: 20px; margin-top: 1px; gap: 3px; } .g6 .goal img { height: 20px; } .g6 .goal i { width: 15px; height: 15px; } .g6 .goal u { height: 14px; margin: 0 5px; }
+  .g6 .hint { top: 5px; padding: 0 226px 0 132px; } .g6 .hint > div { max-width: 100%; padding: 3px 10px; border-radius: 14px; } .g6 .hint .tip { font-size: 13px; line-height: 1.25; } .g6 .goal { height: 20px; margin-top: 1px; gap: 3px; } .g6 .goal img { height: 20px; } .g6 .goal i { width: 15px; height: 15px; } .g6 .goal u { height: 14px; margin: 0 5px; }
   .g6 .tools { left: 8px; bottom: 6px; flex-direction: column; gap: 4px; } .g6 .tools button { width: 92px; height: 28px; padding: 0; font-size: 13px; border-radius: 12px; gap: 3px; } .g6 .tools svg { width: 14px; height: 14px; }
   .g6 .go { right: 12px; bottom: 10px; font-size: 18px; padding: 10px 24px; border-radius: 18px; }
   .g6 .map .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 118px; gap: 6px; }

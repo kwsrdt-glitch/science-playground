@@ -4,18 +4,27 @@ import { STORY } from './story.js';
 import { help } from './help.js';
 import { storyCard, finger } from '../../shared/story.js';
 import { helpCard } from '../../shared/help.js';
+import { loadCss, loadPics, face } from '../../shared/pics.js';
 
 const here = p => new URL(p, import.meta.url).href;
 const FACES = ['rest', 'fly', 'wow', 'dizzy', 'joy'], NAMES = [...FACES.flatMap(f => ['p-' + f, 'm-' + f]), 'bulb-off', 'bulb-on', 'sling', 'cat-sleep', 'cat-peek', 'cat-wake', 'bg-town-off'];
 const BY = .4; // 전구 그림에서 유리알 가운데의 높이
 const POINTS = [0, 16, 26, 40], ARROWS = 3, EXTRA = 260, TALL = 105; // TALL: 위아래로 넓어지는 한도(네모난 화면은 위아래에 테두리가 생긴다). EXTRA: 아주 긴 화면에서 마당이 양옆으로 넓어지는 한도
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
-const css = (path, k) => new Promise(ok => { if (document.querySelector(`link[data-${k}]`)) return ok(); const l = el('link'); l.rel = 'stylesheet'; l.href = here(path); l.dataset[k] = 1; l.onload = l.onerror = ok; document.head.append(l); });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => 1 - (1 - clamp(t, 0, 1)) ** 3, mix = (a, b, t) => a + (b - a) * t;
 
+// 그림을 끝내 못 받았을 때의 모양: [너비, 높이, svg]
+const spare = n => {
+  if (n.startsWith('bg')) return [1920, 1080, '<path fill="#93a4cc" d="M0 0h1920v1080H0z"/>'];
+  if (n.startsWith('bulb')) return [205, 300, `<circle cx="102" cy="104" r="92" fill="${n === 'bulb-on' ? '#fff3b8' : '#c9d0dd'}" stroke="#55627f" stroke-width="8"/><path d="M62 196h80v98H62z" fill="#7c8db8"/>`];
+  if (n === 'sling') return [210, 300, '<path d="M30 20q0 130 75 130t75-130M105 150v140" fill="none" stroke="#a8743f" stroke-width="30" stroke-linecap="round"/>'];
+  if (n.startsWith('cat')) return [300, 225, `<path d="M40 215V60l60 40h100l60-40v155z" fill="#e0a25a"/><path d="${n === 'cat-sleep' ? 'M100 150h30M170 150h30' : 'M115 138v24M185 138v24'}" stroke="#1d3350" stroke-width="12" stroke-linecap="round"/>`];
+  return [208, 236, `<g transform="translate(0 28) scale(2.08)">${face(n[0] === 'p' ? '#ef4b4b' : '#4b7bef', n.endsWith('joy') ? 'joy' : n.endsWith('wow') || n.endsWith('dizzy') ? 'wow' : 'flat')}</g>`];
+};
+
 export async function mount(root, ctx) {
-  await css('../01/game.css', 'g1'); await css('game.css', 'g8');
-  const img = {}; await Promise.all(NAMES.map(n => new Promise(ok => { const i = img[n] = new Image(); i.onload = i.onerror = ok; i.src = here(`img/${n}.webp`); })));
+  await loadCss(here('../01/game.css'), 'g1'); await loadCss(here('game.css'), 'g8');
+  const img = await loadPics(NAMES, n => here(`img/${n}.webp`), spare);
   // 색 전구: 회색 전구에 색과 +·− 표시를 입힌다. bulbs[색][켜짐]
   const dye = (c, v) => { const i = img[v ? 'bulb-on' : 'bulb-off'], w = i.naturalWidth || 84, h = i.naturalHeight || 100, e = el('canvas'), q = e.getContext('2d'); e.width = w; e.height = h; if (i.naturalWidth) q.drawImage(i, 0, 0); if (!c) return e;
     q.globalCompositeOperation = 'source-atop'; q.globalAlpha = v ? .42 : .6; q.fillStyle = c > 0 ? '#f0383c' : '#2f86ee'; q.fillRect(0, 0, w, h * .68); q.globalCompositeOperation = 'source-over'; q.globalAlpha = 1; q.lineCap = 'round'; const x = w / 2, y = h * BY, a = w * .17; q.beginPath(); q.moveTo(x - a, y); q.lineTo(x + a, y); if (c > 0) { q.moveTo(x, y - a); q.lineTo(x, y + a); } for (const [lw, col] of [[.2, c > 0 ? '#8d1418' : '#123f86'], [.1, '#fff']]) { q.lineWidth = w * lw; q.strokeStyle = col; q.stroke(); } return e; };

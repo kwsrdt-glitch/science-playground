@@ -4,18 +4,29 @@ import { STORY } from './story.js';
 import { help } from './help.js';
 import { storyCard, finger } from '../../shared/story.js';
 import { helpCard } from '../../shared/help.js';
+import { loadCss, loadPics, face } from '../../shared/pics.js';
 
 const here = p => new URL(p, import.meta.url).href;
 const NAMES = ['battery', 'bulb-off', 'bulb-on', 'box', 'sw-off', 'sw-on', 'idle', 'scared', 'joy', 'walk1', 'walk2', 'imp', 'imp-run', 'dazzled', 'cage', 'zapped', 'bg-village', 'bg-room'];
 const POINTS = [0, 16, 26, 40], INK = '#2c2350', LAMP = ['#e2664a', '#3f8fd6', '#45a86a', '#e0a11f', '#9a62cf'], MARKS = ['●', '▲', '■', '◆', '★']; // 몰기: 스위치와 방을 잇는 빛깔과 무늬
 const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z', star = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg>`;
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
-const css = (path, k) => new Promise(ok => { if (document.querySelector(`link[data-${k}]`)) return ok(); const l = el('link'); l.rel = 'stylesheet'; l.href = here(path); l.dataset[k] = 1; l.onload = l.onerror = ok; document.head.append(l); });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => 1 - (1 - clamp(t, 0, 1)) ** 3, mix = (a, b, t) => a + (b - a) * t;
 
+// 그림을 끝내 못 받았을 때의 모양: [너비, 높이, svg]
+const spare = n => {
+  if (n.startsWith('bg')) return [1920, 1080, '<path fill="#3a3f78" d="M0 0h1920v1080H0z"/><path fill="#2b2f5c" d="M0 760h1920v320H0z"/>'];
+  if (n.startsWith('bulb')) return [196, 322, `<circle cx="98" cy="100" r="88" fill="${n === 'bulb-on' ? '#ffe27a' : '#c3ccdc'}" stroke="#55627f" stroke-width="8"/><path d="M58 190h80v124H58z" fill="#7c8db8"/>`];
+  if (n.startsWith('sw')) return [280, 240, `<rect x="10" y="120" width="260" height="110" rx="30" fill="#55627f"/><path d="M140 140L${n === 'sw-on' ? 210 : 70} 30" stroke="${n === 'sw-on' ? '#ff9d2e' : '#c3ccdc'}" stroke-width="34" stroke-linecap="round"/>`];
+  if (n === 'battery') return [348, 196, '<path d="M8 24h290v148H8z" fill="#3aa35c"/><path d="M200 24h98v148h-98zM298 66h42v64h-42z" fill="#e0a52e"/>'];
+  if (n === 'box') return [510, 353, '<rect x="6" y="6" width="498" height="341" rx="26" fill="#a8743f" stroke="#6e4722" stroke-width="12"/>'];
+  if (n === 'cage') return [416, 294, '<path d="M12 12h392v270H12zM90 12v270M168 12v270M246 12v270M324 12v270" fill="none" stroke="#a8743f" stroke-width="18"/>'];
+  return [300, 300, `<g transform="scale(3)">${face(n.startsWith('imp') || n === 'dazzled' ? '#7ccf3f' : '#a58be0', n === 'joy' ? 'joy' : ['scared', 'zapped', 'dazzled'].includes(n) ? 'wow' : 'flat')}</g>`];
+};
+
 export async function mount(root, ctx) {
-  await css('../01/game.css', 'g1'); await css('game.css', 'g5');
-  const img = {}; await Promise.all(NAMES.map(n => new Promise(ok => { const i = img[n] = new Image(); i.onload = i.onerror = ok; i.src = here(`img/${n}.webp`); })));
+  await loadCss(here('../01/game.css'), 'g1'); await loadCss(here('game.css'), 'g5');
+  const img = await loadPics(NAMES, n => here(`img/${n}.webp`), spare);
   const digit = +String(ctx.seed || '').slice(-1) || 0, side = !ctx.teacher && digit % 2 ? -1 : 1, swap = !ctx.teacher && (digit >> 1) % 2 === 1; let flip = side; // 학번 홀짝으로 좌우가 뒤집혀 보인다(계산은 같음)
   // 번호가 거꾸로 붙는 학생도 조건은 작은 번호부터 차례로 읽게, 같은 꼴의 조건끼리 줄을 바꾼다
   const ALL = LEVELS.map(l => { if (!swap || l.kind !== 'cond') return l; const sig = q => q.on.length + '-' + (q.out?.length || 0), first = q => q.out ? -q.out[0] : -q.on[0] || 0, pool = {}; for (const q of l.cond) (pool[sig(q)] ??= []).push(q); for (const k in pool) pool[k].sort((a, b) => first(a) - first(b)); return { ...l, cond: l.cond.map(q => pool[sig(q)].shift()) }; });

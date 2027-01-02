@@ -4,6 +4,7 @@ import { STORY } from './story.js';
 import { help } from './help.js';
 import { storyCard, finger } from '../../shared/story.js';
 import { helpCard } from '../../shared/help.js';
+import { loadCss, loadPics } from '../../shared/pics.js';
 
 const here = p => new URL(p, import.meta.url).href;
 const NAMES = ['r', 'g', 'b', 'y', 'c', 'm', 'w', 'r-joy', 'g-joy', 'b-joy', 'y-joy', 'c-joy', 'm-joy', 'w-joy', 'sleep', 'woken', 'lamp', 'mirror', 'half', 'prism', 'wedge', 'glass-r', 'glass-g', 'glass-b', 'glass-y', 'rock1', 'rock2', 'rock3', 'bg-cave', 'bg-attic'];
@@ -12,12 +13,15 @@ const PART = { M: ['mirror', '거울'], H: ['half', '반쪽 거울'], P: ['prism
 const START = { M: 1, H: 1, P: 0, G: 0, F1: 0, F2: 0, F3: 0, F4: 0 }, POINTS = [10, 16, 26, 40], OPEN = 6; // OPEN: 부품을 이만큼 만져 보고 나가면 실패로 적는다
 const STAR = 'M50 6c3 0 5 2 6 5l8 20 22 2c7 1 9 7 4 11L74 58l5 22c2 7-4 11-10 7L50 76 31 87c-6 4-12 0-10-7l5-22L10 44c-5-4-3-10 4-11l22-2 8-20c1-3 3-5 6-5z', star = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${STAR}"/></svg>`, starPath = new Path2D(STAR);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
-const css = (path, k) => new Promise(ok => { if (document.querySelector(`link[data-${k}]`)) return ok(); const l = el('link'); l.rel = 'stylesheet'; l.href = here(path); l.dataset[k] = 1; l.onload = l.onerror = ok; document.head.append(l); });
+// 그림을 끝내 못 받았을 때 대신 쓰는 간단한 모양. 몬스터 색과 거울 방향은 알아볼 수 있다
+const spare = n => { const c = { r: '#ff5a50', g: '#3fd163', b: '#4f86ff', y: '#ffd83a', c: '#5fe3f2', m: '#ff7ad0', w: '#ffffff', sleep: '#8a84b8', woken: '#b0a8e0' }[n.replace('-joy', '')], bar = f => `<rect y="42" width="100" height="16" rx="5" fill="${f}"/>`;
+  const body = n.startsWith('bg') ? '<path fill="#16223f" d="M0 0h100v100H0z"/>' : c ? `<circle cx="50" cy="50" r="44" fill="${c}"/><path d="M34 40v10M66 40v10M34 ${n.includes('joy') ? '64q16 16 32 0' : '68h32'}" stroke="#1d3350" stroke-width="7" stroke-linecap="round" fill="none"/>` : n === 'mirror' ? bar('#e8f0ff') : n === 'half' ? bar('#7fb8e8') : n === 'lamp' ? '<path d="M8 36h50l34-12v52L58 64H8z" fill="#7c8db8"/>' : n === 'prism' ? '<path d="M50 8l44 80H6z" fill="#bfe6ff" stroke="#fff" stroke-width="4"/>' : n === 'wedge' ? '<path d="M50 4l30 92H20z" fill="#bfe6ff" stroke="#fff" stroke-width="4"/>' : n.startsWith('glass') ? `<circle cx="50" cy="50" r="42" fill="${{ r: '#ff5a50', g: '#3fd163', b: '#4f86ff', y: '#ffd83a' }[n.slice(6)]}" stroke="#a8743f" stroke-width="10"/>` : '<path d="M20 80L6 46 32 14l42 4 20 34-16 32z" fill="#a89f92"/>';
+  return [100, 100, body]; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => 1 - (1 - clamp(t, 0, 1)) ** 3, mix = (a, b, t) => a + (b - a) * t;
 
 export async function mount(root, ctx) {
-  await css('../01/game.css', 'g1'); await css('game.css', 'g6');
-  const img = {}; await Promise.all(NAMES.map(n => new Promise(ok => { const i = img[n] = new Image(); i.onload = i.onerror = ok; i.src = here(`img/${n}.webp`); })));
+  await loadCss(here('../01/game.css'), 'g1'); await loadCss(here('game.css'), 'g6');
+  const img = await loadPics(NAMES, n => here(`img/${n}.webp`), spare);
   const side = !ctx.teacher && (+String(ctx.seed || '').slice(-1) || 0) % 2, ALL = LEVELS.map(l => side ? mirror(l) : l); // 학번 홀짝으로 좌우가 뒤집힌 판을 받는다
   const info = l => ctx.data.stages[l?.id] || { b: 0, sc: 0, c: 0 };
   const wins = l => Math.max(0, (info(l).c || 0) - (info(l).f || 0)); // c 에는 풀지 못하고 나간 것(f)도 들어 있다
@@ -44,7 +48,7 @@ export async function mount(root, ctx) {
   /* 자리: S 한 칸 크기, (BX, BY) 판의 왼쪽 위. 낮은 화면에서는 부품 칸이 왼쪽에 세로로 선다 */
   let ratio = 1, sharp = 1.5, vw = 1, vh = 1, S = 80, BX = 0, BY = 0, small = false, rack = 52, under = null, kinds = [];
   const cx = c => BX + (c % W + .5) * S, cy = c => BY + ((c / W | 0) + .5) * S;
-  const slot = i => { const n = kinds.length; if (small) { const h = Math.min(62, (vh - rack - (phase === 'intro' ? 6 : 72)) / n); return { x: 8, y: rack + i * h, w: 92, h: h - 5 }; } const w = clamp(vw * .125, 120, 176), h = 86; return { x: vw / 2 + (i - n / 2) * (w + 10) + 5, y: vh - h - 12, w, h }; };
+  const slot = i => { const n = kinds.length; if (small) { const h = Math.min(62, (vh - rack - (phase === 'intro' ? 6 : 72)) / n); return { x: 8, y: rack + i * h, w: 92, h: h - 5 }; } const from = tools.offsetLeft + tools.offsetWidth + 14, w = Math.max(88, Math.min(clamp(vw * .125, 120, 176), (vw - from - 190) / n - 10)), h = 86; return { x: Math.max(from, vw / 2 - n / 2 * (w + 10) + 5) + i * (w + 10), y: vh - h - 12, w, h }; };
   const fit = () => {
     vw = box.clientWidth || 1; vh = box.clientHeight || 1; small = vh < 500; ratio = Math.min(devicePixelRatio || 1, sharp); const w = Math.round(vw * ratio), h = Math.round(vh * ratio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const c = phase === 'intro' && box.querySelector('.story'), top = c ? c.offsetTop + c.offsetHeight + 8 : small ? 52 : 92, bot = small ? 6 : 108; rack = small ? top : 52; const edge = small ? 110 : 56;
@@ -206,5 +210,5 @@ export async function mount(root, ctx) {
   document.addEventListener('visibilitychange', hidden);
   kinds = [...new Set(level.inv)]; fit(); openMap(); raf = requestAnimationFrame(frame);
   return { unmount() { if (held) phase = 'intro'; giveUp(); dead = true; cancelAnimationFrame(raf); removeEventListener('resize', fit); document.removeEventListener('visibilitychange', hidden); try { ac?.close(); } catch {} },
-    ...(ctx.test ? { state: () => ({ phase, no: level.no, map: !!map, end: end?.innerText, tale: !!tale, tip: tip.textContent, ok: tr?.ok, st: tr?.st, moves, seen, got, P: [...P].map(([c, p]) => [c, ...p]), go: !go.hidden, S, level }), cell: c => [cx(c), cy(c)], slot: t => { const s = slot(kinds.indexOf(t)); return [s.x + s.w * .3, s.y + s.h / 2]; } } : {}) };
+    ...(ctx.test ? { state: () => ({ phase, no: level.no, map: !!map, end: end?.innerText, tale: !!tale, tip: tip.textContent, ok: tr?.ok, st: tr?.st, moves, seen, got, P: [...P].map(([c, p]) => [c, ...p]), go: !go.hidden, S, level }), cell: c => [cx(c), cy(c)], slots: () => kinds.map((_, i) => slot(i)), slot: t => { const s = slot(kinds.indexOf(t)); return [s.x + s.w * .3, s.y + s.h / 2]; } } : {}) };
 }
