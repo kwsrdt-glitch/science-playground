@@ -124,9 +124,9 @@ export async function mount(root, ctx) {
     const t = tale || map || end ? '' : note && T - noteT < noteL ? note : todo(); if (tip.textContent !== t) tip.textContent = t; tip.hidden = !t; hint.hidden = !!map || !!end && !end.classList.contains('lost'); redo.disabled = phase !== 'play' || !dug; redo.classList.toggle('now', phase === 'play' && dug && still >= 3);
   }
 
-  // 힌트: 한 번 해 본 뒤에 열린다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다
+  // 힌트: 처음부터 볼 수 있다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다
   let seen = 0, tips = null; const closeTips = () => { tips?.remove(); tips = null; }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
-  lamp.onclick = () => { if (tips) return closeTips(); if (phase !== 'play' || end || card || tale) return; if (triesOf(level.id) < 2 && still < 3 && !seen && !wins(level)) return say('먼저 한 번 파 보세요. 물이 멈추거나 다시 할 때 힌트가 열려요', 4); say(seen ? level.hints[seen - 1] : '힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
+  lamp.onclick = () => { if (tips) return closeTips(); if (phase !== 'play' || end || card || tale) return; say(seen ? level.hints[seen - 1] : '힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
     const born = performance.now(), kind = ['', '눈여겨볼 곳', '첫 물길'][n - 1], my = tips = el('div', 'tips', ...(kind ? [el('b', '', kind)] : []), el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`)); setTimeout(() => { if (tips === my) closeTips(); }, 8000); my.lastChild.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); say(level.hints[seen - 1], 6); }; box.append(my); };
   const price = (pt, n) => Math.max(5, Math.max(pt / 2, pt - 2 * n) - CUT[seen]); // 다시 팔 때마다 2점씩 절반까지, 힌트는 본 만큼
 
