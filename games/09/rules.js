@@ -1,7 +1,7 @@
 // 세대 진화 생존의 움직임 계산. 화면과 떨어져 있어 tools/check-evolve.mjs 가 그대로 돌려 본다
 // 같은 단계, 같은 철에는 천적과 먹이가 늘 같은 때 같은 자리에서 나온다(다시 해도 뽑기가 아님)
 export const W = 1280, H = 720, LONG = 25, NEED = 6, CAP = 40, HP = 3;
-const R = 24, BIGR = 34, SR = 17, BR = 36, TAIL = 78;
+const R = 24, BIGR = 34, SR = 17, BR = 36, TAIL = 78, SWEEP = 112; // SWEEP: 한 번 휘둘러 둘레의 작은 천적을 모두 날린다(quick 단계)
 export const SKIN = ['green', 'white', 'sand'];
 export function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot;
@@ -17,10 +17,11 @@ export class Season {
     const r = this.r = rng(seed); this.rf = rng(seed + 9); this.rw = rng(seed + 77);
     const has = k => tr.includes(k); this.big = has('big'); this.fur = has('fur'); this.thorn = has('thorn'); this.hid = !this.big && !!s.ground && has(s.ground); this.neck = has('neck'); this.web = has('web'); this.eyes = has('eyes');
     this.rad = this.big ? BIGR : R; this.speed = 165 * (has('legs') ? 1.35 : 1) * (this.thorn ? .86 : 1) * (this.big ? .92 : 1);
-    this.drain = (s.drain || 3.2) + tr.filter(x => !SKIN.includes(x)).length * .9 + (this.big ? 1.2 : 0); this.bad = s.cold && !this.fur ? 'cold' : s.heat && this.fur ? 'heat' : ''; if (this.bad) this.drain *= 2.3;
-    this.x = size.w / 2; this.y = size.h / 2; this.vx = this.vy = 0; this.hp = HP; this.en = 55; this.eat = 0; this.prey = 0; this.bit = 0; this.inv = 0; this.tail = 0; this.still = 0; this.over = ''; this.food = []; this.foes = []; this.ev = []; this.cf = this.cs = this.cb = 0; this.id = 0;
+    this.quick = s.quick; this.chill = 0; this.drain = (s.drain || 3.2) + tr.filter(x => !SKIN.includes(x)).length * (s.quick ? .35 : .9) + (this.big ? 1.2 : 0); this.bad = s.cold && !this.fur ? 'cold' : s.heat && this.fur ? 'heat' : ''; if (this.bad) this.drain *= 2.3;
+    this.x = size.w / 2; this.y = size.h / 2; this.vx = this.vy = 0; this.hp = HP; this.en = s.quick ? 42 : 55; this.eat = 0; this.prey = 0; this.bit = 0; this.inv = 0; this.tail = 0; this.still = 0; this.sweep = 0; this.out = 0; this.over = ''; this.food = []; this.foes = []; this.ev = []; this.cf = this.cs = this.cb = 0; this.id = 0;
     this.shut = size.shut || []; // 조이스틱과 배고픔 막대가 덮는 네모들. 여기에는 열매가 나지 않는다
     for (let i = 0; i < (s.food ?? .9) * 7; i++) this.grow();
+    if (s.quick) for (let i = 0; i < s.small * 1.5; i++) this.come('s');
   }
   grow() { const f = this.rf, s = this.s, tall = f() < (s.tall || 0), x = s.water && f() < .8 ? W / 2 - 230 + f() * 460 : 70 + f() * (W - 140), y = 120 + f() * (H - 210); let X = (this.mir ? W - x : x) + this.ox; const Y = y + this.oy; if (this.shut.some(([a, b, c, d]) => X > a - 25 && X < c + 25 && Y > b - 25 && Y < d + 35)) X = this.w - X; if (this.shut.some(([a, b, c, d]) => X > a - 25 && X < c + 25 && Y > b - 25 && Y < d + 35)) X = this.w / 2; this.food.push({ id: this.id++, x: X, y: Y, tall, t: this.t }); }
   come(k) { const a = this.r(), b = this.r(), p = a < .32 ? [-30, b * this.h] : a < .64 ? [this.w + 30, b * this.h] : a < .82 ? [b * this.w, -30] : [b * this.w, this.h + 30]; if (this.mir) p[0] = this.w - p[0]; this.foes.push({ id: this.id++, k, x: p[0], y: p[1], r: k === 's' ? SR : BR, st: 'walk', t: 0, a: Math.atan2(this.h / 2 - p[1], this.w / 2 - p[0]), fx: 1 }); }
@@ -33,15 +34,16 @@ export class Season {
     this.cf += (s.food ?? .9) * dt; while (this.cf > 1) { this.cf--; if (this.food.length < 14) this.grow(); }
     this.cs += (s.small || 0) * dt; while (this.cs > 1) { this.cs--; if (this.foes.length < CAP) this.come('s'); } // 넘치는 천적은 쌓아 두지 않고 버린다
     this.cb += (s.large || 0) * dt; while (this.cb > 1) { this.cb--; if (this.foes.length < CAP && this.foes.filter(e => e.k === 'b').length < 9) this.come('b'); }
-    const v = dir === null ? 0 : this.speed * pow * (this.wet(this.x) && !this.web ? .4 : 1), q = Math.min(1, dt * 14), tx = dir === null ? 0 : Math.cos(dir) * v, ty = dir === null ? 0 : Math.sin(dir) * v;
+    if (this.quick && this.bad === 'cold') this.chill = Math.min(1, this.chill + dt / 7); // 털이 없으면 몸이 얼어 가며 느려진다
+    const v = dir === null ? 0 : this.speed * (1 - .6 * this.chill) * pow * (this.wet(this.x) && !this.web ? .4 : 1), q = Math.min(1, dt * 14), tx = dir === null ? 0 : Math.cos(dir) * v, ty = dir === null ? 0 : Math.sin(dir) * v;
     this.vx += (tx - this.vx) * q; this.vy += (ty - this.vy) * q; this.x = clamp(this.x + this.vx * dt, this.rad, this.w - this.rad); this.y = clamp(this.y + this.vy * dt, this.rad + 40, this.h - this.rad); this.still = hyp(this.vx, this.vy) < 25 ? this.still + dt : 0;
     for (let i = this.food.length; i--;) { const f = this.food[i]; if (f.tall && !this.neck) continue; if (hyp(f.x - this.x, f.y - clamp(f.y, this.y - (this.big ? 80 : 50), this.y)) < this.rad + 22) { this.food.splice(i, 1); this.eat++; this.en = Math.min(100, this.en + 9); this.ev.push(['eat', f.x, f.y]); } }
-    this.tail -= dt; this.inv -= dt; let swing = this.tail <= 0 && !this.big;
+    this.tail -= dt; this.sweep -= dt; this.inv -= dt; let swing = this.tail <= 0 && !this.big;
     for (let i = this.foes.length; i--;) {
       const e = this.foes[i], dx = this.x - e.x, dy = this.y - e.y, d = hyp(dx, dy) || 1, ux = dx / d, uy = dy / d; let vx = 0, vy = 0; e.t += dt;
       if (e.k === 's') {
-        if (this.big && d < 150) { vx = -ux * 74; vy = -uy * 74; e.st = 'flee'; } else { const go = this.hid && d > 150 ? 40 : 92; vx = ux * go; vy = uy * go; e.st = 'walk'; }
-        if (swing && d < TAIL) { this.tail = 1.1; swing = false; this.foes.splice(i, 1); this.ev.push(['whip', e.x, e.y, ux, uy]); continue; }
+        if (this.big && d < 150) { vx = -ux * 74; vy = -uy * 74; e.st = 'flee'; } else { const go = this.hid && d > 150 ? 40 : s.rush || 92; vx = ux * go; vy = uy * go; e.st = 'walk'; }
+        if (this.quick ? d < SWEEP && (this.tail <= 0 && !this.big || this.sweep > 0) : swing && d < TAIL) { if (this.quick) { if (this.tail <= 0) { this.tail = 1; this.sweep = .12; } this.out++; } else this.tail = 1.1; swing = false; this.foes.splice(i, 1); this.ev.push(['whip', e.x, e.y, ux, uy]); continue; }
       } else {
         // 큰 천적: 어슬렁거리다 알아채면 몸을 낮추고(0.45초) 똑바로 달려든 뒤 쉰다. 숨은 몸은 가까이 와야 알아채고, 가만히 있으면 거의 못 알아챈다
         const notice = this.hid ? this.still > .25 ? 46 : 175 : 400;
@@ -54,6 +56,7 @@ export class Season {
       e.x += vx * dt; e.y += vy * dt; if (e.k === 'b' && e.st === 'run') { e.x = clamp(e.x, 20, this.w - 20); e.y = clamp(e.y, 50, this.h - 20); } if (Math.abs(vx) > 8) e.fx = vx < 0 ? -1 : 1; else if (e.st === 'crouch') e.fx = dx < 0 ? -1 : 1;
       if (hyp(this.x - e.x, this.y - e.y) < e.r + this.rad - 6) {
         if (e.k === 's' && this.big) { this.foes.splice(i, 1); this.prey++; this.eat += .5; this.en = Math.min(100, this.en + 7); this.ev.push(['gulp', e.x, e.y]); continue; }
+        if (this.quick && e.k === 's' && this.thorn) { this.foes.splice(i, 1); this.out++; this.ev.push(['whip', e.x, e.y, ux, uy, 1]); continue; } // 가시에 닿은 작은 천적은 튕겨 나간다
         if (this.inv <= 0 && !(e.k === 'b' && (e.st === 'rest' || e.st === 'look'))) { this.hp -= this.thorn ? .5 : 1; this.inv = 1.1; if (e.k === 'b') this.bit++; this.ev.push(['hurt', this.x, this.y]); if (e.k === 's') { this.foes.splice(i, 1); this.ev.push(['whip', e.x, e.y, ux, uy]); continue; } if (this.thorn) { e.x -= ux * 90; e.y -= uy * 90; } e.st = 'rest'; e.t = 0; }
       }
     }
