@@ -1,0 +1,23 @@
+// 전하 새총(8차시) 배치 점검: node tools/check-charge.mjs [단계…]
+// 본보기로 별 3개가 되는지(뒤집은 판도), 조금 빗나가도 되는지, 막 쏘기·똑바로만 쏘기·전하 없이로 풀리는지, 더 적은 발수로 되는지, 그 단계의 새로운 것을 빼면 안 되는지 잰다
+import { LEVELS } from '../games/08/levels.js';
+import { shoot, fresh as raw, flip, where, SHAPES } from '../games/08/rules.js';
+// 화면 모양(SHAPES)마다 마당 넓이가 달라서, 본보기는 모든 모양에서 되어야 한다
+let shape = 0; const moved = (l, to) => l.place && to ? { ...l, q: l.q.map((c, i) => { const t = to[l.place.findIndex(z => z.i === i)]; return t ? { ...c, x: t[0], y: t[1] } : c; }) } : l, fresh = (l, to) => ({ ...raw(moved(l, to)), ex: SHAPES[shape][0], ey: SHAPES[shape][1], ...(l.ammo ? { ammo: [...l.ammo] } : {}) });
+const pick = process.argv.slice(2).map(Number), r = (a, b) => a + Math.random() * (b - a), any = () => [r(-.95, .95), r(0, 1), Math.random() < .5 ? 1 : -1, r(0, 9)], flat = () => [r(-.06, .06), r(0, 1), Math.random() < .5 ? 1 : -1, r(0, 9)];
+// 네 번째 값은 놓는 때(오가는 전하가 있는 단계만). 다 쓴 전하를 고르면 다른 쪽을 쏜다
+const go = (st, [a, p, s, ph]) => { if (st.ammo) { if (!st.ammo[s > 0 ? 0 : 1]) s = -s; st = { ...st, ammo: st.ammo.map((n, i) => i === (s > 0 ? 0 : 1) ? n - 1 : n) }; } return shoot(st.ph !== undefined && ph !== undefined ? { ...st, ph } : st, a, p, s); };
+const play = (l, n, f, to) => { const t = typeof to === 'function' ? to : () => to; let st = fresh(l, t()); for (let i = 0; i < n; i++) { const o = go(st, f(i)); if (o.cat) return 0; if (!o.left) return 1; st = l.once ? fresh(l, t()) : o.st; } return 0; };
+const rate = (l, n, f, N, to) => { let c = 0; for (let i = 0; i < N; i++) c += play(l, n, f, to); return c / N; }, pc = v => (v * 100).toFixed(1) + '%';
+// 대충 보고 쏘는 사람: 꺼진 전구나 전하 하나를 보고 ±6도쯤 빗나가게, 전구 표시에 맞는 전하로 세게 쏜다. 난이도는 이것으로 잰다(아무 데나 쏘는 것은 사람보다 훨씬 못 맞힌다)
+const aimAt = (st, l) => { const ls = st.lamps.filter(z => !z[2]), t = [...ls, ...(Math.random() < .5 ? st.q.map(q => where(q, st.ph)) : [])].filter(p => p[0] > 340), p = t[Math.random() * t.length | 0] || [900, 320]; return [Math.atan2(p[1] - 320, p[0] - 290) + (Math.random() + Math.random() + Math.random() - 1.5) * .1, r(.45, 1), p[3] && Math.random() < .8 ? p[3] : Math.random() < .5 ? 1 : -1, r(0, 9)]; };
+const human = (l, spot, N) => { let c = 0; for (let i = 0; i < N; i++) { let st = fresh(l, spot?.()); for (let j = 0; j < l.max; j++) { const o = go(st, aimAt(st, l)); if (o.cat) break; if (!o.left) { c++; break; } st = l.once ? fresh(l, spot?.()) : o.st; } } return c / N; };
+// 좋은 판을 남기며 넓게 찾아, 본보기보다 적은 발수로 되는지 본다
+function fewer(l) { let B = [fresh(l)]; for (let d = 0; d < l.par - 1; d++) { const N = []; for (const b of B) for (let i = 0; i < 900; i++) { const o = go(b, any()); if (o.cat) continue; if (!o.left) return d + 1; N.push(o); } N.sort((a, b) => a.left - b.left || Math.random() - .5); B = N.slice(0, 6).map(o => o.st); } return 0; }
+// 새로운 것을 뺀 판: 본보기 발수 안에 막 쏘아 풀리는 비율(낮을수록 그것을 꼭 써야 한다)
+const without = l => [[l.q.some(c => c.fix && !c.rail), '박힌 전하', { q: l.q.filter(c => !c.fix || c.rail) }], [l.q.some(c => c.big), '큰 전하', { q: l.q.filter(c => !c.big) }], [l.rings, '고리', { rings: undefined }]].filter(x => x[0]).map(([, n, o]) => `${n} 없이 ${pc(rate({ ...l, ...o }, l.par, any, 600))}`);
+let bad = 0;
+for (const l of LEVELS.filter(l => !pick.length || pick.includes(l.no))) { const sol = k => i => k.sol[i], near = k => i => { const [a, p, s, t] = k.sol[i]; return [a + r(-.025, .025), p + r(-.03, .03), s, t === undefined ? t : t + r(-.15, .15)]; }, F = flip(l), each = f => SHAPES.map((_, i) => { shape = i; const v = f(); shape = 0; return v; }), to = l.place?.map(z => z.to), ok = each(() => play(l, l.par, sol(l), to) && play(F, l.par, sol(F), F.place?.map(z => z.to))).every(Boolean), few = fewer(l), z = l.place, spot = z && (() => z.map(z => [r(z.x0, z.x1), r(z.y0, z.y1)])), close = z && (() => z.map(z => [Math.max(z.x0, Math.min(z.x1, z.to[0] + r(-12, 12))), Math.max(z.y0, Math.min(z.y1, z.to[1] + r(-12, 12)))])), sloppy = human(l, spot, 1500), easy = l.no > 4 && sloppy > .055; if (!ok || few && !l.loose || easy) bad = 1;
+  let cat = 0; if (l.cats.length) for (let i = 0; i < 200; i++) cat += go(fresh(l), any()).cat;
+  console.log(`${l.no}단계 ${l.name}: 본보기 ${ok ? '됨' : '안 됨!'}, ${few ? few + '발에도 됨!' : '더 적게는 안 됨'}, 빗나가도(화면 모양별) ${each(() => pc(rate(l, l.par, near(l), 50, close))).join(' ')}, 대충 보고 쏘기(${l.max}발) ${pc(sloppy)}${easy ? ' 너무 쉬움!' : ''}, 막 쏘기(${l.max}발) ${pc(rate(l, l.max, any, 300, spot))}, 똑바로만(${l.max}발) ${pc(rate(l, l.max, flat, 200, spot))}, 전하 없이(${l.par}발) ${pc(rate({ ...l, q: l.q.filter(c => c.rail), place: undefined }, l.par, any, 400))}${z ? `, 안 옮기고(${l.max}발) ${pc(rate(l, l.max, any, 600))}` : ''}${without(l).map(t => ', ' + t).join('')}${l.cats.length ? `, 고양이 깨울 확률 ${cat / 2}%` : ''}`); }
+process.exit(bad);
