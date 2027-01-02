@@ -72,7 +72,7 @@ export async function mount(root, ctx) {
     if (quiet) return; if (kind === 'boom') { burst(x, y, '#ff8a82', 11, 620); burst(x, y, '#7db8ff', 11, 620); sparks.push({ x, y, ring: 1, t: 0, l: .45 }); shake = 1; run.hold = .07; tone(150, 0, .35, 'sawtooth', .2, 45); tone(900, 0, .08, 'square', .08, 200); }
     if (kind === 'hit') tone(260, 0, .06, 'sine', .14); if (kind === 'wall') { burst(x, y, '#e8c596', 5, 200); tone(160, 0, .06, 'sine', .12); } if (kind === 'cat') { shake = .8; tone(700, 0, .3, 'sawtooth', .12, 300); }
   }
-  function play(dt) { const r = run; r.t += dt; if (r.hold > 0) { r.hold -= dt; return; } const near = r.end && r.end - r.i < 34 && r.i < r.end; r.i += dt / DT * (near ? .3 : 1); while (r.e < r.rec.ev.length && r.rec.ev[r.e][0] <= r.i) event(r.rec.ev[r.e++], r.demo); return r.i >= r.rec.f.length - 1; }
+  function play(dt) { const r = run; r.t += dt; if (r.hold > 0) { r.hold -= dt; return; } r.i += dt / DT; while (r.e < r.rec.ev.length && r.rec.ev[r.e][0] <= r.i) event(r.rec.ev[r.e++], r.demo); return r.i >= r.rec.f.length - 1; }
   function settle() { // 다 보여 준 뒤
     const r = result; if (r.win) { if (run.t < (run.stop ||= run.t + 1.9)) return; run = null; phase = 'over'; return finish(); }
     run = null; if (r.out) { phase = 'spot'; spotT = 0; tone(300, 0, .3, 'sine', .15, 140); return; }
