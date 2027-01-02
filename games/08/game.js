@@ -133,11 +133,15 @@ export async function mount(root, ctx) {
     pb.classList.toggle('on', pick > 0); mb.classList.toggle('on', pick < 0); const call = phase === 'aim' && !begun && !pull; tray.classList.toggle('call', call); tray.classList.toggle('busy', phase !== 'aim'); box.classList.toggle('away', phase === 'fly' || !!aimOf()); redo.disabled = phase !== 'aim' || !used;
   }
 
-  // 힌트: 쏘기 전에도 볼 수 있다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다
+  // 힌트: 쏘기 전에도 볼 수 있다. 한 번 누르면 무엇을 보여 주는지 나오고, 그것을 한 번 더 눌러야 열린다. 본 힌트는 모두 전구 아래 창에 남아 언제든 다시 볼 수 있다. 위쪽 안내 줄에는 힌트를 띄우지 않는다
   let seen = 0, tips = null, guide = null; const closeTips = () => { tips?.remove(); tips = null; }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0);
   const tell = n => tok(level.hints[n - 1], 0) + (n > 1 && used ? ". '처음부터'를 누르면 보여요" : '');
-  lamp.onclick = () => { drop(); if (tips) return closeTips(); if (phase !== 'aim' || end || card || tale) return; say(seen ? tell(seen) : '힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
-    const born = performance.now(), my = tips = el('div', 'tips', el('b', '', [level.no <= ARROWS ? '첫 발에 고를 전하' : '전하가 움직일 방향', level.no <= ARROWS ? '첫 발을 쏠 방향' : '첫 발에 고를 전하와 방향', '첫 발이 가는 길'][n - 1]), el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`)); setTimeout(() => { if (tips === my) closeTips(); }, 8000); my.lastChild.onclick = () => { if (performance.now() - born < 450 || phase !== 'aim') return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); say(tell(n), 6); }; box.append(my); };
+  function showTips() {
+    closeTips(); const n = seen + 1, born = performance.now(), kind = [level.no <= ARROWS ? '첫 발에 고를 전하' : '전하가 움직일 방향', level.no <= ARROWS ? '첫 발을 쏠 방향' : '첫 발에 고를 전하와 방향', '첫 발이 가는 길'][n - 1], list = Array.from({ length: seen }, (_, i) => el('p', '', el('b', '', `힌트 ${i + 1}`), tell(i + 1))), go = n < 4 && el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`);
+    const my = tips = el('div', 'tips', ...(seen ? list : [el('small', '', '점수만 깎이고 별은 그대로예요')]), ...(go ? [...(kind ? [el('small', '', `다음 힌트: ${kind}`)] : []), go] : [])); if (!seen) setTimeout(() => { if (tips === my) closeTips(); }, 8000);
+    if (go) go.onclick = () => { if (performance.now() - born < 450 || phase !== 'aim') return; seen = n; ctx.store.set('hint-' + level.id, seen); showTips(); }; box.append(my); const a = my.getBoundingClientRect(), b = lamp.getBoundingClientRect(); my.style.setProperty('--tail', a.right - b.left - b.width / 2 - 10 + 'px'); // 창의 꼬리가 전구를 가리킨다
+  }
+  lamp.onclick = () => { drop(); if (tips) return closeTips(); if (phase === 'aim' && !end && !card && !tale) showTips(); };
   const price = (pt, n) => Math.max(5, Math.max(pt / 2, pt - 2 * n) - CUT[seen]); // 다시 할 때마다 2점씩 절반까지, 힌트는 본 만큼
 
   // r: win 모두 켬, fail 발수를 다 씀·고양이를 깨움·쏜 뒤에 처음부터 함

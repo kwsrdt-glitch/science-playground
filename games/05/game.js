@@ -225,9 +225,13 @@ export async function mount(root, ctx) {
   }
   // 힌트: 처음부터 볼 수 있다. 누르면 무엇을 보여 주는지와 깎일 점수가 먼저 나오고, 그것을 한 번 더 눌러야 열린다. 본 수는 기기와 서버 기록에 남아 새로고침해도 점수가 깎인다
   let seen = 0, tips = null; const closeTips = () => { tips?.remove(); tips = null; }, hintsOf = id => Math.max(ctx.store.get('hint-' + id, 0), ctx.data.stats?.h?.[id] || 0), cutoff = (pt, n = seen) => pt ? Math.max(5, pt - CUT[n]) : 0;
-  const hintSay = () => say(spell(level.hints[seen - 1]), 6);
-  lamp.onclick = () => { if (tips) return closeTips(); if (phase !== 'play' || end || card || tale) return; if (seen) hintSay(); else say('힌트를 보면 점수만 깎이고 별은 그대로예요', 6); const n = seen + 1; if (n > 3) return;
-    const born = performance.now(), kind = ['', { night: '방을 지나는 차례', herd: '심술쟁이가 달아날 길', box: '빼 볼 전구' }[level.kind] || '전선 잇는 방법', level.kind === 'cond' ? `맞는 전선 ${level.show}가닥` : level.third][n - 1], my = tips = el('div', 'tips', ...(kind ? [el('b', '', kind)] : []), el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`)); setTimeout(() => { if (tips === my) closeTips(); }, 8000); my.lastChild.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); closeTips(); hintSay(); }; box.append(my); };
+  // 본 힌트는 모두 전구 아래 창에 남아 언제든 다시 볼 수 있다. 위쪽 안내 줄에는 힌트를 띄우지 않는다
+  function showTips() {
+    closeTips(); const n = seen + 1, born = performance.now(), kind = ['', { night: '방을 지나는 차례', herd: '심술쟁이가 달아날 길', box: '빼 볼 전구' }[level.kind] || '전선 잇는 방법', level.kind === 'cond' ? `맞는 전선 ${level.show}가닥` : level.third][n - 1], list = Array.from({ length: seen }, (_, i) => el('p', '', el('b', '', `힌트 ${i + 1}`), spell(level.hints[i]))), go = n < 4 && el('button', '', `힌트 ${n} 보기 (-${CUT[n] - CUT[seen]}점)`);
+    const my = tips = el('div', 'tips', ...(seen ? list : [el('small', '', '점수만 깎이고 별은 그대로예요')]), ...(go ? [...(kind ? [el('small', '', `다음 힌트: ${kind}`)] : []), go] : [])); if (!seen) setTimeout(() => { if (tips === my) closeTips(); }, 8000);
+    if (go) go.onclick = () => { if (performance.now() - born < 450) return; seen = n; ctx.store.set('hint-' + level.id, seen); showTips(); }; box.append(my); const a = my.getBoundingClientRect(), b = lamp.getBoundingClientRect(); my.style.setProperty('--tail', a.right - b.left - b.width / 2 - 10 + 'px'); // 창의 꼬리가 전구를 가리킨다
+  }
+  lamp.onclick = () => { if (tips) return closeTips(); if (phase === 'play' && !end && !card && !tale) showTips(); };
   const cost = (pt, c) => pt ? Math.max(pt / 2, pt - 2 * c) : 0; // 다시 도전할 때마다 2점씩, 절반까지만
   const WIRE = 2, over = () => Math.max(0, S.w.length - level.max); // 전선 수는 막지 않는다. 꼭 필요한 것보다 더 쓴 가닥마다 2점씩 깎인다(2027-01-01 선생님 결정). 별은 그대로
   function record(r, st, sh) {

@@ -72,9 +72,11 @@
 @media (max-height: 500px) { .g3 .tray .cnt { top: -7px; right: -5px; font-size: 12px; padding: 2px 5px; min-width: 16px; } .g3 .purse .slots i, .g3 .purse .slots img { width: 24px; } .g3 .purse.few { min-width: 110px; } .g3 .purse .slots { gap: 4px; margin-top: 2px !important; } }
 @media (max-height: 500px) { .g3 .purse.balls .slots i, .g3 .purse.balls .slots img { height: 20px; } .g3 .purse.balls .slots img { width: auto; } }
 .g3 .tray .part img[src*="weight"] { object-fit: contain; }
-.g3 .tips { position: absolute; z-index: 3; top: 66px; right: 40px; min-width: 150px; padding: 9px 18px; border-radius: 16px; background: #fff; color: #1d3350; text-align: center; box-shadow: 0 3px 12px #1d2d4040; }
-.g3 .tips b { display: block; font-size: 18px; } .g3 .tips b { margin-bottom: 8px; } .g3 .tips button { padding: 10px 20px; border: 0; border-radius: 14px; background: #b8472a; color: #fff; font: 700 18px 'Gowun Dodum', system-ui, sans-serif; cursor: pointer; }
-@media (max-height: 500px) { .g3 .tips { top: 56px; right: 122px; min-width: 120px; padding: 6px 14px; } .g3 .tips b { font-size: 14px; } .g3 .tips b { margin-bottom: 5px; } .g3 .tips button { padding: 8px 14px; font-size: 14px; } }
+.g3 .tips { position: absolute; z-index: 3; top: 70px; right: 40px; min-width: 150px; max-width: min(360px, 46vw); padding: 12px 18px; border-radius: 16px; background: #fff6d8; border: 2px solid #e0a52e; color: #1d3350; text-align: center; box-shadow: 0 3px 12px #1d2d4040; }
+.g3 .tips::before { content: ''; position: absolute; top: -10px; right: var(--tail, 60px); width: 16px; height: 16px; background: inherit; border: solid #e0a52e; border-width: 2px 0 0 2px; transform: rotate(45deg); }
+.g3 .tips p { margin: 0 0 9px; word-break: keep-all; text-align: left; font-size: 18px; line-height: 1.35; } .g3 .tips p:last-child { margin: 0; } .g3 .tips p b { display: inline-block; margin-right: 8px; padding: 0 9px; border-radius: 9px; background: #e0a52e; color: #1d3350; font-size: 15px; } .g3 .tips small { display: block; margin-bottom: 8px; font-size: 16px; }
+.g3 .tips button { padding: 10px 20px; border: 0; border-radius: 14px; background: #b8472a; color: #fff; font: 700 18px 'Gowun Dodum', system-ui, sans-serif; cursor: pointer; }
+@media (max-height: 500px) { .g3 .tips { top: 58px; right: 122px; min-width: 120px; padding: 7px 12px; } .g3 .tips p { font-size: 14px; margin-bottom: 5px; } .g3 .tips p b { font-size: 12px; } .g3 .tips small { font-size: 13px; margin-bottom: 5px; } .g3 .tips button { padding: 8px 14px; font-size: 14px; } }
 
 /* 단추 이름: 그림만으로는 무엇인지 알기 어렵다 */
 .g3 .tray .tool { position: relative; } .g3 .tray .tool span { position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); font-size: 13px; line-height: 1; white-space: nowrap; color: #1d3350; background: #ffffffe8; border-radius: 8px; padding: 2px 6px; }
