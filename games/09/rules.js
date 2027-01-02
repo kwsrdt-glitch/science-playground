@@ -2,7 +2,7 @@
 import * as P from '../../vendor/planck/planck.min.js';
 const V = (x, y) => new P.Vec2(x, y);
 export const STEP = 1 / 60, R = .44, BASE = 2.9, BED = { l: -1.08, r: 1.98, y: .76 }, MU = { g: .95, i: .25, b: .9, h: .95 };
-export const CAR = { m: 1000, cx: 1.65, cy: .45, top: 8.5, torque: 5700, brake: 4200, back: 2.6 };
+export const CAR = { m: 1000, cx: 1.65, cy: .45, top: 8.5, torque: 5700, brake: 4200 };
 
 // 길 모양: 조각 사이를 둥글게 잇고, 울퉁불퉁한 곳에는 혹을 얹는다. 끊어진 곳에서는 선이 나뉜다
 export function road(level) {
@@ -52,16 +52,15 @@ export class Drive {
   get kept() { return this.boxes.filter(b => !b.lost).length; }
   pedal(gas, brake) {
     this.g = gas ? Math.min(1, (this.g || 0) + .045) : 0; this.k = brake ? Math.min(1, (this.k || .2) + .06) : 0;
-    const [r, f] = this.wheels, v = this.speed; this.back = brake && v < .4 && !gas && this.t > .5 ? 1 : 0;
-    if (this.back) { r.j.setMotorSpeed(CAR.back / R); r.j.setMaxMotorTorque(CAR.torque * .6); f.j.setMaxMotorTorque(0); }
-    else if (brake) for (const w of this.wheels) { w.j.setMotorSpeed(0); w.j.setMaxMotorTorque(CAR.brake * this.k); }
+    const [r, f] = this.wheels, v = this.speed;
+    if (brake) for (const w of this.wheels) { w.j.setMotorSpeed(0); w.j.setMaxMotorTorque(CAR.brake * this.k); }
     else if (gas && this.fuel > 0) { r.j.setMotorSpeed(-CAR.top / R); r.j.setMaxMotorTorque(CAR.torque * this.g); f.j.setMaxMotorTorque(0); }
     else for (const w of this.wheels) { w.j.setMotorSpeed(0); w.j.setMaxMotorTorque(Math.abs(v) < .6 ? CAR.brake : 60); } // 느려지면 저절로 멈춰 서서 뒤로 밀리지 않는다
   }
   step(gas, brake) {
     if (this.state !== 'go') { this.pedal(0, 1); this.world.step(STEP, 10, 6); return; }
     this.pedal(gas, brake); this.world.step(STEP, 10, 6); this.t += STEP;
-    if ((gas && !brake) || this.back) this.fuel = Math.max(0, this.fuel - STEP);
+    if (gas && !brake) this.fuel = Math.max(0, this.fuel - STEP);
     const a = this.car.getAngle(), p = this.car.getPosition(), v = this.speed, w = this.wheels[0].b.getAngularVelocity(); this.slip = gas ? Math.max(0, -w * R - v) : 0;
     const fail = why => { this.state = 'fail'; this.why = why; };
     for (const { b } of this.wheels) { const q = b.getPosition(); if (this.road.holes.some(h => q.x > h[0] && q.x < h[1] && q.y < this.road.h(q.x) + .1)) return fail('hole'); }

@@ -164,7 +164,7 @@ export async function mount(root, ctx) {
     if (drive.slip > 2 && puffs.length < 24 && Math.round(drive.t * 60) % 4 === 0) puffs.push({ x: rw.x - .3, y: rw.y - .3, t: 0, l: .5, s: .7, vx: -1.6, vy: .9, ice: t === 'i' });
     else if (keys.brake && drive.speed > 3 && puffs.length < 24 && Math.round(drive.t * 60) % 6 === 0) puffs.push({ x: rw.x, y: rw.y - .35, t: 0, l: .5, s: .9, vx: .5, vy: .4, ice: t === 'i' });
     // 헛바퀴만 돌고 나아가지 못할 때 까닭을 알려 준다
-    stuckT = keys.gas && drive.slip > 3 && drive.speed < .7 ? stuckT + STEP : Math.max(0, stuckT - STEP * .5); const now = stuckT > 1.4 ? '뒷바퀴가 헛돌아요. 짐 자리를 바꾸어 보세요' : drive.back ? '뒤로 가는 중' : ''; if (now !== tip && (now || stuckT <= 0)) { tip = now; paint(); }
+    stuckT = keys.gas && drive.slip > 3 && drive.speed < .7 ? stuckT + STEP : Math.max(0, stuckT - STEP * .5); const now = stuckT > 1.4 ? '뒷바퀴가 헛돌아요. 짐 자리를 바꾸어 보세요' : ''; if (now !== tip && (now || stuckT <= 0)) { tip = now; paint(); }
     if (drive.state !== 'go' && !end) finish();
   };
   const frame = t => {
