@@ -1,6 +1,6 @@
-// 전하 새총 계산. 마당은 1280×660 칸이고 둘레 돌담 안쪽 면에서 튕긴다. 운은 쓰지 않아 같은 발사에는 늘 같은 결과가 나온다.
-// 판(st): { q: [{ x, y, s: 1|-1, fix?, big? }], lamps: [[x, y, 켜짐]], walls: [[x1, y1, x2, y2]] 두께가 2×WR 인 곧은 돌담(끝은 둥글다), cats: [[x, y]] }
-export const W = 1280, H = 660, R = 34, BIG = 60, LR = 42, CR = 44, WR = 20, SL = [290, 330], DT = 1 / 90, NEAR = 420;
+// 전하 새총 계산. 놓인 것은 모두 1280×640 칸 안에 있고, 마당은 화면 모양에 맞춰 양옆으로 ex, 위아래로 ey 만큼 더 넓다. 둘레 돌담 안쪽 면에서 튕긴다. 운은 쓰지 않아 같은 발사에는 늘 같은 결과가 나온다.
+// 판(st): { q: [{ x, y, s: 1|-1, fix?, big? }], lamps: [[x, y, 켜짐]], walls: [[x1, y1, x2, y2]] 두께가 2×WR 인 곧은 돌담(끝은 둥글다), cats: [[x, y]], ex, ey }
+export const W = 1280, H = 640, R = 34, BIG = 60, LR = 42, CR = 44, WR = 20, SL = [290, 320], DT = 1 / 90, NEAR = 420;
 const T = 5, C = 2e7, DRAG = .6, RUB = 75, V0 = 300, V1 = 1080, BLAST = 250, BV = 520, BLIT = 96;
 export const unit = o => ({ ...o, vx: 0, vy: 0, m: o.big ? 2.4 : 1, c: o.big ? 2 : 1, r: o.big ? BIG : R });
 // shoot(판, 각도, 세기 0~1, 부호, 기록) → { st: 쏜 뒤의 판, lit, by: 밀린 전하가 켠 수, boom, cat, n: 걸음 수 }
@@ -8,7 +8,7 @@ export const unit = o => ({ ...o, vx: 0, vy: 0, m: o.big ? 2.4 : 1, c: o.big ? 2
 export function shoot(st, ang, pow, s, rec, only) {
   const v = V0 + (V1 - V0) * pow, q = st.q.map((o, i) => ({ ...unit(o), id: o.id ?? i })), L = st.lamps.map(l => [...l]), keep = Math.exp(-DRAG * DT);
   q.push({ ...unit({ x: SL[0], y: SL[1], s }), vx: v * Math.cos(ang), vy: v * Math.sin(ang), me: 1, aw: 1, id: 1 + Math.max(-1, ...q.map(o => o.id)) });
-  let lit = 0, by = 0, boom = 0, cat = 0, i = 0, still = 0; const ev = (k, x, y, n) => rec?.ev.push([i, k, x, y, n]), last = only || T / DT;
+  const x0 = -(st.ex || 0), x1 = W - x0, y0 = -(st.ey || 0), y1 = H - y0; let lit = 0, by = 0, boom = 0, cat = 0, i = 0, still = 0; const ev = (k, x, y, n) => rec?.ev.push([i, k, x, y, n]), last = only || T / DT;
   const on = (k, o) => { L[k][2] = 1; lit++; if (!o?.me) by++; ev('lamp', L[k][0], L[k][1], k); };
   for (; i < last; i++) {
     let move = 0; for (const a of q) a.ax = a.ay = 0;
@@ -16,7 +16,7 @@ export function shoot(st, ang, pow, s, rec, only) {
       const f = a.s * b.s * a.c * b.c * C * (1 - d / NEAR) / (Math.max(d * d, 2500) * Math.max(d, 1)); a.ax -= f * dx / a.m; a.ay -= f * dy / a.m; b.ax += f * dx / b.m; b.ay += f * dy / b.m; }
     for (const a of q) { if (a.fix) continue; a.vx = (a.vx + a.ax * DT) * keep; a.vy = (a.vy + a.ay * DT) * keep; let sp = Math.sqrt(a.vx * a.vx + a.vy * a.vy); if (sp > 0) { const k = Math.max(0, sp - RUB * DT) / sp; a.vx *= k; a.vy *= k; sp *= k; }
       if (sp > 25) a.aw = 1; if (sp < 22 && Math.hypot(a.ax, a.ay) < 130) a.vx = a.vy = 0; else move = 1; a.x += a.vx * DT; a.y += a.vy * DT;
-      let hit = 0; if (a.x < a.r) { a.x = a.r; hit = Math.abs(a.vx); a.vx = hit * .75; } if (a.x > W - a.r) { a.x = W - a.r; hit = Math.abs(a.vx); a.vx = -hit * .75; } if (a.y < a.r) { a.y = a.r; hit = Math.abs(a.vy); a.vy = hit * .75; } if (a.y > H - a.r) { a.y = H - a.r; hit = Math.abs(a.vy); a.vy = -hit * .75; } if (hit > 90) ev('wall', a.x, a.y);
+      let hit = 0; if (a.x < x0 + a.r) { a.x = x0 + a.r; hit = Math.abs(a.vx); a.vx = hit * .75; } if (a.x > x1 - a.r) { a.x = x1 - a.r; hit = Math.abs(a.vx); a.vx = -hit * .75; } if (a.y < y0 + a.r) { a.y = y0 + a.r; hit = Math.abs(a.vy); a.vy = hit * .75; } if (a.y > y1 - a.r) { a.y = y1 - a.r; hit = Math.abs(a.vy); a.vy = -hit * .75; } if (hit > 90) ev('wall', a.x, a.y);
       for (const w of st.walls) { const lx = w[2] - w[0], ly = w[3] - w[1], u = Math.max(0, Math.min(1, ((a.x - w[0]) * lx + (a.y - w[1]) * ly) / (lx * lx + ly * ly || 1))), px = w[0] + lx * u, py = w[1] + ly * u, dx = a.x - px, dy = a.y - py, d = Math.hypot(dx, dy), e = a.r + WR; if (d < e && d > 0) { const nx = dx / d, ny = dy / d, vn = a.vx * nx + a.vy * ny; a.x = px + nx * e; a.y = py + ny * e; if (vn < 0) { a.vx -= 1.75 * vn * nx; a.vy -= 1.75 * vn * ny; if (vn < -90) ev('wall', a.x, a.y); } } }
       for (const [k, c] of st.cats.entries()) if (!cat && Math.hypot(a.x - c[0], a.y - c[1]) < CR + a.r) { cat = 1; ev('cat', c[0], c[1], k); }
       for (let k = 0; k < L.length; k++) if (!L[k][2] && Math.hypot(a.x - L[k][0], a.y - L[k][1]) < LR + a.r) on(k, a); }
@@ -35,3 +35,5 @@ export function shoot(st, ang, pow, s, rec, only) {
 // 학번 끝자리가 홀수면 위아래와 +·− 가 뒤집힌 판을 받는다
 export const flip = l => ({ ...l, flip: 1, q: l.q.map(o => ({ ...o, y: H - o.y, s: -o.s })), lamps: l.lamps.map(([x, y]) => [x, H - y]), walls: l.walls.map(([x, y, a, b]) => [x, H - y, a, H - b]), cats: l.cats.map(([x, y]) => [x, H - y]), sol: l.sol.map(([a, p, s]) => [-a, p, -s]) });
 export const fresh = l => ({ q: l.q.map((o, id) => ({ ...o, id })), lamps: l.lamps.map(([x, y]) => [x, y, 0]), walls: l.walls, cats: l.cats });
+// 화면 모양마다 마당이 넓어지는 만큼: 태블릿 전체화면, 태블릿 앱 안, 휴대전화 둘
+export const SHAPES = [[0, 64], [0, 105], [75, 0], [200, 0]];
